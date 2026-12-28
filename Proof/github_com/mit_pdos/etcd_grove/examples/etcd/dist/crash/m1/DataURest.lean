@@ -66,8 +66,6 @@ def DataNU.toN [GooseExts] (c : DataNU) (R : Roots) : Robust.DataN := ⟨R, c.rw
 
 theorem DataNU.toN_R [GooseExts] (c : DataNU) (R : Roots) : (c.toN R).R = R := rfl
 theorem DataNU.toN_dd [GooseExts] (c : DataNU) (R : Roots) : (c.toN R).dd = c.dd := rfl
-theorem DataNU.toN_γd [GooseExts] (c : DataNU) (R : Roots) : (c.toN R).γd = c.γsd := rfl
-
 /-- (D3-18, the data lead's decision 2026-12-11; every-crash form, OPEN2-1, coordinator's OK 2026-12-11) **A first
 start's data and member directories name only the probe and the child, at every crash of their claims' histories**
 (I-F): in Go only `.touch` is ever written in them (`IsDirWriteable`, `client/pkg/fileutil/fileutil.go:36-45`: `WriteFile`
@@ -128,49 +126,6 @@ def dataIdleU (L : GooseLocalGS GF) (c : Robust.DataN) (img : w64 → backend.Da
      ∃ (jm : Ino) (hm : NamesH), ⌜h.cur !! go!"member" = some (.dir jm) ∧ namesSettled jm hm⌝ ∗
        dataMemberIdleU L c img jd h jm hm blank o))
 
-/-- (img family, lead 2026-12-11) **The member directory at rest at a weaker image predicate**: only the raw
-snapshot directory names `img` (`snapCrash.snapDirRaw_mono`). -/
-theorem dataMemberIdleU_img (L : GooseLocalGS GF) (c : Robust.DataN) (img img' : w64 → backend.Data → IProp GF)
-    (jd : Ino) (h : NamesH) (jm : Ino) (hm : NamesH) (blank : Bool) (o : Option backend.Data) :
-    ⊢ □ (∀ i D, img i D -∗ img' i D) -∗ dataMemberIdleU L c img jd h jm hm blank o -∗
-      dataMemberIdleU L c img' jd h jm hm blank o := by
-  letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
-  iintro #Hi H
-  iunfold dataMemberIdleU at H
-  iunfold dataMemberIdleU
-  icases H with ⟨%hn, Ht, (Ha | ⟨%js, %hs, %hjs, Hcl, #Hsp, Hcall, Hdbn, Hdbi, Hraw⟩)⟩
-  · isplitr; · ipureintro; exact hn
-    iframe Ht; ileft; iexact Ha
-  · isplitr; · ipureintro; exact hn
-    iframe Ht; iright
-    iexists js, hs
-    iframe Hcl Hsp Hcall Hdbn Hdbi
-    isplitr; · ipureintro; exact hjs
-    iapply (snapCrash.snapDirRaw_mono c.R (config.snapDirOf c.dd) c.γd img img'
-      (fun _ : w64 => iprop(False)) (fun _ : w64 => iprop(False))) $$ Hi [] Hraw
-    iintro !> %i Hf; iexact Hf
-
-/-- (img family) **The data directory at rest at a weaker image predicate** (`dataMemberIdleU_img`). -/
-theorem dataIdleU_img (L : GooseLocalGS GF) (c : Robust.DataN) (img img' : w64 → backend.Data → IProp GF)
-    (o : Option backend.Data) :
-    ⊢ □ (∀ i D, img i D -∗ img' i D) -∗ dataIdleU L c img o -∗ dataIdleU L c img' o := by
-  letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
-  iintro #Hi H
-  iunfold dataIdleU at H
-  iunfold dataIdleU
-  icases H with ⟨%jd, %h, %blank, %hj, %hn, Ht, (Ha | ⟨%jm, %hm, %hjm, Hm⟩)⟩
-  · iexists jd, h, blank
-    isplitr; · ipureintro; exact hj
-    isplitr; · ipureintro; exact hn
-    iframe Ht; ileft; iexact Ha
-  · iexists jd, h, blank
-    isplitr; · ipureintro; exact hj
-    isplitr; · ipureintro; exact hn
-    iframe Ht; iright
-    iexists jm, hm
-    isplitr; · ipureintro; exact hjm
-    iapply (dataMemberIdleU_img L c img img' jd h jm hm blank o) $$ Hi Hm
-
 end idle
 
 section rest
@@ -203,19 +158,6 @@ def RestDU (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IPro
     IProp GF :=
   RestDUi c (img L) L d
 
-/-- (img family) `RestDUi` at a weaker image predicate (`dataIdleU_img`). -/
-theorem RestDUi_img (c : DataNU) (img img' : w64 → backend.Data → IProp GF) (L : GooseLocalGS GF) (d : DA) :
-    ⊢ □ (∀ i D, img i D -∗ img' i D) -∗ RestDUi (G := G) c img L d -∗ RestDUi c img' L d := by
-  iintro #Hi H
-  iunfold RestDUi at H
-  iunfold RestDUi
-  icases H with ⟨%hd, ⟨%R, Hidle, Hroot⟩, #Hid⟩
-  isplitr; · ipureintro; exact hd
-  iframe Hid
-  iexists R
-  iframe Hroot
-  iapply (dataIdleU_img L (c.toN R) img img' d.db) $$ Hi Hidle
-
 /-- **The pre-handover token** (row D1's `PreD`, C13; `FreshSpecs.preT`). -/
 def PreDU (L : GooseLocalGS GF) (γd : GName) : IProp GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, L⟩
@@ -223,19 +165,6 @@ def PreDU (L : GooseLocalGS GF) (γd : GName) : IProp GF :=
 
 instance PreDU_timeless (L : GooseLocalGS GF) (γd : GName) : Timeless (PreDU (G := G) L γd) := by
   unfold PreDU; infer_instance
-
-/-- Two pre-handover tokens of one store are refuted (exclusive). -/
-theorem PreDU_excl (L : GooseLocalGS GF) (γd : GName) :
-    letI : HeapGS HasLC.hasLC GF := ⟨G, L⟩;
-    ⊢ PreDU (G := G) L γd -∗ PreDU (G := G) L γd -∗ False := by
-  letI : HeapGS HasLC.hasLC GF := ⟨G, L⟩
-  iintro H1 H2
-  unfold PreDU
-  icases H1 with ⟨%g, %hg, H1⟩
-  icases H2 with ⟨%g', %hg', H2⟩
-  have := gnAt_agree hg hg'
-  subst this
-  iapply token_exclusive $$ H1 H2
 
 end rest
 

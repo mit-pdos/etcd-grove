@@ -140,12 +140,6 @@ abbrev ImgR.dataHandoverPinA.spec (KSA : ApplyNames → RestartSeams GF) (Ho : A
     (∀ (L : GooseLocalGS GF) (γd : GName), (R.FD L).isDataStoreU γd ⊢ ∃ γf, P L γd γf) ∧
     ∀ γA : ApplyNames, γA.rd = true → ImgR.dataHandoverAt.spec R (KSA γA) P (Ho γA)
 
-/-- The ordinary instance: one seam family and the default handover part at every `γA`. -/
-theorem ImgR.dataHandoverPinA_of_pin {KS : RestartSeams GF} (hD : ImgR.dataHandoverPin.spec R KS) :
-    ImgR.dataHandoverPinA.spec R (fun _ => KS) (fun _ L => (R.FD L).backendHoU) := by
-  obtain ⟨P, h1, h2, h3, h4⟩ := hD
-  exact ⟨P, h1, h2, h3, fun _ _ => h4⟩
-
 /-- (I-W, I-B, I-R, I-S; W45 Addendum 7) **The fresh keep's handover at a pinned floor** (design §3; `server.go:531`, before
 `go s.run()`, `:601`; run by `NewServer`'s core at its last step): with the code's token `γh` and `notCrashed` (which
 refute the cell's live and crashed arms), the cell's pre-handover parts go to the components' handovers (`walHandover`,
@@ -242,7 +236,6 @@ variable [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
   [go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
   [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
   [G : GooseGlobalGS .hasLC etcdDistGF] [π : NetProtoGS]
-
 
 /-- I-F, I-R, I-B, I-W, I-S. The single built row once the running
 resources at the floor chosen by the stores have been supplied. -/

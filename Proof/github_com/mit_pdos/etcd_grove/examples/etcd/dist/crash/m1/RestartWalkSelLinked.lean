@@ -7,7 +7,18 @@
 producer); the selected modes' member guarantee is `memberSelected_memOkSI`, at the install obligation `memberSelInst`
 (the store's identity; its install is paid by the snapshot arm). -/
 module
-public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.restart.RestartWalkLinked
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.restart.RestartHypsLinked
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.restart.RestartIdentityLinked
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.restart.RestartLawsLinked
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.restart.RestartRowsLinked
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.restart.RestartWalkAdapter
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.restart.RestartCalleesLinked
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.restart.RestartWalLinked
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.restart.RestartOpenLinked
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.restart.NewServerImageLaw4
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.RestartDataLinked
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.MemberCrashBoot
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvRaftNode
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.restart.NewServerImageLaw4Sel
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.MemberTicketLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.RestartSnapshotLinked
@@ -67,12 +78,6 @@ namespace X04
 variable (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i : Nat)
 open WalKeepR
 attribute [local instance] Perennial.EtcdGrove.Skel.Model.walAbs_countable
-
-/-- The selected seam is the member's seams with the selected tickets (`withTickets` replaces exactly what
-`memberSelectedSeam` changes). -/
-theorem seams_withTickets_sel (a : Inputs) (L : GooseLocalGS etcdDistGF) (γw γd γf : GName) (γA : ApplyNames) :
-    (seams G π bl c d i L γw γd γf).withTickets (memberSelectedSeam c d bl i π a L γw γd γf γA) =
-      memberSelectedSeam c d bl i π a L γw γd γf γA := rfl
 
 set_option maxHeartbeats 3200000 in
 /-- I-W, I-F, I-B, I-S, I-R. **The selected restart walk at the member's tickets**: see the file header. -/

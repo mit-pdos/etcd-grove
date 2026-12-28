@@ -307,37 +307,6 @@ instance bootRestartS_persistent (R : IProp GF) (cfg : go_etcd_io.etcd.server.v3
     Persistent (bootRestartS (GF := GF) R cfg U γ id N dir w) := by
   unfold bootRestartS bootRestartS.kept bootRestartS.recover; infer_instance
 
-/-- The drop record keeps the WAL's phase (`walAbsDrop` appends only to a non-empty history, the mark unchanged). -/
-theorem walAbsDrop_fresh (Hs : WalHist) (w : WalAbs) : (walAbsDrop Hs w).fresh? = w.fresh? := by
-  rcases w with _ | ⟨md, _ | ⟨c, H⟩, _ | m⟩ <;> simp only [walAbsDrop] <;> split <;> simp [WalAbs.fresh?]
-
-/-- The drop record keeps the WAL born or not. -/
-theorem walAbsDrop_born (Hs : WalHist) (w : WalAbs) : (walAbsDrop Hs w).born = w.born := by
-  rcases w with _ | ⟨md, H, m⟩
-  · rfl
-  · simp only [walAbsDrop]
-    split
-    · simp only [WalAbs.born]
-      have hm : ∀ c, c ∈ (H ++ H.getLast?.toList).take m ↔ c ∈ H.take m := by
-        intro c
-        rcases Nat.le_total m H.length with h | h
-        · rw [List.take_append_of_le_length h]
-        · rw [List.take_append, List.take_of_length_le h, List.mem_append]
-          constructor
-          · rintro (hc | hc)
-            · exact hc
-            · exact List.mem_of_getLast? (Option.mem_toList.1 (List.mem_of_mem_take hc))
-          · exact .inl
-      exact propext ⟨fun ⟨c, hc, hne⟩ => ⟨c, (hm c).1 hc, hne⟩, fun ⟨c, hc, hne⟩ => ⟨c, (hm c).2 hc, hne⟩⟩
-    · rfl
-
-/-- **`compKeepX`'s extra body survives the drop record** (the store's lifecycle half reads only the phase and
-whether the WAL is born, which the drop keeps). -/
-theorem compWalLife_dropStable (γwf γbn γpn γwt : GName) : walDropStable (compWalLife (GF := GF) γwf γbn γpn γwt) := by
-  intro Hs w
-  unfold compWalLife compWalLifeU
-  rw [walAbsDrop_fresh, walAbsDrop_born]
-
 end defs
 
 section proof
@@ -370,21 +339,6 @@ abbrev bootRestartS.backend.law : Prop :=
         iprop(walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRepR a γk γhw γnm γds w ∗ X w)) (token γtw) ∗
           walAreaInv a) o a o.ic.1 o.ic.2 σ o.Hs o.iw)
       (fun dd => snapDirInvB (config.snapDirOf dd) γd img Rm) (snapSaved γd)
-
-/-- **`bootRestartS.backend.law` holds** (`bootRestartG.backend_ofS`, `WalRestartVse.lean`): from the lent torn law
-`hT` (open, SCAFFOLD.md "M4 Bt-WAL3") and the two callee laws (`hRS`: `recoverSnapshot.wp_proofAtM` at its callees;
-`hBB`: `bootstrapBackend.wp_proofRestartAtM` at its callees), as hypotheses. -/
-theorem bootRestartS.backend_of
-    (hT : wal.ValidSnapshotEntries.tornLawL.law (GF := GF) (hG := hG))
-    (hRS : ∀ [MemStorReg GF] Fw FwT Phd Tk,
-      wal.ValidSnapshotEntries.specFilesAt (GF := GF) (hG := hG) false Fw FwT Phd Tk →
-      recoverSnapshot.specAtM (GF := GF) (hG := hG) false Fw FwT Phd Tk)
-    (hBB : ∀ [MemStorReg GF] Fw FwT Phd Tk, recoverSnapshot.specAtM (GF := GF) (hG := hG) false Fw FwT Phd Tk →
-      bootstrapBackend.specRestartAtM (GF := GF) (hG := hG) false Fw FwT Phd Tk) :
-    bootRestartS.backend.law (GF := GF) (hG := hG) := by
-  intro _ a X _ γw γk γhw γnm γds γtw o σ γd img Rm hdr hσ
-  exact bootRestartG.backend_ofS (GF := GF) (hG := hG) hT (fun Fw FwT Phd Tk h => hRS Fw FwT Phd Tk h)
-    (fun Fw FwT Phd Tk h => hBB Fw FwT Phd Tk h) a X γw γk γhw γnm γds (token γtw) o σ hdr hσ γd img Rm
 
 /-- DATA's `dataPathLaw` is CORE's `bootPathLaw` (the same text). -/
 theorem dataPathLaw_iff (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)

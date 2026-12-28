@@ -91,7 +91,6 @@ structure MemberExtra (GF : BundledGFunctors) where
   /-- The generation's handed non-empty log through the slot (`ImgR.HN`; I-W, WAL lead 73). -/
   HN : GooseLocalGS GF → GName → IProp GF
 
-
 /-- **The member's configuration** (`ImgR.cfgOk`; WAL r3's finding, 2026-12-11): its data directory and its dedicated
 WAL directory are the member's (`config.go:300-352`; the stores serve them: `bootstrap.go:62-96`). Every other field is
 free (the logger, the cluster map, the URLs and the feature gate vary per call, `cfgOk.law`). -/
@@ -193,20 +192,6 @@ end inst
 
 /-! ## The WAL at rest has no history -/
 
-section hist
-variable [GooseExts] [GooseSemantics] [GooseInterp]
-variable [go_gctx : GoGlobalContext]
-variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
-variable [sem : go.Semantics] [wal_sem : go_etcd_io.etcd.server.v3.storage.wal.Assumptions]
-
-/-- The WAL at rest with no `Save` (what the fresh store's crash leaves, `walData_crashU`) has no history in K1's
-terms (`ImgR.bootOnly`'s `RestW`). -/
-theorem walRestW_hist (cl : Cluster) {w : Robust.WalAbs} (hu : w = .none ∨ ∃ md, w = .made md [] 0) :
-    Perennial.EtcdGrove.Skel.Model.hist ((skelK (GF := GF) cl).αw w) = [] := by
-  rcases hu with rfl | ⟨md, rfl⟩ <;> rfl
-
-end hist
-
 /-! ## `FreshSpecs.crashU` and `crashR` -/
 
 section crash
@@ -224,164 +209,6 @@ variable [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
   (img : GooseLocalGS etcdDistGF → w64 → backend.Data → IProp etcdDistGF) (p : BackendPU etcdDistGF) (lim : w64) (X : MemberExtra etcdDistGF)
 
 theorem etcd_theFs : ∃ cx, backend.theFs etcdDistGF = some cx := ⟨_, backend.theFs_eq etcdDistGF (ne := etcdFsNoErr)⟩
-
-/-- **`FreshSpecs.crashU`** (C6/D6; I-W, I-B, I-F; `wal.go:1521-1533`, `tx.go:615-624`) at the boot-only realization of
-the member's parts: `walData_crashU` (the WAL's crash glue and the data core), the WAL at rest without history. -/
-theorem facadeI_crashU (himg : ∀ L L' : GooseLocalGS etcdDistGF, ⊢ (□ (∀ i D, img L i D -∗ img L' i D) : IProp etcdDistGF)) :
-    ∀ (L L' : GooseLocalGS etcdDistGF) (V' : Fs.Hist) (γw γd : GName) (q : Qp) (w : Robust.WalAbs) (dd : DA),
-      L.goose_go_local_context = lctx → L'.goose_go_local_context = lctx →
-      letI : HeapGS .hasLC etcdDistGF := ⟨G, L⟩;
-      (⊢ ((ImgR.bootOnly (ImgR.ofParts (memberParts c d bl i img p lim X) c d bl i)).FW L).walInvU γw -∗
-        ((ImgR.bootOnly (ImgR.ofParts (memberParts c d bl i img p lim X) c d bl i)).FD L).dataInvU γd -∗
-        (ImgR.bootOnly (ImgR.ofParts (memberParts c d bl i img p lim X) c d bl i)).PreW L γw -∗
-        (ImgR.bootOnly (ImgR.ofParts (memberParts c d bl i img p lim X) c d bl i)).PreD L γd -∗
-        (ImgR.bootOnly (ImgR.ofParts (memberParts c d bl i img p lim X) c d bl i)).U L γw -∗
-        ((ImgR.bootOnly (ImgR.ofParts (memberParts c d bl i img p lim X) c d bl i)).FD L).preFinU γd -∗ walAbsU γw (1 : Qp).half w -∗ dataAbsU γd q dd -∗ £ 4 -∗
-        crashed (hC := L.goose_crashGS) -∗
-        Fs.crashRest etcdCQ (Fs.gooseOsGS (L := L)) (Fs.gooseOsGS (L := L')) [] false V' -∗
-        idIssueCrashStart (gooseIdIssueGS (L := L)) (gooseIdIssueGS (L := L')) -∗
-        Fs.osInv (L := L') ={⊤}=∗
-        ∃ (w' : Robust.WalAbs) (d' : DA), ⌜Perennial.EtcdGrove.Robust.walAbsCrash w w' ∧
-          dataCrashPU (ImgR.bootOnly (ImgR.ofParts (memberParts c d bl i img p lim X) c d bl i)).K dd d'⌝ ∗
-          (ImgR.bootOnly (ImgR.ofParts (memberParts c d bl i img p lim X) c d bl i)).RestW L' w' ∗
-          (ImgR.bootOnly (ImgR.ofParts (memberParts c d bl i img p lim X) c d bl i)).RestD L' w' d') := by
-  intro L L' V' γw γd q w dd hL hL'
-  obtain ⟨fl, lc, nh, gs, th, cr⟩ := L
-  obtain ⟨fl', lc', nh', gs', th', cr'⟩ := L'
-  simp only at hL hL'
-  subst lc lc'
-  letI hG : HeapGS .hasLC etcdDistGF := ⟨G, ⟨fl, lctx, nh, gs, th, cr⟩⟩
-  simp only [ImgR.bootOnly, ImgR.ofParts, memberParts, WalU.FW, FDU, WalU.PreW, WalU.RestW]
-  iintro Hwi Hdi Hpw Hpd HU Hpf Hw Hda Hlc #Hcr Hrest Hic #Hos
-  ihave Hlc : £ (2 + 2) $$ Hlc
-  icases lc_split.1 $$ Hlc with ⟨Hlc, -⟩
-  ihave #Himg := himg ⟨fl, lctx, nh, gs, th, cr⟩ ⟨fl', lctx, nh', gs', th', cr'⟩
-  imod walData_crashU (memberClD c d bl).γ.cl (memberWalLoc (memberNameD d i))
-      (memberDataNU c d bl i) img rfl etcd_theFs ⟨fl, lctx, nh, gs, th, cr⟩ ⟨fl', lctx, nh', gs', th', cr'⟩ V' γw γd q w dd
-      $$ Himg Hwi Hdi Hpw HU Hpd Hpf Hw Hda Hlc Hcr Hrest Hic Hos with ⟨%w', %d', %h, Hwr, Hdr⟩
-  have hh := walRestW_hist (GF := etcdDistGF) (memberClD c d bl).γ.cl h.2.2
-  imodintro
-  iexists w', d'
-  isplitr
-  · ipureintro; exact ⟨h.1, h.2.1⟩
-  isplitl [Hwr]
-  · isplitr
-    · ipureintro; exact hh
-    · iexact Hwr
-  · iexact Hdr
-
-/-- **`FreshSpecs.crashR`** (C6/D6 after `Create`'s commit; `wal.go:181`, `wal.go:269-283`) at the boot-only realization
-of the member's parts: `walData_crashR`. -/
-theorem facadeI_crashR (himg : ∀ L L' : GooseLocalGS etcdDistGF, ⊢ (□ (∀ i D, img L i D -∗ img L' i D) : IProp etcdDistGF)) :
-    ∀ (L L' : GooseLocalGS etcdDistGF) (V' : Fs.Hist) (γw γd : GName) (q : Qp) (dd : DA),
-      L.goose_go_local_context = lctx → L'.goose_go_local_context = lctx →
-      letI : HeapGS .hasLC etcdDistGF := ⟨G, L⟩;
-      (⊢ ((ImgR.bootOnly (ImgR.ofParts (memberParts c d bl i img p lim X) c d bl i)).FW L).walInvU γw -∗
-        ((ImgR.bootOnly (ImgR.ofParts (memberParts c d bl i img p lim X) c d bl i)).FD L).dataInvU γd -∗
-        (ImgR.bootOnly (ImgR.ofParts (memberParts c d bl i img p lim X) c d bl i)).PreW L γw -∗
-        (ImgR.bootOnly (ImgR.ofParts (memberParts c d bl i img p lim X) c d bl i)).PreD L γd -∗
-        (ImgR.bootOnly (ImgR.ofParts (memberParts c d bl i img p lim X) c d bl i)).WH L γw -∗
-        (ImgR.bootOnly (ImgR.ofParts (memberParts c d bl i img p lim X) c d bl i)).U L γw -∗
-        dataAbsU γd q dd -∗ £ 4 -∗
-        crashed (hC := L.goose_crashGS) -∗
-        Fs.crashRest etcdCQ (Fs.gooseOsGS (L := L)) (Fs.gooseOsGS (L := L')) [] false V' -∗
-        idIssueCrashStart (gooseIdIssueGS (L := L)) (gooseIdIssueGS (L := L')) -∗
-        Fs.osInv (L := L') ={⊤}=∗
-        ∃ (md : Perennial.EtcdGrove.Robust.WalMeta) (d' : DA),
-          ⌜dataCrashP (ImgR.bootOnly (ImgR.ofParts (memberParts c d bl i img p lim X) c d bl i)).K dd d'⌝ ∗
-          (ImgR.bootOnly (ImgR.ofParts (memberParts c d bl i img p lim X) c d bl i)).RestW L' (.made md [] 0) ∗
-          (ImgR.bootOnly (ImgR.ofParts (memberParts c d bl i img p lim X) c d bl i)).RestD L' (.made md [] 0) d') := by
-  intro L L' V' γw γd q dd hL hL'
-  obtain ⟨fl, lc, nh, gs, th, cr⟩ := L
-  obtain ⟨fl', lc', nh', gs', th', cr'⟩ := L'
-  simp only at hL hL'
-  subst lc lc'
-  letI hG : HeapGS .hasLC etcdDistGF := ⟨G, ⟨fl, lctx, nh, gs, th, cr⟩⟩
-  simp only [ImgR.bootOnly, ImgR.ofParts, memberParts, WalU.FW, FDU, WalU.PreW, WalU.RestW]
-  iintro Hwi Hdi Hpw Hpd Hwh HU Hda Hlc #Hcr Hrest Hic #Hos
-  ihave Hlc : £ (2 + 2) $$ Hlc
-  icases lc_split.1 $$ Hlc with ⟨Hlc, -⟩
-  ihave #Himg := himg ⟨fl, lctx, nh, gs, th, cr⟩ ⟨fl', lctx, nh', gs', th', cr'⟩
-  imod walData_crashR dataCrashCoreU_holds (memberClD c d bl).γ.cl (memberWalLoc (memberNameD d i))
-      (memberDataNU c d bl i) img rfl etcd_theFs ⟨fl, lctx, nh, gs, th, cr⟩ ⟨fl', lctx, nh', gs', th', cr'⟩ V' γw γd q dd
-      $$ Himg Hwi Hdi Hpw HU Hpd Hwh Hda Hlc Hcr Hrest Hic Hos with ⟨%md, %d', %h, Hwr, Hdr⟩
-  imodintro
-  iexists md, d'
-  isplitr
-  · ipureintro; exact h
-  isplitl [Hwr]
-  · isplitr
-    · ipureintro; rfl
-    · iexact Hwr
-  · iexact Hdr
-
-/-- **`FreshSpecs.crashRS`** (E9 with C6/D6; I-R, I-W, I-B, I-F; a crash after `StartNode`, `bootstrap.go:677-681`,
-before `EtcdServer.Start`, `server.go:531`) at the boot-only realization of the member's parts. Raft's mark gives the
-lender (`raftCrashPreR`, one credit: the vacancy, and arm `A` or `B`). Arm `A` (the lend not given yet): raft's initial
-state and the WAL's unlent evidence; the stores crash by `walData_crashR` (two credits). Arm `B` (given): the
-durability's crash kit and the WAL's lent token; `walData_crashL` (three credits) gives raft's initial state from its
-one open of the durability (the hSC lead's credit decision (ii), 2026-12-11). Four credits in all. -/
-theorem facadeI_crashRS (himg : ∀ L L' : GooseLocalGS etcdDistGF, ⊢ (□ (∀ i D, img L i D -∗ img L' i D) : IProp etcdDistGF)) :
-    ∀ (L L' : GooseLocalGS etcdDistGF) (V' : Fs.Hist) (γw γd γs : GName) (q : Qp) (dd : DA),
-      L.goose_go_local_context = lctx → L'.goose_go_local_context = lctx →
-      letI : HeapGS .hasLC etcdDistGF := ⟨G, L⟩;
-      (⊢ ((ImgR.bootOnly (ImgR.ofParts (memberParts c d bl i img p lim X) c d bl i)).FW L).walInvU γw -∗ ((ImgR.bootOnly (ImgR.ofParts (memberParts c d bl i img p lim X) c d bl i)).FD L).dataInvU γd -∗ (ImgR.bootOnly (ImgR.ofParts (memberParts c d bl i img p lim X) c d bl i)).PreW L γw -∗ (ImgR.bootOnly (ImgR.ofParts (memberParts c d bl i img p lim X) c d bl i)).PreD L γd -∗
-        (ImgR.bootOnly (ImgR.ofParts (memberParts c d bl i img p lim X) c d bl i)).WH L γw -∗ dataAbsU γd q dd -∗ (ImgR.bootOnly (ImgR.ofParts (memberParts c d bl i img p lim X) c d bl i)).RH L γw γs -∗ (ImgR.bootOnly (ImgR.ofParts (memberParts c d bl i img p lim X) c d bl i)).PreR L γs -∗ token (GF := etcdDistGF) γs -∗
-        isCluster (ImgR.bootOnly (ImgR.ofParts (memberParts c d bl i img p lim X) c d bl i)).cl srvClusterN -∗ £ 4 -∗
-        crashed (hC := L.goose_crashGS) -∗
-        Fs.crashRest etcdCQ (Fs.gooseOsGS (L := L)) (Fs.gooseOsGS (L := L')) [] false V' -∗
-        idIssueCrashStart (gooseIdIssueGS (L := L)) (gooseIdIssueGS (L := L')) -∗
-        Fs.osInv (L := L') ={⊤}=∗
-        ∃ (md : Perennial.EtcdGrove.Robust.WalMeta) (d' : DA), ⌜dataCrashP (ImgR.bootOnly (ImgR.ofParts (memberParts c d bl i img p lim X) c d bl i)).K dd d'⌝ ∗
-          (ImgR.bootOnly (ImgR.ofParts (memberParts c d bl i img p lim X) c d bl i)).RestW L' (.made md [] 0) ∗ (ImgR.bootOnly (ImgR.ofParts (memberParts c d bl i img p lim X) c d bl i)).RestD L' (.made md [] 0) d' ∗
-          raftState (ImgR.bootOnly (ImgR.ofParts (memberParts c d bl i img p lim X) c d bl i)).cl (ImgR.bootOnly (ImgR.ofParts (memberParts c d bl i img p lim X) c d bl i)).id RaftState.init ∗ nodeVacant (ImgR.bootOnly (ImgR.ofParts (memberParts c d bl i img p lim X) c d bl i)).cl (ImgR.bootOnly (ImgR.ofParts (memberParts c d bl i img p lim X) c d bl i)).id) := by
-  intro L L' V' γw γd γs q dd hL hL'
-  obtain ⟨fl, lc, nh, gs, th, cr⟩ := L
-  obtain ⟨fl', lc', nh', gs', th', cr'⟩ := L'
-  simp only at hL hL'
-  subst lc lc'
-  letI hG : HeapGS .hasLC etcdDistGF := ⟨G, ⟨fl, lctx, nh, gs, th, cr⟩⟩
-  simp only [ImgR.bootOnly, ImgR.ofParts, memberParts, WalU.FW, FDU, WalU.PreW, WalU.RestW, memberRH]
-  iintro Hwi Hdi Hpw Hpd Hwh Hda HRH - Hts #Hcl Hlc #Hcr Hrest Hic #Hos
-  icases HRH with (⟨%γ, %γB, %γK, %x, %hcl, -, #Hinv, Htok, HK⟩ | Hts2)
-  rotate_left
-  · -- a restart's mark (`walOpen`'s raft half, ledger K1) holds its own one-shot token: the cell's `γs` refutes it
-    -- (1b, (c2))
-    iexfalso; iapply token_exclusive $$ Hts Hts2
-  ihave #Himg := himg ⟨fl, lctx, nh, gs, th, cr⟩ ⟨fl', lctx, nh', gs', th', cr'⟩
-  irevert Hcl
-  rw [← hcl]
-  iintro #Hcl
-  ihave Hlc : £ (1 + 3) $$ Hlc
-  icases lc_split.1 $$ Hlc with ⟨Hl1, Hl3⟩
-  imod raftCrashPreR γ (memberIdD d i) γB γK (WalU.walUnlentU (GF := etcdDistGF))
-      (WalU.walLentR (memberWalLoc (memberNameD d i))) _ _ γw x $$ Hcl Hcr Hinv Htok HK Hl1 with ⟨Hvac, Hr⟩
-  icases Hr with (⟨Hrs, HU⟩ | ⟨%νk, %h, Hlr, #Hd⟩)
-  · ihave Hl3 : £ (2 + 1) $$ Hl3
-    icases lc_split.1 $$ Hl3 with ⟨Hl2, -⟩
-    imod walData_crashR dataCrashCoreU_holds γ.cl (memberWalLoc (memberNameD d i))
-        (memberDataNU c d bl i) img rfl etcd_theFs ⟨fl, lctx, nh, gs, th, cr⟩ ⟨fl', lctx, nh', gs', th', cr'⟩ V' γw γd q dd
-        $$ Himg Hwi Hdi Hpw HU Hpd Hwh Hda Hl2 Hcr Hrest Hic Hos with ⟨%md, %d', %hd, Hwr, Hdr⟩
-    imodintro
-    iexists md, d'
-    iframe Hdr Hrs Hvac
-    isplitr
-    · ipureintro; exact hd
-    isplitr
-    · ipureintro; rfl
-    · iexact Hwr
-  · imod walData_crashL dataCrashCoreU_holds γ.cl (memberWalLoc (memberNameD d i))
-        (memberDataNU c d bl i) img rfl etcd_theFs ⟨fl, lctx, nh, gs, th, cr⟩ ⟨fl', lctx, nh', gs', th', cr'⟩ V' γw γd q dd
-        γ (memberIdD d i) νk h
-        $$ Himg Hdi Hpw Hpd Hlr Hd Hda Hl3 Hcr Hrest Hic Hos with ⟨%md, %d', %hd, Hwr, Hdr, Hrs⟩
-    imodintro
-    iexists md, d'
-    iframe Hdr Hrs Hvac
-    isplitr
-    · ipureintro; exact hd
-    isplitr
-    · ipureintro; rfl
-    · iexact Hwr
 
 end crash
 

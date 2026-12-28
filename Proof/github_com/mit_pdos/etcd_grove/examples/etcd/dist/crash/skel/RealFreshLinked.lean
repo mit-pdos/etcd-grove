@@ -8,7 +8,8 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.NewServerFreshCoreLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.NewServerFreshHandover
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.FacadeLend
-public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataUServerRows
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataU
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.Specs.NewServerFresh
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WalURows
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.BootFreshWalkG
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.NewServerFreshMaps
@@ -78,9 +79,6 @@ theorem dataPfxB :
   iunfold restHB at Hr
   icases Hr with ⟨-, -, Hp, -⟩
   iexact Hp
-
-/-- I-B (G2h). The born store's apply cluster is the member's (`FDB.cl = p.cl`). -/
-theorem dataClB : dataCl.law (member c d bl i a) (memberClD c d bl).γ.cl := fun _ => rfl
 
 /-- I-S, I-W (ledger "the fresh core starts raft at the seam's snapshot hook"; member-start lead 26, #92 7667720521).
 **The received-snapshot row at the member's first start** (`ImgR.freshRecv.spec`): `recv_row` at the member's data
@@ -381,62 +379,6 @@ theorem fresh_existProbe : freshExistProbe.law (member c d bl i a) := by
   ihave Hq := WalU.walProbeU_of_exist (memberWalLoc (memberNameD d i)) γw b $$ [Hb]
   · iExactEq Hb; rfl
   iExactEq Hq; rfl
-
-/-- I-F, I-R, I-M. First start up to the actual handover, given this member’s bootstrap walk. -/
-theorem fresh_of_bootstrap [π : NetProtoGS]
-    (Hd : d.WellFormed) (Hcls : d.cfg.auth = false ∧ lmOf d = .none ∧ sint.Z d.cfg.retention = 0)
-    (hb : receiptBound etcdDistGF ≤ etcdSteps) (he : EtcdEnv d)
-    (hfips : crypto.fips140.GodebugFips140Off) (hs : Robust.MemberDiskI.StartOk c d bl)
-    (hW : ∀ L : GooseLocalGS etcdDistGF, L.goose_go_local_context = lctx →
-      @ThreadGS.threadBound etcdDistGF L.goose_threadGS = etcdThreads →
-      bootstrap.specFresh (member c d bl i a) L)
-    (hDs : ∀ L : GooseLocalGS etcdDistGF, L.goose_go_local_context = lctx →
-      letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩; dataU.serverRows.law (member c d bl i a) L true)
-    (hWh : ImgR.walHandover.spec (member c d bl i a) (memberRc (G := G) (memberDataNU c d bl i).γsd)
-      (memberRn (G := G) (memberWalLoc (memberNameD d i)) (memberDataNU c d bl i).γsd))
-    (hDhP : ImgR.dataHandoverPin.spec (member c d bl i a) a.seams)
-    (hsd : ∀ L γw γd γf, (a.seams L γw γd γf).Sd =
-      (letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
-        bkImage.srvSnapSd (GF := etcdDistGF) (memberDataNU c d bl i).γsd γf))
-    -- (#99 boot6) the #99 premises (`CorruptLaws.lean`; the landing gate)
-    (hCL : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
-      CorruptionCheck.corruptLinks.law (GF := etcdDistGF)) :
-    newServerFresh.toHandover (member c d bl i a) (fun _ => a.seams) (memberDataNU c d bl i).γsd
-      (memberRn (G := G) (memberWalLoc (memberNameD d i)) (memberDataNU c d bl i).γsd) c d bl i := by
-  let im := image c d bl
-  let p : BackendPU etcdDistGF := ⟨(memberClD c d bl).γ.cl, 2^48 - 1⟩
-  let x := extra c d bl i a
-  exact newServerFresh_to_handover_of_core (member c d bl i a) c d bl i (memberDataNU c d bl i).γsd
-    (memberSdL (G := G) (memberDataNU c d bl i).γsd) (memberRc (G := G) (memberDataNU c d bl i).γsd)
-    (memberRn (G := G) (memberWalLoc (memberNameD d i)) (memberDataNU c d bl i).γsd) Hd Hcls hb he hfips hs
-    (fun L hl hB hL => NewServer.wp_specFreshK (hG := ⟨G, atCtx L⟩) L (member c d bl i a)
-      (qo := none) (Ho := fun _ L0 => ((member c d bl i a).FD L0).backendHoU) hB _ _ _ hL)
-    (fun L ρ γil r hρ hc => openLinkU_writer_reg c d bl i im sameImage p L ρ ρ.rd.raft.raft.boot.length γil
-      (srvLink (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩) { c.γ with reg := r } ρ.lw) r hρ hc)
-    (fun L hl h3 => bootFreshK_of_walk (member c d bl i a) L (hW L hl h3) true (hDs L hl) (fresh_walRows c d bl i a L hl)
-      ((dataClB c d bl i a L).trans (facadeL_clId c d bl i im p (W64 0) x).1.symm))
-    (fun L hl => facadeI_codeRLend_at c d bl i im p (W64 0) x (member c d bl i a) L hl)
-    (fun L => proto.wp_MarshalBootConfChange (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩))
-    mvcc.api.mvccApi_names_nonempty_law_holds
-    (facadeL_run c d bl i im p (W64 0) x)
-    (facadeL_rowsSnap c d bl i im p (W64 0) x)
-    (dataPfxB c d bl i a)
-    (facadeL_clId c d bl i im p (W64 0) x)
-    a.seams (fun _ => a.seams) selInstDef (fun _ _ => builtR_selLinkLaw_of_E (member c d bl i a) a.seams (by intros; rfl))
-    (fun _ _ _ _ _ => rfl)
-    (facadeL_clbNil c d bl i im p (W64 0) x)
-    walOf_madeNil
-    (facadeL_cfgOk c d bl i im p (W64 0) x)
-    (facadeL_dataNamesOk c d bl i im p (W64 0) x)
-    hWh (ImgR.dataHandoverPinA_of_pin _ hDhP) (fun L γw γd γf => hsd L γw γd γf)
-    (by
-      intro L γw γd
-      simp only [member, ImgR.ofParts, parts, memberParts, WalU.PreW]
-      exact ⟨inferInstance, PreDB_timeless _ _⟩)
-    (fun L => by
-      simp only [member, ImgR.ofParts, parts]
-      exact memberRowsD_persistent c d bl i)
-    (freshRecv c d bl i a hsd) (fresh_existProbe c d bl i a) hCL
 
 end X04
 end member

@@ -159,58 +159,6 @@ theorem applyAll_snapSelected [HasExt reflectExt] (fresh : Bool) (key : Option G
     iExactEq Hsrv'; rfl
   iExactEq Hrest; rfl
 
-/-- The member's restart seam gives the pinned store, the floor, and the
-raft names up to the registry allocated during startup. -/
-theorem applyAll_snapRestartPinned [HasExt reflectExt] [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
-    [bkSem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions] :
-    letI : GooseLocalGS etcdDistGF := atCtx L
-    letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-    ∀ (cn : ClusterNames) (dep : Deployment) (bl : List LogEntry) (i : Nat) (π : NetProtoGS) (a : Inputs)
-    (γw γd γf p γil gBoot ρw : GName) (δ : ApplyNames) (s : Loc) (c0 : Nat)
-    (hSnap : backend.backend.Snapshot.spec (GF := etcdDistGF) (hG := hG))
-    (lw : GName) (IrB : Option Nat → backend.BNames → IProp etcdDistGF)
-    (QB : Option Nat → backend.BNames → w64 → IProp etcdDistGF)
-    (hIr : ∀ j, IrB (some j) = fun _ => iprop(True))
-    (hQ : ∀ j, QB (some j) = fun _ _ => iprop(True)),
-    let Mpin := (memberRestartPinnedSeam cn dep bl i π a L γw γd γf δ ρw p).modeAt s c0
-    ∀ tag : Option Nat, EtcdServer.applyAll.specSnapM (GF := etcdDistGF) (hG := hG) (some Mpin.forInstall) (selCrLink γil)
-      (fun γr _ ls => savedWriterPr.P γr γr.raft.raft.boot.length ls) (some (1 : Qp).half.half) (ciSavedAt gBoot)
-      (hookWithNames δ (crHookAt srvCITriple (1 : Qp).half.half)) (crRestartTMt lw IrB QB) tag srvRtCert
-      (crRestartRow p lw hSnap).be crRestartChan (crRestartTMht lw IrB QB) := by
-  letI : GooseLocalGS etcdDistGF := atCtx L
-  letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-  intro cn dep bl i π a γw γd γf p γil gBoot ρw δ s c0 hSnap lw IrB QB hIr hQ Mpin
-  exact applyAll_snapSelected L false none cn dep bl i γd γf p γil gBoot (some ρw) δ hSnap Mpin
-    (pinModeOk_legacy L cn dep bl i γd γf (some ρw) δ p Mpin
-      (memberRestartPinned_memOkSI cn dep bl i π a L γw γd γf δ ρw p s c0))
-    rfl (fun _ _ _ _ h => h.2.2.1) lw IrB QB hIr hQ
-
-/-- The member's fresh seam gives the pinned store, the floor, and the
-raft names up to the registry allocated during startup. -/
-theorem applyAll_snapFreshPinned [HasExt reflectExt] [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
-    [bkSem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions] :
-    letI : GooseLocalGS etcdDistGF := atCtx L
-    letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-    ∀ (cn : ClusterNames) (dep : Deployment) (bl : List LogEntry) (i : Nat) (π : NetProtoGS) (a : Inputs)
-    (γw γd γf p γil gBoot : GName) (δ : ApplyNames) (s : Loc) (c0 : Nat)
-    (hSnap : backend.backend.Snapshot.spec (GF := etcdDistGF) (hG := hG))
-    (lw : GName) (IrB : Option Nat → backend.BNames → IProp etcdDistGF)
-    (QB : Option Nat → backend.BNames → w64 → IProp etcdDistGF)
-    (hIr : ∀ j, IrB (some j) = fun _ => iprop(True))
-    (hQ : ∀ j, QB (some j) = fun _ _ => iprop(True)),
-    let Mpin := (memberPinnedSeam cn dep bl i π a L γw γd γf δ p).modeAt s c0
-    ∀ tag : Option Nat, EtcdServer.applyAll.specSnapM (GF := etcdDistGF) (hG := hG) (some Mpin.forInstall) (selCrLink γil)
-      (fun γr _ ls => savedWriterPr.P γr γr.raft.raft.boot.length ls) (some (1 : Qp).half.half) (ciSavedFreshAt gBoot lw)
-      (hookWithNames δ (crHookAt (freshCITriple lw) (1 : Qp).half.half)) (crFreshTMt lw IrB QB) tag srvRtCert
-      (crRestartRow p lw hSnap).be crRestartChan (crFreshTMht lw IrB QB) := by
-  letI : GooseLocalGS etcdDistGF := atCtx L
-  letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-  intro cn dep bl i π a γw γd γf p γil gBoot δ s c0 hSnap lw IrB QB hIr hQ Mpin
-  exact applyAll_snapSelected L true none cn dep bl i γd γf p γil gBoot none δ hSnap Mpin
-    (pinModeOk_legacy L cn dep bl i γd γf none δ p Mpin
-      (memberPinned_memOkSI cn dep bl i π a L γw γd γf δ p s c0))
-    rfl (fun _ _ _ _ h => h.2.2.1) lw IrB QB hIr hQ
-
 /-- The live member's restart seam gives the pinned store, the floor, and the
 raft names up to the registry allocated during startup. -/
 theorem applyAll_snapRestartPinnedLive [HasExt reflectExt] [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]

@@ -70,19 +70,6 @@ theorem freshTie_phase_witness (C : CoupleCtx) (k : WalFresh) :
     · intro hn D' hD'
       rcases hD' with h | h <;> (cases h; exact hn)
 
-/-- **At a pending birth every crash outcome has a live `db`** (`dataBirthCrash`'s `hk` gives `dataBoot_born`'s
-`hdb` and the born carry's `dbLive`), from the carry's tie (`freshTie_crashK`'s output). -/
-theorem pendingBirth_db {C : CoupleCtx} {d' : DataAbs} {b0 b' : DbFresh} {md : WalMeta}
-    (hp : d'.pend = none) (hft : freshTie C d' b')
-    (himp : ∀ k, phaseOk C k b0 → (k ≠ .none ∨ ∀ D, d'.db = some D → D ≠ ∅ → C.preCreate D) → phaseOk C k b')
-    (hk : phaseOk C (.pending md) b0) : ∃ D, d'.db = some D ∧ dbLive D := by
-  obtain ⟨D, rfl, hD⟩ := himp _ hk (.inl (fun h => by cases h))
-  obtain ⟨-, hout, -, -⟩ := hft
-  refine ⟨D, ?_, hD⟩
-  rcases hout with h | h
-  · exact h
-  · rw [hp] at h; cases h
-
 /-- **A WAL with an unsynced `Save` has both crash outcomes**: unborn (the `Save` lost) and born at its contents. -/
 theorem walAbsCrash_witness (md : WalMeta) (σ : StorContents) :
     walAbsCrash (.made md [σ] 0) (.made md [] 0) ∧ walAbsCrash (.made md [σ] 0) (.made md [σ] 1) ∧
@@ -115,70 +102,6 @@ theorem dataWin_crash_witness (C : CoupleCtx) (k : WalFresh) (hk : ∀ md, k ≠
   exact ⟨b', hb', himp k hD hk⟩
 
 end pure
-
-section boot
-variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext] [lctx : GoLocalContext]
-variable [sem : go.Semantics] [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
-variable [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] [go.BasicIntoValInj]
-variable {GF : BundledGFunctors} [G : GooseGlobalGS HasLC.hasLC GF]
-
-/-- **`dataBirthCrash` then `dataBoot_born`**: the fresh outcome of a crash at a pending birth (the WAL's first `Save`
-kept) is born, and at the same generation `L'` it allocates the data store. Witnesses that `dataBirthCrash`'s output
-meets `dataBoot_born`'s premises (D7: the born carry's `dbLive`), and that the booted backend is live (`dbLive`, read
-off the carry's tie before the birth consumes it). ((a′), H7-d11 2026-12-09) With the next generation's birth mark (`walBootR.law`'s
-export); the snapshot map's authority is the fresh idle's (D6, d26b 2026-12-11; until then `dataUnbornOut`'s). -/
-theorem dataBirth_boot (L' : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d' : DataAbs) (md : WalMeta)
-    (b : DbFresh) (hk : phaseOk cl.C (.pending md) b) (hfs : ∃ cx, theFs GF = some cx) (E : CoPset)
-    (hE : ↑osShN ⊆ E) (γbn γpn γwt : GName) :
-    ⊢ osSharedInv (L := atCtxD L') c.R -∗ dataIdle L' c cl false d' -∗ dataCarry L' c cl false d' -∗
-      dataFresh (hG := ⟨G, atCtxD L'⟩) c.γf (1 : Qp).half b -∗
-      walBornG (GF := GF) γbn ={E}=∗
-      ∃ D : backend.Data, ⌜d'.db = some D ∧ dbLive D⌝ ∗
-      (letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L'⟩
-      iprop(∃ (γt : GName) (g : DataG), ⌜g.γbn = γbn ∧ g.γpn = γpn ∧ g.γwt = γwt⌝ ∗
-        isDataStore c cl g γt ∗ token γt ∗ ghostVar g.γa (1 : Qp).half d' ∗
-        (∃ C : IProp GF, snapDirPre (config.snapDirOf c.dd) c.γd (dataImgG c cl g) (dataRmG c g) C) ∗
-        dataBorn c.γf ∗ (∃ x : Nat, dataTakeFree g x ∗ monoNatLbOwn c.γix x ∗ ⌜x ≤ cl.idx D⌝) ∗
-        ∃ J i0 : Ino, dataView g (.run false, J, i0) ∗
-          onFs (nameAtFQJ (config.backendPathOf c.dd) srvRowShare i0 J))) := by
-  letI hG : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L'⟩
-  iintro #Hsh Hidle Hcar Hfm #Hbn
-  -- the pure facts, read off the carry and the rows, which are then put back
-  iunfold dataCarry at Hcar
-  isimp only [Bool.false_eq_true, ↓reduceIte] at Hcar
-  icases Hcar with ⟨⟨⟨%b0, Hf0, %htie⟩, HKL⟩, Hx⟩
-  iunfold dataFresh at Hf0 Hfm
-  icombine Hf0 Hfm gives %hb
-  obtain ⟨-, hb⟩ := hb
-  simp only [Option.some.injEq] at hb
-  subst hb
-  iunfold dataIdle at Hidle
-  icases Hidle with ⟨%hp, Hidle⟩
-  obtain ⟨b', hft, himp⟩ := htie
-  obtain ⟨D, hdb, hD⟩ := pendingBirth_db hp hft himp hk
-  ihave Hidle : iprop(dataIdle L' c cl false d') $$ [Hidle]
-  · iunfold dataIdle
-    isplitr; · ipureintro; exact hp
-    iexact Hidle
-  ihave Hcar : iprop(dataCarry L' c cl false d') $$ [Hf0 HKL Hx]
-  · iunfold dataCarry
-    isimp only [Bool.false_eq_true, ↓reduceIte]
-    iframe HKL Hx
-    iexists b0
-    iunfold dataFresh
-    iframe Hf0
-    ipureintro; exact ⟨b', hft, himp⟩
-  ihave Hfm : iprop(dataFresh c.γf (1 : Qp).half b0) $$ [Hfm]
-  · iunfold dataFresh; iexact Hfm
-  -- the birth, then the boot
-  imod (dataBirthCrash L' c cl d' md b0 hk hfs E hE) $$ Hsh Hidle Hcar Hfm with ⟨Hidle, Hcar, -⟩
-  imod (dataBoot_born L' c cl d' D hdb E γbn γpn γwt) $$ Hidle Hcar Hsh Hbn with Hst
-  imodintro
-  iexists D
-  isplitr; · ipureintro; exact ⟨hdb, hD⟩
-  iexact Hst
-
-end boot
 
 end Robust
 end EtcdGrove

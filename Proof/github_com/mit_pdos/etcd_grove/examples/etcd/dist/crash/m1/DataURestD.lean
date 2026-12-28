@@ -119,25 +119,6 @@ def RestDBRP (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IP
       dataRootU c L R) ∗
     idPfxInv (hG := ⟨G, Robust.atCtxD L⟩) c.gen c.pfx)
 
-/-- The strict row is the row at any guard. -/
-theorem restDBR_RP (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
-    (eqD : backend.Data → backend.Data → Prop) (o : Prop) (r : Option Nat) (Rm : w64 → IProp GF) (L : GooseLocalGS GF)
-    (d : DA) : RestDBR c img eqD r Rm L d ⊢ RestDBRP c img eqD o r Rm L d := by
-  letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
-  iintro H
-  iunfold RestDBR at H
-  icases H with ⟨%hpr, ⟨%R, %jd, %jm, %js, %i, %hd, %hm, %hs, %D, %M, %E, %hf, H1, H2, H3, Hcd, Htd, Hcm, Htm,
-    Hsc, Hdbn, Hf, #Hdc, Hraw, Hroot⟩, Hid⟩
-  iunfold RestDBRP
-  iframe Hid
-  isplitr; · ipureintro; exact hpr
-  iexists R, jd, jm, js, i, hd, hm, hs, D, M, E
-  iframe H1 H2 H3 Hcd Htd Hcm Htm Hsc Hdbn Hf Hraw Hroot
-  isplitr; · ipureintro; exact hf
-  iapply dbCertP_mono c.γ (o := False) (fun h => h.elim) r D
-  iapply (dbCertP_false c.γ (o := False) id r D).2
-  iexact Hdc
-
 end rest
 
 end Skel

@@ -83,7 +83,6 @@ variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 variable {lw : GName} {Ch : apply.KChan GF} {γA : ApplyNames} {γr0 : SrvRaft}
 
-
 /-- **The alarm store `a`'s apply contract on whichever backend it is on** (persistent; D22 receiver
 epochs, S7c, 2026-10-23; proved: `alarmApplyOk_of`, `api/v3alarm/NewAlarmStore.lean`, from the
 store's `Get`, `Activate` and `Deactivate`): for a real backend
@@ -415,7 +414,6 @@ instance authApplyOk_persistent (stl : Loc) (RD : IProp GF) :
     Persistent (authApplyOk (GF := GF) stl RD) := by
   unfold authApplyOk; infer_instance
 
-
 /-- **The auth store `ast`'s `Recover` on a new backend** (persistent; D22 J1a, 2026-10-26: the
 body of S8d's named premise `srvAuthRecoverOk`, moved beside the stores' apply contracts and given by
 `auth.NewAuthStore.spec`, the trust boundary, in its mode `off`, until its deletion, 2026-12-10): for any later backend `dn` with its
@@ -487,9 +485,6 @@ a restarted incarnation's apply thread reuses it (`srvDiskImage` carries it), wh
 incarnation's snapshot handler may still write to it. Supersedes J1a's `srvSnapRm γt γr`
 (`snapTakenLb γt j ∨ monoNatLbOwn γr.applied (j + 1)`, over an incarnation's names). -/
 def snapRmM (γm : GName) (j : w64) : IProp GF := monoNatLbOwn γm (uint.nat j + 1)
-
-instance snapRmM_persistent (γm : GName) (j : w64) : Persistent (snapRmM (GF := GF) γm j) := by
-  unfold snapRmM; infer_instance
 
 /-- (wal-link L2, T1) **The take's premises at the removal fact `snapRmM γm`**: the counter's
 authority at `c ≤ i` refutes `snapRmM γm i`, and raising it to `i + 1` makes it (`snapDir_take`,

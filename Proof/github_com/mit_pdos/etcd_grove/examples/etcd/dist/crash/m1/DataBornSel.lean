@@ -156,26 +156,6 @@ instance (c : DataNU) (γb : GName) (r : GName × Ino × Option Nat × GName)
     Persistent (selectedWriterB (GF := GF) c γb r γB ρ γ) := by
   unfold selectedWriterB; infer_instance
 
-/-- I-S, I-L. With the matching running pin, retirement returns both
-quarters of the old generation to the apply worker. -/
-theorem selectedWriterB_sync (c : DataNU) (γf γc γb ρ ρ' γc' : GName) (r : Option Nat)
-    (γ : ApplyNames) (s : ApplyState) (Rw : TRow GF) (Lk : TLink GF)
-    (γB : BNames) (i0 : Fs.Ino) (γt : GName)
-    (D : Data) (u j : Nat) (hu : u ≤ j) (hj : uint.nat (metaIdx D) = j) :
-    inv applyN (consInv γ Rw Lk) ∗ applyThreadQ γ (1 : Qp).half.half s ∗
-      selectedWriterB c γb (γt, i0, r, γc) γB ρ γ ∗ token γt ∗ notCrashed ∗
-      srvLive ρ ∗ floorCeilB γf γc u ∗ bootClosed γb ∗ dbCertS c.γ (some j) D ∗
-      srvLive ρ' ∗ monoNatAuthOwn γc' 1 (uint.nat (metaIdx D)) ∗ □ (⌜0 < j⌝ → floorNz γf) ⊢
-      |={Fs.osAuMask ∖ ↑dataBN}=> token γt ∗ notCrashed ∗ applyThread γ s ∗ srvRetired ρ ∗
-        ⌜ρ ≠ ρ'⌝ ∗ srvLive ρ' ∗ kbStageB c γc' γb (some j) D D ∗
-          floorCeilB γf γc' j ∗ monoNatLbOwn γf j := by
-  iintro ⟨Hi, Hs, Hc, Hr⟩
-  iunfold selectedWriterB at Hc
-  icases Hc with ⟨%P, %W, %Pk, %Pkh, %Pr, %IC, %Hk, %gic, %gout, Hc⟩
-  iunfold applyThreadQ at Hs
-  iapply writer_pending_sync c γf γc γb ρ ρ' γc' r γ s Rw Lk γB P W Pk Pkh Pr i0
-    IC (pendingOut ρ γc) gic gout γt Hk D u j hu hj $$ [$Hi $Hs Hc $Hr]
-  iExactEq Hc; rfl
 end selectedWriter
 
 /-- I-B. Directory-only consumers do not inspect the guard. -/
@@ -195,7 +175,6 @@ theorem selectedWriterB_forget [GooseExts] [GooseSemantics] [GooseInterp] [go_gc
   iexists P, W, Pk, Pkh, pendingGuard γ γ.ph (1 : Qp).half.half, Pr, IC, Hk, gic, gout
   isplitr; · ipureintro; infer_instance
   iExactEq Hc; rfl
-
 
 /-! ### Part 2: Mask disjointness and `token γt`-based `cmtInvLastR` access -/
 
@@ -241,47 +220,6 @@ theorem openMaskB_applyN (p : GoString) :
   exact LawfulSet.mem_diff.2 ⟨LawfulSet.mem_diff.2 ⟨LawfulSet.mem_diff.2 ⟨LawfulSet.mem_diff.2
     ⟨CoPset.mem_full, fun h => h1 q ⟨hq, h⟩⟩, fun h => h2 q ⟨hq, h⟩⟩,
     fun h => h3 q ⟨hq, h⟩⟩, fun h => h4 q ⟨hq, h⟩⟩
-
-/-- Mask inclusions for `bornInstall_open_sel`: `cmtN ⊆ E`, `memberUN ⊆ E \ ↑cmtN`, `applyN ⊆ E \ ↑cmtN`. -/
-theorem bornRec_openMasks_sel (p : GoString) :
-    let E := ((((⊤ : CoPset) ∖ ↑(dbNs p)) ∖ ↑osN) ∖ ↑osShN) ∖ ↑dataBN
-    (↑cmtN : CoPset) ⊆ E ∧ (↑memberUN : CoPset) ⊆ E ∖ ↑cmtN ∧ (↑applyN : CoPset) ⊆ E ∖ ↑cmtN := by
-  intro E
-  have hm : (↑memberUN : CoPset) ## ↑dataBN := by
-    unfold memberUN dataBN; exact ndot_ne_disjoint nroot (by decide)
-  have hd : (↑memberUN : CoPset) ## ↑(dbNs p) := by
-    unfold memberUN dbNs; exact ndot_preserve_disjoint_r _ (ndot_ne_disjoint nroot (by decide))
-  have h1 : (↑bN : CoPset) ## ↑(dbNs p) := by
-    unfold bN dbNs; exact ndot_preserve_disjoint_r _ (ndot_ne_disjoint nroot (by decide))
-  have h2 : (↑(dbNs p) : CoPset) ## ↑bN := fun q h => h1 q ⟨h.2, h.1⟩
-  have hc : (↑(dbNs p) : CoPset) ## ↑cmtN := by
-    unfold cmtN; exact ndot_preserve_disjoint_r _ h2
-  have hcD : (↑cmtN : CoPset) ## ↑dataBN := by
-    unfold cmtN bN dataBN; exact ndot_preserve_disjoint_l _ (ndot_ne_disjoint nroot (by decide))
-  have hcO : (↑cmtN : CoPset) ## ↑osN := by
-    unfold cmtN bN osN; exact ndot_preserve_disjoint_l _ (ndot_ne_disjoint nroot (by decide))
-  have hcS : (↑cmtN : CoPset) ## ↑osShN := by
-    unfold cmtN bN osShN; exact ndot_preserve_disjoint_l _ (ndot_ne_disjoint nroot (by decide))
-  have hmO : (↑memberUN : CoPset) ## ↑osN := by
-    unfold memberUN osN; exact ndot_ne_disjoint nroot (by decide)
-  have hmS : (↑memberUN : CoPset) ## ↑osShN := by
-    unfold memberUN osShN; exact ndot_ne_disjoint nroot (by decide)
-  have hmC : (↑memberUN : CoPset) ## ↑cmtN := by
-    unfold memberUN cmtN bN; exact ndot_preserve_disjoint_r _ (ndot_ne_disjoint nroot (by decide))
-  have haC : (↑applyN : CoPset) ## ↑cmtN := by
-    unfold applyN cmtN bN; exact ndot_preserve_disjoint_r _ (ndot_ne_disjoint nroot (by decide))
-  have ins : ∀ q, q ∉ (↑(dbNs p) : CoPset) → q ∉ (↑osN : CoPset) →
-      q ∉ (↑osShN : CoPset) → q ∉ (↑dataBN : CoPset) → q ∈ E := fun q hdb ho hs hdn =>
-    LawfulSet.mem_diff.2 ⟨LawfulSet.mem_diff.2 ⟨LawfulSet.mem_diff.2
-      ⟨LawfulSet.mem_diff.2 ⟨CoPset.mem_full, hdb⟩, ho⟩, hs⟩, hdn⟩
-  refine ⟨?_, ?_, ?_⟩
-  · intro q hq
-    exact ins q (fun h => hc q ⟨h, hq⟩) (fun h => hcO q ⟨hq, h⟩) (fun h => hcS q ⟨hq, h⟩) (fun h => hcD q ⟨hq, h⟩)
-  · intro q hq
-    exact LawfulSet.mem_diff.2 ⟨ins q (fun h => hd q ⟨hq, h⟩) (fun h => hmO q ⟨hq, h⟩)
-      (fun h => hmS q ⟨hq, h⟩) (fun h => hm q ⟨hq, h⟩), fun h => hmC q ⟨hq, h⟩⟩
-  · intro q hq
-    exact LawfulSet.mem_diff.2 ⟨openMaskB_applyN p q hq, fun h => haC q ⟨hq, h⟩⟩
 
 /-- `writer_payload_access` using `token γt` alone (no `notCrashed` held across the step). -/
 theorem writer_payload_access_tok (γB : BNames) (P : BParams) (W Pk Pkh : IProp GF)
@@ -1921,33 +1859,6 @@ def restartDMBSel (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data �
   Rm _ γf k := rmTB γf (WLb L γf) k
   Cb _ γf n := WLb L γf n
 
-theorem restartDMBSel_sd (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
-    (eqD : backend.Data → backend.Data → Prop) (WLb : GooseLocalGS GF → GName → Nat → IProp GF) (γ0 : SrvRaft)
-    (L : GooseLocalGS GF) (γd γf γsd : GName) (γB : BNames) (i : Ino) (Dn : backend.Data) :
-    letI : HeapGS HasLC.hasLC GF := ⟨G, L⟩;
-    (restartDMBSel c img eqD WLb γ0 L).Qd γd γf γB i Dn ⊢
-      Robust.SDK (bkImage.srvSnapSd γsd γf) (uint.nat (metaIdx Dn)) := by
-  letI : HeapGS HasLC.hasLC GF := ⟨G, L⟩
-  simp only [restartDMBSel]
-  iintro ⟨-, #Hlb, -⟩
-  iunfold Robust.SDK
-  iright
-  iexists metaIdx Dn
-  isplitr
-  · ipureintro; rfl
-  iintro !>
-  iunfold bkImage.srvSnapSd
-  iright
-  iexact Hlb
-
-theorem restartDMBSel_tkMono (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
-    (eqD : backend.Data → backend.Data → Prop) (WLb : GooseLocalGS GF → GName → Nat → IProp GF) (γ0 : SrvRaft)
-    (L : GooseLocalGS GF) (γd γf : GName) :
-    ∀ (γB : BNames) (i J : Ino) (a a' : w64), uint.Z a ≤ uint.Z a' →
-      (restartDMBSel c img eqD WLb γ0 L).Tk γd γf γB i J a ⊢
-      (restartDMBSel c img eqD WLb γ0 L).Tk γd γf γB i J a' :=
-  fun γB i J a a' hle => bornActive_mono c img eqD L γd γf (WLb L γf) γB i a a' hle
-
 theorem restartDMBSel_snapDir (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
     (eqD : backend.Data → backend.Data → Prop) (WLb : GooseLocalGS GF → GName → Nat → IProp GF) (γ0 : SrvRaft)
     (L : GooseLocalGS GF) (sd' : GoString) (img' : w64 → backend.Data → IProp GF) (P : GName → Prop)
@@ -1963,7 +1874,6 @@ theorem restartDMBSel_snapDir (c : DataNU) (img : GooseLocalGS GF → w64 → ba
   iintro ⟨Hc, #Hlb, #Hsd⟩
   iframe Hc Hlb Hsd
   ipureintro; exact hP
-
 
 variable [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
@@ -2010,17 +1920,6 @@ def selectedActiveAt (c : DataNU) (img : GooseLocalGS GF → w64 → Data → IP
     ⌜gnAtB g γf ∧ r.2.1 = i ∧ u ≤ uint.nat a⌝ ∗ dataStoreB c img eqD L g γd γf WLb (defrag := key) ∗
     ghostVar g.γv (1 : Qp).half (BornPh.running none none u r false (some ρ) key) ∗
     selectedWriterB c g.γb r γB ρ γ ∗ runMoveCellB L r.1 r.2.1 γB) ∗ bornMember c L γd)
-
-theorem selectedActiveAt_forget (c : DataNU) (img : GooseLocalGS GF → w64 → Data → IProp GF)
-    (eqD : Data → Data → Prop) (L : GooseLocalGS GF) (γd γf : GName) (WLb : Nat → IProp GF)
-    (γB : BNames) (i : Ino) (a : w64) (γ : ApplyNames) (ρ : GName) (key : Option GName := none) :
-    selectedActiveAt c img eqD L γd γf WLb γB i a γ ρ key ⊢ selectedActive c img eqD L γd γf WLb γB i a γ key := by
-  unfold selectedActiveAt selectedActive selectedRunCode
-  iintro ⟨H, Hm⟩
-  iframe Hm
-  icases H with ⟨%g, %u, %r, Hx, Hs, Hv, Hw, -⟩
-  iexists ρ, g, u, r
-  iframe Hx Hs Hv Hw
 
 /-- I-S, I-L. The receipt, including the same retirement name and token in
 the running phase and the commit invariant. The apply names are those

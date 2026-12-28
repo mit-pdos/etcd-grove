@@ -14,7 +14,8 @@ Defs tier: lemmas; no proof of a Go function. -/
 module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.FacadeInst
-public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataUAlloc
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataU
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.robust.DataBootF
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.WalAreas
 public import Proof.go_etcd_io.etcd.server.v3.storage.WalLayoutFits
 
@@ -93,7 +94,6 @@ theorem memberDataNU_paths [GooseExts] (c : ClusterNames) (d : Deployment) (bl :
 
 /-! ## `FreshSpecs.alloc` -/
 
-
 section alloc
 
 variable [ExtSemantics clockExt] [ClockSemOk]  -- the clock's semantics (lease-timing S3)
@@ -105,40 +105,6 @@ variable [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
   [go_etcd_io.etcd.server.v3.storage.wal.Assumptions] [go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
   [go_etcd_io.etcd.server.v3.storage.backend.Assumptions] [go.BasicIntoValInj]
   [G : GooseGlobalGS .hasLC etcdDistGF]
-
-/-- **`FreshSpecs.alloc`** (C1/D1; I-W, I-B) at the boot-only realization of member `i`'s parts: `walU_alloc` at
-`memberWalLoc` (the history-free side of `bootOnly`'s `RestW` dropped) and `dataAllocU` at `memberDataNU`, its path
-premises from `d.WellFormed` (`memberDataNU_paths`). -/
-theorem facadeI_alloc (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i : Nat)
-    (img : GooseLocalGS etcdDistGF → w64 → backend.Data → IProp etcdDistGF) (p : BackendPU etcdDistGF) (lim : w64) (X : MemberExtra etcdDistGF)
-    (Hd : d.WellFormed) :
-    ∀ (L : GooseLocalGS etcdDistGF) (w : Robust.WalAbs) (dd : DA) (E : CoPset), (↑Fs.osShN : CoPset) ⊆ E →
-      letI : HeapGS .hasLC etcdDistGF := ⟨G, L⟩;
-      (⊢ (ImgR.bootOnly (ImgR.ofParts (memberParts c d bl i img p lim X) c d bl i)).RestW L w -∗
-        (ImgR.bootOnly (ImgR.ofParts (memberParts c d bl i img p lim X) c d bl i)).RestD L w dd ={E}=∗
-        ∃ γw γd : GName, walAbsU γw (1 : Qp).half w ∗
-          ((ImgR.bootOnly (ImgR.ofParts (memberParts c d bl i img p lim X) c d bl i)).FW L).walProbeU γw ∗
-          ((ImgR.bootOnly (ImgR.ofParts (memberParts c d bl i img p lim X) c d bl i)).FW L).walInvU γw ∗
-          dataAbsU γd (1 : Qp).half dd ∗
-          ((ImgR.bootOnly (ImgR.ofParts (memberParts c d bl i img p lim X) c d bl i)).FD L).isDataStoreU γd ∗
-          ((ImgR.bootOnly (ImgR.ofParts (memberParts c d bl i img p lim X) c d bl i)).FD L).dataInvU γd ∗
-          (ImgR.bootOnly (ImgR.ofParts (memberParts c d bl i img p lim X) c d bl i)).PreW L γw ∗
-          (ImgR.bootOnly (ImgR.ofParts (memberParts c d bl i img p lim X) c d bl i)).PreD L γd ∗
-          (ImgR.bootOnly (ImgR.ofParts (memberParts c d bl i img p lim X) c d bl i)).U L γw ∗ ((ImgR.bootOnly (ImgR.ofParts (memberParts c d bl i img p lim X) c d bl i)).FD L).preFinU γd) := by
-  intro L w dd E hE
-  letI hG : HeapGS .hasLC etcdDistGF := ⟨G, L⟩
-  obtain ⟨hc, hdf⟩ := memberDataNU_paths c d bl i Hd
-  simp only [ImgR.bootOnly, ImgR.ofParts, memberParts, WalU.FW, WalU.PreW, WalU.RestW]
-  iintro ⟨%hh, Hw⟩ Hd
-  have hu : w = .none ∨ ∃ md m, w = .made md [] m := Perennial.EtcdGrove.etcd_dist.Skel.walOf_hist_nil.1 hh
-  imod WalU.walU_alloc (memberWalLoc (memberNameD d i)) w E hu $$ Hw with ⟨%γw, Hwa, Hpr, Hwi, Hpw, HU⟩
-  imod dataAllocU (memberDataNU c d bl i) img p lim L dd E hE etcd_theFs hc hdf $$ Hd with ⟨%γd, Hda, Hs, Hdi, Hpd, Hpf⟩
-  imodintro
-  iexists γw, γd
-  iframe Hwa Hpr Hwi Hda Hs Hdi Hpw Hpd Hpf
-  iunfold WalU.walUnlentU at HU
-  iunfold WalU.walUnlentU
-  iexact HU
 
 end alloc
 

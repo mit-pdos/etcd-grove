@@ -45,46 +45,6 @@ def RD0U (c : DataNU) (L : GooseLocalGS GF) : IProp GF :=
     osInv (L := Robust.atCtxD L) ∗ osAboveInv (L := Robust.atCtxD L) ∗ osSharedInv (L := Robust.atCtxD L) R ∗ osPathS (L := Robust.atCtxD L) R c.dd (DFrac.own 1) jd ∗
     osCallPerm (L := Robust.atCtxD L) (callKey R c.dd) 1)
 
-/-- **The data directory's first at-rest representation** (`facade_restFirst.law`'s data part). -/
-theorem restFirstU (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF) (L : GooseLocalGS GF) :
-    letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩;
-    ⊢ RD0U c L -∗ idPfxTok c.gen c.pfx -∗ ghostMapAuth c.γsd 1 (∅ : GMap w64 Unit) ={⊤}=∗
-      RestDU c img L DA.fresh := by
-  letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
-  iintro H0 Ht Ha
-  iunfold RD0U at H0
-  icases H0 with ⟨%R, %jd, %h, %hp, Htl, Hn, #Hos, #Hab, #Hsi, Hp, Hcp⟩
-  obtain ⟨hR, hset, hin, hm⟩ := hp
-  imod idPfxInv_alloc c.gen c.pfx ⊤ $$ Ht with #Hpi
-  imodintro
-  iunfold RestDU
-  iunfold RestDUi
-  isplitr
-  · ipureintro
-    refine ⟨rfl, rfl, rfl, rfl, ?_⟩
-    intro D hD
-    simp [DA.fresh] at hD
-  isplitl [Htl Hn Ha Hp Hcp]
-  · iexists R
-    isplitl [Htl Hn Ha]
-    · iunfold dataIdleU
-      iexists jd, h, false
-      isplitr; · ipureintro; exact ⟨hR, hset⟩
-      isplitr; · ipureintro; exact hin
-      iframe Htl
-      ileft
-      iframe Hn
-      isplitr; · ipureintro; exact ⟨hm, rfl, rfl⟩
-      have e : (c.toN R).γd = c.γsd := rfl
-      rw [e]
-      iexact Ha
-    · iunfold dataRootU
-      iframe Hos Hab Hsi
-      iexists jd
-      iframe Hp
-      ileft; iexact Hcp
-  · iexact Hpi
-
 end first
 
 end Skel

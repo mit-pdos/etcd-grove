@@ -12,7 +12,9 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ApplyCmpArmOn
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BatchWrites
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.CompactArm
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.ApplyRec
-public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.SrvLentHeld
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.SrvLentKey
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.SrvLentMeta
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.SrvLentFloor
 
 @[expose] public section
 

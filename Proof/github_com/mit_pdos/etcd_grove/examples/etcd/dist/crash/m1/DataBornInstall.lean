@@ -80,31 +80,4 @@ theorem bornInstall_rows (g : DataGB) (γf : GName) (WLb : Nat → IProp GF)
   iunfold rmTB; ileft
   iapply Hrm $$ %k %hk
 
-/-- At durability switch the live backend, clear the in-flight exception
-and keep the WAL receipt at the new provenance. No floor moves before
-the file is durable. -/
-theorem bornInstall_durable (c : DataNU) (g : DataGB) (γf γc ρ ρ' γc' : GName)
-    (WLb : Nat → IProp GF) (hW : ∀ j k, j ≤ k → (WLb k ⊢ WLb j))
-    (d : DA) (Dl Dn D : Data) (u : Nat) (j : w64)
-    (hu : u < uint.nat j) (hj : uint.nat (metaIdx D) = uint.nat j) :
-    srvLive (GF := GF) ρ ∗ (srvRetired ρ ∨ kbStageB c γc g.γb d.prov Dl Dn) ∗
-      floorCeilB γf γc u ∗ bootClosed g.γb ∗ srvImageM c.γ j D ∗
-      (∃ m : Membership, confAt c.γ.cl (uint.nat j) m ∗ confRowW c.γ.cl j D m) ∗
-      srvLive ρ' ∗ monoNatAuthOwn γc' 1 (uint.nat (metaIdx D)) ∗
-      takeRowB g γf WLb (some j) ∗ recRowB g.γrc γf WLb d ∗ □ WLb (uint.nat j) ∗
-      □ (⌜0 < uint.nat j⌝ → floorNz γf) ==∗
-      srvRetired ρ ∗ ⌜ρ ≠ ρ'⌝ ∗ srvLive ρ' ∗
-      kbStageB c γc' g.γb (some (uint.nat j)) D D ∗ floorCeilB γf γc' (uint.nat j) ∗
-      monoNatLbOwn γf (uint.nat j) ∗ takeRowB g γf WLb none ∗
-      recRowB g.γrc γf WLb (daRenDone (uint.nat j) D d) ∗
-      optLb WLb (some (uint.nat j)) ∗ □ (∀ k : w64, ⌜uint.nat k ≤ uint.nat j⌝ -∗ rmTB γf WLb k) := by
-  iintro ⟨Hl, HK, Hf, #Hcl, Hi, Hconf, Hl', Hc', Ht, Hr, #Hw, #Hnz⟩
-  ihave #Hd := bornInstall_certificate c j D hj.symm $$ [$Hi $Hconf]
-  imod writer_install_reserved c γf γc g.γb ρ ρ' γc' d.prov Dl Dn D u (uint.nat j) (Nat.le_of_lt hu) hj
-    $$ [$Hl $HK $Hf $Hcl $Hd $Hl' $Hc' $Hnz] with ⟨#Hret, %hne, Hl', HK', Hf', #Hlb⟩
-  imodintro
-  iframe Hret Hl' HK' Hf' Hlb
-  isplitr; · ipureintro; exact hne
-  iapply bornInstall_rows g γf WLb hW j (by omega) D d $$ [$Ht $Hr $Hlb $Hw]
-
 end Perennial.EtcdGrove.etcd_dist.Skel

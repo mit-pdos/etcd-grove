@@ -34,74 +34,6 @@ open Perennial.EtcdGrove.Robust
 
 /-! ## The pure carries of `member`'s claims changed to the same (`DirCl.Same` at `jm`) -/
 
-section pure
-variable [GooseExts]
-
-theorem hK_cmSU {jm : Ino} {n : Nat} {cd cm cm' : DirCl} {ss : Option (Ino × NamesH)} {K : Nat → Prop}
-    (hS : DirCl.Same jm n cm cm')
-    (hK : ∀ c ∈ dataHs cd (some (jm, cm', ss)), ∀ y e E, (y, e, E) ∈ c.ents → y < n → K y) :
-    ∀ c ∈ dataHs cd (some (jm, cm, ss)), ∀ y e E, (y, e, E) ∈ c.ents → y < n → K y := by
-  intro c hc y e E hy hyn
-  rcases dataHs_mem_cmT cd cm cm' jm ss c hc with h | h
-  · exact hS.2 K (fun c' hc' => hK c' (dataHs_cm_memT cd cm' jm ss c' hc')) c h y e E hy hyn
-  · exact hK c h y e E hy hyn
-
-theorem dataLeftHA_cmSU {jd jm : Ino} {n : Nat} {cd cm cm' : DirCl} {ss : Option (Ino × NamesH)} {blank : Bool}
-    (hS : DirCl.Same jm n cm cm') (H : dataLeftHA jd cd (some (jm, cm, ss)) n blank) :
-    dataLeftHA jd cd (some (jm, cm', ss)) n blank := by
-  intro K hK
-  obtain ⟨h1, h2, h3⟩ := H K (hK_cmSU hS hK)
-  have hv : cm'.val jm K = cm.val jm K := funext (hS.1 K)
-  refine ⟨h1, h2, ?_⟩
-  rcases h3 with h3 | ⟨jm0, cm0, ss0, he, hm, h4, h5, h6⟩
-  · exact .inl h3
-  simp only [Option.some.injEq, Prod.mk.injEq] at he
-  obtain ⟨rfl, rfl, rfl⟩ := he
-  refine .inr ⟨jm, cm', ss, rfl, hm, ?_, ?_, ?_⟩
-  · rw [hv]; exact h4
-  · rw [hv]; exact h5
-  · rw [hv]; exact h6
-
-theorem dataGoneTie_cmSU {jd jm : Ino} {n : Nat} {cd cm cm' : DirCl} {ss : Option (Ino × NamesH)} {d : DataAbs}
-    (hS : DirCl.Same jm n cm cm') (H : dataGoneTie jd cd (some (jm, cm, ss)) n d) :
-    dataGoneTie jd cd (some (jm, cm', ss)) n d := by
-  intro K hK hg
-  refine H K (hK_cmSU hS hK) ?_
-  rcases ss with _ | ⟨js, hs⟩
-  · exact True.intro
-  · simp only [dataDbGoneK] at hg ⊢
-    rw [← hS.1 K go!"snap"]
-    exact hg
-
-theorem dataMsTie_cmSU {jd jm : Ino} {n : Nat} {cd cm cm' : DirCl} {ss : Option (Ino × NamesH)}
-    (hS : DirCl.Same jm n cm cm') (H : dataMsTie jd cd (some (jm, cm, ss))) :
-    dataMsTie jd cd (some (jm, cm', ss)) := by
-  intro jm0 cm0 ss0 he
-  simp only [Option.some.injEq, Prod.mk.injEq] at he
-  obtain ⟨rfl, rfl, rfl⟩ := he
-  obtain ⟨h1, h2⟩ := H jm cm ss rfl
-  exact ⟨h1, fun js hs h => (hS.1 _ _).trans (h2 js hs h)⟩
-
-theorem dataMkDur_cmSU {jd jm : Ino} {n : Nat} {cd cm cm' : DirCl} {ss : Option (Ino × NamesH)}
-    (hS : DirCl.Same jm n cm cm') (H : dataMkDur jd cd (some (jm, cm, ss)) n) :
-    dataMkDur jd cd (some (jm, cm', ss)) n := by
-  intro K hK jm0 cm0 js hs he
-  simp only [Option.some.injEq, Prod.mk.injEq] at he
-  obtain ⟨rfl, rfl, rfl⟩ := he
-  obtain ⟨h1, h2⟩ := H K (hK_cmSU hS hK) jm cm js hs rfl
-  exact ⟨h1, by rw [hS.1 K go!"snap"]; exact h2⟩
-
-/-- `dataJsTouchOrRmBelow` reads only the snapshot directory's claim. -/
-theorem dataJsTouchOrRmBelow_cm {jd jd' jm : Ino} {cd cd' cm cm' : DirCl} {ss : Option (Ino × NamesH)}
-    {Dd Dd' : backend.Data} {nc : Nat}
-    (h : dataJsTouchOrRmBelow ((jd, cd, (some (jm, cm, ss) : DataSub), Dd) : Ino × DirCl × DataSub × backend.Data) nc) :
-    dataJsTouchOrRmBelow ((jd', cd', (some (jm, cm', ss) : DataSub), Dd') : Ino × DirCl × DataSub × backend.Data) nc := by
-  intro jm0 cm0 js hs hx
-  simp only [Option.some.injEq, Prod.mk.injEq] at hx
-  exact h jm cm js hs (by rw [hx.2.2])
-
-end pure
-
 /-! ## The store opened at `first`, closed at a new row -/
 
 section iris
@@ -111,75 +43,9 @@ variable [sem : go.Semantics] [package_sem : go_etcd_io.etcd.server.v3.storage.b
 variable [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 variable [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
 
-/-- **A directory's claims split at the name `x`** (both halves of any `DirCl`; the archive's `dirCl_toName`). -/
-theorem dirCl_toNameU (R : Roots) (j : Ino) (x : GoString) (cd : DirCl) {E : CoPset} (hE : ↑osShN ⊆ E) :
-    ⊢ osSharedInv R -∗ cd.own (GF := GF) j (1 : Qp).half -∗ cd.own j (1 : Qp).half ={E}=∗ ∃ h1 h2 : NamesH,
-      (DirCl.split x h1 h2).own j (1 : Qp).half ∗
-      osNames j (.only [x]) (DFrac.own (1 : Qp).half) h1 ∗
-      osNames j (.except [x]) (DFrac.own (1 : Qp).half) h2 ∗
-      ⌜∀ n, DirCl.Same j n cd (.split x h1 h2)⌝ := by
-  iintro #Hsi Hb Hc
-  cases cd with
-  | whole h =>
-    ihave Hc := (DirCl.own_whole j _ h).1 $$ Hc
-    imod DirCl.split_half R j x h h hE $$ Hsi Hb Hc with ⟨Hb, H1, H2, %hp⟩
-    imodintro
-    iexists (h.restrict j (.only [x])), (h.restrict j (.except [x]))
-    iframe Hb H1 H2
-    ipureintro; exact hp.2
-  | split y h1 h2 =>
-    by_cases hy : y = x
-    · subst hy
-      icases (DirCl.own_splitT j _ _ h1 h2).1 $$ Hc with ⟨H1, H2⟩
-      imodintro
-      iexists h1, h2
-      iframe Hb H1 H2
-      ipureintro; exact fun n => DirCl.same_refl j n _
-    · icases (DirCl.own_splitT j _ y h1 h2).1 $$ Hc with ⟨H1, H2⟩
-      imod DirCl.merge_half R j y h1 h2 h1 h2 hE $$ Hsi Hb H1 H2 with ⟨%h, Hb, Hc, %hp⟩
-      imod DirCl.split_half R j x h h hE $$ Hsi Hb Hc with ⟨Hb, H1, H2, %hp2⟩
-      imodintro
-      iexists (h.restrict j (.only [x])), (h.restrict j (.except [x]))
-      iframe Hb H1 H2
-      ipureintro
-      exact fun n => DirCl.same_trans (hp.2.2.1 n) (hp2.2 n)
-
-theorem dataSnapAuthU_eq (c : DataNU) (img : w64 → backend.Data → IProp GF) {ms ms' : DataSub}
-    (h : DataSub.snapMade ms = DataSub.snapMade ms') :
-    dataSnapAuthU (GF := GF) c img ms ⊢ dataSnapAuthU c img ms' := by
-  unfold dataSnapAuthU; rw [h]
-
-theorem dataSnapsBU_eq (c : DataNU) (g : DataGU) {m1 m2 : Bool} (h : m1 = m2) :
-    dataSnapsB (GF := GF) (c.toN g.R) g.toG m1 ⊢ dataSnapsB (c.toN g.R) g.toG m2 := by
-  subst h; exact .rfl
-
-/-- A path's three pieces: a half and two quarters. -/
-theorem osPathS_hqq (R : Roots) (d : GoString) (j : Ino) :
-    osPathS (GF := GF) R d (DFrac.own 1) j ⊣⊢
-      osPathS R d (DFrac.own (1 : Qp).half) j ∗ osPathS R d (DFrac.own (1 : Qp).half.half) j ∗
-        osPathS R d (DFrac.own (1 : Qp).half.half) j := by
-  refine (osPathS_halves R d j).trans ?_
-  exact sep_congr .rfl (osPathS_quarters R d j)
-
-theorem osNamesU_halves (j : Ino) (N : NameSet) (q : Qp) (h : NamesH) :
-    osNames (GF := GF) j N (DFrac.own q) h ⊣⊢ osNames j N (DFrac.own q.half) h ∗ osNames j N (DFrac.own q.half) h := by
-  have e := Fs.osNames_frac (GF := GF) j N q.half q.half h
-  rw [Qp.half_add_half] at e
-  exact e
-
-theorem osPathSU_halves (R : Roots) (d : GoString) (j : Ino) (q : Qp) :
-    osPathS (GF := GF) R d (DFrac.own q) j ⊣⊢ osPathS R d (DFrac.own q.half) j ∗ osPathS R d (DFrac.own q.half) j := by
-  have h := Fs.osPathS_frac (GF := GF) R d q.half q.half j
-  rw [Qp.half_add_half] at h
-  exact h
-
 theorem dataDbClaimCU_some (jm : Ino) (cm : DirCl) (js : Ino) (hs : NamesH) :
     dataDbClaimCU (GF := GF) (some (jm, cm, some (js, hs))) ⊣⊢
       osNames js (.only [go!"db"]) (DFrac.own (1 : Qp).half) hs := .rfl
-
-theorem osPathSU_hh (R : Roots) (d : GoString) (j : Ino) (q : Qp) :
-    osPathS (GF := GF) R d (DFrac.own (q.half + q.half)) j ⊣⊢ osPathS R d (DFrac.own q) j := by
-  rw [Qp.half_add_half]; exact .rfl
 
 theorem dataCallCU_eq (g : DataGU) (c : DataNU) {ms ms' : DataSub}
     (h : DataSub.snapMade ms = DataSub.snapMade ms') : dataCallCU (GF := GF) g c ms ⊢ dataCallCU g c ms' := by

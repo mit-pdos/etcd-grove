@@ -122,17 +122,6 @@ theorem valAfter_restrict_notW (h : NamesH) (j : Ino) (M : NameSet) (K : Nat →
     exact restrictN_lookup_not _ _ _ hb
   · exact restrictN_lookup_not _ _ _ hb
 
-/-- A settled claim restricted is settled. -/
-theorem namesSettled_restrict {j : Ino} {h : NamesH} (hs : namesSettled j h) (M : NameSet) :
-    namesSettled j (h.restrict j M) := by
-  classical
-  intro K b
-  by_cases hb : M.Mem b
-  · rw [NamesH.valAfter_restrict h j M K b hb, hs K b]
-    exact (restrictN_lookup _ _ _ hb).symm
-  · rw [valAfter_restrict_notW h j M K b hb]
-    exact (restrictN_lookup_not _ _ _ hb).symm
-
 /-- (Data/K1 lead 17) A claim settled but for its probe, restricted, is so. -/
 theorem probeSettled_restrict {j : Ino} {h : NamesH} (hs : probeSettled j h) (M : NameSet) :
     probeSettled j (h.restrict j M) := by
@@ -177,67 +166,6 @@ theorem lvlOwnP_restrict {j : Ino} {h : NamesH} {child : GoString} (hf : lvlOwnP
   by_cases hm : M.Mem b
   · rw [NamesH.valAfter_restrict h j M K b hm] at hb; exact hf.2 K b hb
   · rw [valAfter_restrict_notW h j M K b hm] at hb; cases hb
-
-/-- (I-F; coordinator 2026-12-12, Data/K1 step 1) **A level's depth is raised**: a spine level whose whole claim `h`,
-settled, names the child directory `J` (after `TouchDirAll`'s `Mkdir` of the child and the parent's sync,
-`fileutil.go:36-45`), with only the probe and the child ever named in it, is the level at the child's value
-`some (J, x)` at the claim off the child: the child's name is split off and made the durable link (`nameCrash` at the
-committed bound 0: every crash of a settled claim leaves the name). -/
-theorem lvlRow_raise (L : GooseLocalGS GF) (R : Roots) (j J : Ino) (h : NamesH) (child : GoString)
-    (x : Ino × NamesH) (hx : x.1 = J) (hct : child ≠ go!".touch") (hset : probeSettled j h)
-    (hJ : h.cur !! child = some (.dir J))
-    (hn : ∀ (K : Nat → Prop) b, (h.valAfter j K b).isSome → b ∈ [go!".touch", child]) {gc : Option GoString}
-    (hf : linkFacts j child gc (some x) (h.restrict j (.only [child]))) :
-    ⊢ osSharedInv (L := atCtxD L) R -∗ osNames (L := atCtxD L) j (.except []) (DFrac.own 1) h -∗
-      touchLeft (hG := ⟨G, atCtxD L⟩) h ={⊤}=∗
-      lvlRow L j (h.restrict j (.except [child])) child (some x) false false true gc := by
-  letI hG : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
-  subst hx
-  iintro #Hsh Hn Ht
-  have hb : (NameSet.except ([] : List GoString)).inter [child] = .only [child] := by simp [NameSet.inter]
-  have hb2 : (NameSet.except ([] : List GoString)).diff [child] = .except [child] := rfl
-  have hsp := osNames_split (L := atCtxD L) R j (.except []) [child] h (E := ⊤) (by simp)
-  rw [hb, hb2] at hsp
-  imod hsp $$ Hsh Hn with ⟨H1, H2⟩
-  imod crashK.osNames_persist j (.only [child]) _ _ $$ H1 with #H1
-  imod osCommitLb_zero (L := atCtxD L) with #Hlb
-  have hmem : (NameSet.only [child]).Mem child := by simp [NameSet.Mem]
-  have htm : (NameSet.except [child]).Mem go!".touch" := mem_exceptOne (Ne.symm hct)
-  imodintro
-  rw [lvlRow_some, linkKeep_none]
-  isplitr
-  · ipureintro
-    refine ⟨probeSettled_restrict hset _, fun K b hb' => ?_⟩
-    by_cases hbm : (NameSet.except [child]).Mem b
-    · rw [NamesH.valAfter_restrict h j _ K b hbm] at hb'; exact hn K b hb'
-    · rw [valAfter_restrict_notW h j _ K b hbm] at hb'; cases hb'
-  iframe H2
-  ihave Hcp : linkCopy L j child gc x $$ []
-  · rcases gc with _ | g
-    · simp only [linkCopy]; iempintro
-    simp only [linkCopy]
-    iexists h.restrict j (.only [child])
-    iframe H1
-    ipureintro; exact hf
-  isplitl [Ht]
-  · simp only [lvlTouch]
-    rw [touchLeft_congr (h := h.restrict j (.except [child])) (h' := h) L (restrictN_lookup _ _ _ htm)]; iexact Ht
-  iframe Hcp
-  rw [osSpineDur_cons]
-  iexists h.restrict j (.only [child]), x.1
-  iframe H1
-  isplitr
-  · ipureintro
-    show restrictN (.only [child]) h.cur !! child = some (.dir x.1)
-    rw [restrictN_lookup _ _ _ hmem]; exact hJ
-  isplitl
-  · iunfold nameCrash
-    iexists 0
-    iframe Hlb
-    ipureintro
-    intro K _
-    rw [NamesH.valAfter_restrict h j (.only [child]) K child hmem, (hset K).1 child hct, hJ]
-  · rw [osSpineDur_nil]; ipureintro; rfl
 
 /-- **The data root's rights at rest at `L'`** (`dataRootW`), from the crash glue's (the root's call permission, before
 the snapshot directory exists) or the durable spine at the root (after). -/
@@ -291,16 +219,6 @@ variable [sem : go.Semantics] [package_sem : go_etcd_io.etcd.server.v3.storage.b
 variable [Sf : ExtSemantics fsExt] [Of : FsSemOk] [Hf : HasExt fsExt] [go.BasicIntoValInj] [HasExt idIssueExt]
 variable {GF : BundledGFunctors} [G : GooseGlobalGS HasLC.hasLC GF]
 variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
-
-/-- The probe's kind, from its row. -/
-theorem touchLeft_kind (L : GooseLocalGS GF) (h : NamesH) :
-    touchLeft (hG := ⟨G, atCtxD L⟩) h ⊢
-      ⌜h.cur !! go!".touch" = none ∨ ∃ i, h.cur !! go!".touch" = some (.file i)⌝ := by
-  iintro Ht
-  iunfold touchLeft at Ht
-  icases Ht with (%ht | ⟨%i, %ht, -⟩)
-  · ipureintro; exact .inl ht
-  · ipureintro; exact .inr ⟨i, ht⟩
 
 /-- (I-F, I-B, I-S; coordinator 2026-12-12, Data/K1 step 1; 42423a0f48c) **The data directory crosses a crash, keeping
 its durable part, at any guard and removal row** (see the module docstring): the image row's guard weakens along `ho`
@@ -1120,41 +1038,6 @@ theorem restDBwP_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS G
   iapply dataRootW_of L' c R0 hRok jd hrd (some (js, namesOf V' js (.only [go!"db"]))) $$ Hos' Hab Hsi' Hpath
   rw [orow_some]; iexact Hsp'
 
-
-/-- (I-F, I-B, I-S; codex-1 #92 7680952183) **`RestDBwN` crosses a crash** under `NR w ⊢ NR' w'`. -/
-theorem restDBwN_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (V' : Hist) (c : DataNU)
-    (img : GooseLocalGS GF → w64 → backend.Data → IProp GF) (eqD : backend.Data → backend.Data → Prop)
-    (NR NR' : Perennial.EtcdGrove.Robust.WalAbs → IProp GF)
-    {w w' : Perennial.EtcdGrove.Robust.WalAbs} (hc : Perennial.EtcdGrove.Robust.walAbsCrash w w')
-    (hnr : NR w ⊢ NR' w') (d : DA) (R : Roots)
-    (hfs : ∃ cx, theFs GF = some cx) (hdf : DirFits c.dd) :
-    ⊢ □ (∀ i D, img L i D -∗ img L' i D) -∗ RestDBwN c img eqD NR w L d -∗ dataInU L L' Q R c.dd V' -∗
-      idIssueCrashStart (gooseIdIssueGS (L := atCtxD L)) (gooseIdIssueGS (L := atCtxD L')) ={⊤}=∗
-      RestDBwN c img eqD NR' w' L' d := by
-  iintro #Himg HR Hin Hic
-  iunfold RestDBwN at HR
-  iunfold RestDBwN
-  imod restDBwP_crash Q L L' V' c img eqD (noRecord_crash hc) noWin noWin False
-    (fun _ _ h hu => (hu h).elim) (fun _ => rfl) (rmLawWN NR w d) (rmLawWN NR' w' d)
-    (rmLawWN NR' w' d.removed) d R hfs hdf $$ Himg [] [] HR Hin Hic with (H | ⟨%hF, -⟩)
-  · iintro !> %k H
-    iapply rmLawWN_crash NR NR' hc hnr; iexact H
-  · iintro !> %k H
-    iapply rmLawWN_mono NR' w' d d.removed (fun _ _ D hD => by simp [DA.removed] at hD) k $$ H
-  · imodintro; iexact H
-  · exact hF.1.elim
-
-/-- (I-F, I-B, I-S; coordinator 2026-12-12, Data/K1 step 1) **The data directory at rest crosses a crash, keeping its
-durable part**: `restDBwP_crash` beside the WAL's crash `hc` (`noRecord_crash`, `rmLawW_crash`). -/
-theorem restDBw_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (V' : Hist) (c : DataNU)
-    (img : GooseLocalGS GF → w64 → backend.Data → IProp GF) (eqD : backend.Data → backend.Data → Prop)
-    {w w' : Perennial.EtcdGrove.Robust.WalAbs} (hc : Perennial.EtcdGrove.Robust.walAbsCrash w w') (d : DA) (R : Roots)
-    (hfs : ∃ cx, theFs GF = some cx) (hdf : DirFits c.dd) :
-    ⊢ □ (∀ i D, img L i D -∗ img L' i D) -∗ RestDBw c img eqD w L d -∗ dataInU L L' Q R c.dd V' -∗
-      idIssueCrashStart (gooseIdIssueGS (L := atCtxD L)) (gooseIdIssueGS (L := atCtxD L')) ={⊤}=∗
-      RestDBw c img eqD w' L' d :=
-  restDBwN_crash Q L L' V' c img eqD (fun _ => iprop(False)) (fun _ => iprop(False)) hc .rfl d R hfs hdf
-
 /-- (I-F, I-B; 42423a0f48c) **The full-depth form is an instance of the one formula**: `RestDBR` at the data's
 provenance (the strict certificate `dbCertS`) is `RestDBwP` at any guard `o` and the same removal row, at depth 2. -/
 theorem restDBR_P (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
@@ -1278,13 +1161,6 @@ theorem restDBRP_w (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data 
     (eqD : backend.Data → backend.Data → Prop) (w : Perennial.EtcdGrove.Robust.WalAbs) (L : GooseLocalGS GF) (d : DA) :
     RestDBRP c img eqD (noRecord w) d.prov (rmLawW w d) L d ⊢ RestDBw c img eqD w L d :=
   restDBRPN_w c img eqD (fun _ => iprop(False)) w L d
-
-/-- (I-F, I-B, I-S) **A born member's directory at rest is an instance of the one formula** (`restDBR_P` at the
-WAL's guard and removal law). -/
-theorem restDB_w (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
-    (eqD : backend.Data → backend.Data → Prop) (w : Perennial.EtcdGrove.Robust.WalAbs) (L : GooseLocalGS GF) (d : DA) :
-    RestDB c img eqD d.prov w L d ⊢ RestDBw c img eqD w L d :=
-  restDBN_w c img eqD (fun _ => iprop(False)) w L d
 
 end crash
 

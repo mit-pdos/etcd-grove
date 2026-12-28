@@ -89,19 +89,6 @@ abbrev snapSel.law (KS : RestartSeams etcdDistGF) (tickets : ApplyNames → Rest
         (some (selMode KS tickets L γw γd γf γA s c0)) (stageLink γil) (some (1 : Qp).half.half) stagePr
         (Inst γA L γw γd γf)
 
-/-- **`Start` at `(stageLink γil, stagePr, some (1/4))` at every ticket mode**, from `snapSel.law`. -/
-theorem startSel_of_snapSel [HasExt reflectExt] (KS : RestartSeams etcdDistGF) (tickets : ApplyNames → RestartSeams etcdDistGF)
-    {Inst : SelInst (GF := etcdDistGF)} (hSnapSel : snapSel.law KS tickets Inst) :
-    ∀ (L : GooseLocalGS etcdDistGF) (γw γd γf γil : GName) (γA : ApplyNames) (s : Loc) (c0 : Nat),
-      letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
-      SrvLent.startOkI (hG := hG) (Inst γA L γw γd γf) (selMode KS tickets L γw γd γf γA s c0) →
-        EtcdServer.Start.spec (GF := etcdDistGF) (hG := hG)
-          (some (selMode KS tickets L γw γd γf γA s c0)) srvStopLeft
-          (stageLink γil) stagePr (some (1 : Qp).half.half) :=
-  fun L γw γd γf γil γA s c0 hok =>
-    letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-    EtcdServer.wp_StartSelWQ γil _ hok (hSnapSel L γw γd γf γil γA s c0 hok)
-
 /-- (#99 walx, 2026-12-19) **`startSel_of_snapSel` with the pool** (the restart rows' `srvMonitorsRun … true`). -/
 theorem startSel_of_snapSelPool [HasExt reflectExt] (KS : RestartSeams etcdDistGF) (tickets : ApplyNames → RestartSeams etcdDistGF)
     {Inst : SelInst (GF := etcdDistGF)} (hSnapSel : snapSel.law KS tickets Inst)

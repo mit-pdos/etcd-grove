@@ -1,8 +1,17 @@
 /- The fresh batch keeps the publication guard when the writer freezes
 the backend for a snapshot. -/
 module
-public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.LeasePrimaryPinnedLinked
-public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WriterPinnedBatchLinked
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.LeasePrimaryEntryLinked
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.RestartPinnedLinked
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WriterPinnedLinked
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.LeaseSpender
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WriterTimerReturnLinked
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WriterApplyCrLinked
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WriterHookBatchLinked
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WriterHookKit
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WriterHookNames
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.AuthCompRowsL
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SrvStore
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WriterSnapshotName
 
 @[expose] public section
@@ -128,57 +137,6 @@ variable [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
 namespace X04
 open WalKeepR
 variable (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i : Nat)
-
-theorem memberPinned_batchFreshH [HasExt reflectExt] (π : NetProtoGS) (a : Inputs) (L : GooseLocalGS etcdDistGF)
-    (γw γd γf : GName) (δ : ApplyNames) (p : GName) (s : Loc) (k0 : Nat)
-    (γil g lw : GName) (r : Option Nat) (IrB : BNames → IProp etcdDistGF)
-    (QB : BNames → w64 → IProp etcdDistGF)
-    (hQ : ∀ γ, ⊢ iprop(□ ∀ (a b : w64), ⌜uint.Z a ≤ uint.Z b⌝ -∗ QB γ a ==∗ QB γ b)) :
-    letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-    let M := (memberPinnedSeam c d bl i π a L γw γd γf δ p).modeAt s k0
-    EtcdServer.applyAll.specBatch (GF := etcdDistGF) (hG := hG) (some M) (selCrLink γil)
-      (fun γr _ ls => savedWriterPr.P γr γr.raft.raft.boot.length ls)
-      (some (1 : Qp).half.half) (ciSavedFreshAt g lw) (freshCITriple lw)
-      (hookWithNames δ (crHookAt (freshCITriple lw) (1 : Qp).half.half))
-      (TMsc := fun cl => freshClaimRow cl r lw IrB QB)
-      (TMsch := fun cl => heldClaimRow (freshRtMeta cl r lw) lw IrB QB)
-      (be := (SnapshotRow.guarded p backend.backend.wp_Snapshot).be)
-      (Chan := fun γ w => { srvApi.srvChan γ w with loan := true }) := by
-  letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-  intro M
-  exact wp_batch_withNames δ (TMsch := fun cl => heldClaimRow (freshRtMeta cl r lw) lw IrB QB)
-    (EtcdServer.wp_batchCrFreshH γil g lw (some (1 : Qp).half.half)
-    r IrB QB M (memberPinned_mono c d bl i π a L γw γd γf δ p s k0)
-    (memberPinned_rmT c d bl i π a L γw γd γf δ p s k0
-      (fun cl => freshClaimRow cl r lw IrB QB) (TMfh := fun cl => heldClaimRow (freshRtMeta cl r lw) lw IrB QB)) hQ
-    (SnapshotRow.guarded p backend.backend.wp_Snapshot)
-    (memberPinned_primaryLaw c d bl i π a L γw γd γf δ p s k0))
-
-/-- The same pinned job with the writer name carried in the snapshot row. -/
-theorem memberPinned_batchFreshH_atWriter [HasExt reflectExt] (π : NetProtoGS) (a : Inputs) (L : GooseLocalGS etcdDistGF)
-    (γw γd γf : GName) (δ : ApplyNames) (p : GName) (s : Loc) (k0 : Nat)
-    (γil g lw : GName) (r : Option Nat) (IrB : BNames → IProp etcdDistGF)
-    (QB : BNames → w64 → IProp etcdDistGF)
-    (hQ : ∀ γ, ⊢ iprop(□ ∀ (a b : w64), ⌜uint.Z a ≤ uint.Z b⌝ -∗ QB γ a ==∗ QB γ b)) :
-    letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-    let M := (memberPinnedSeam c d bl i π a L γw γd γf δ p).modeAt s k0
-    EtcdServer.applyAll.specBatch (GF := etcdDistGF) (hG := hG) (some M) (selCrLink γil)
-      (fun γr _ ls => savedWriterPr.P γr γr.raft.raft.boot.length ls)
-      (some (1 : Qp).half.half) (ciSavedFreshAt g lw) (freshCITriple lw)
-      (hookWithNames δ (crHookAt (freshCITriple lw) (1 : Qp).half.half))
-      (TMsc := fun cl => freshClaimRow cl r lw IrB QB)
-      (TMsch := fun cl => heldClaimRow (freshRtMeta cl r lw) lw IrB QB)
-      (be := ((SnapshotRow.guarded p backend.backend.wp_Snapshot).atWriter lw).be)
-      (Chan := fun γ w => { srvApi.srvChan γ w with loan := true }) := by
-  letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-  intro M
-  exact wp_batch_withNames δ (TMsch := fun cl => heldClaimRow (freshRtMeta cl r lw) lw IrB QB)
-    (EtcdServer.wp_batchCrFreshH γil g lw (some (1 : Qp).half.half)
-    r IrB QB M (memberPinned_mono c d bl i π a L γw γd γf δ p s k0)
-    (memberPinned_rmT c d bl i π a L γw γd γf δ p s k0
-      (fun cl => freshClaimRow cl r lw IrB QB) (TMfh := fun cl => heldClaimRow (freshRtMeta cl r lw) lw IrB QB)) hQ
-    ((SnapshotRow.guarded p backend.backend.wp_Snapshot).atWriter lw)
-    (memberPinned_primaryLaw c d bl i π a L γw γd γf δ p s k0))
 
 end X04
 end memberPin

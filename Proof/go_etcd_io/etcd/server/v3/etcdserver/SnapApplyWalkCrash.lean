@@ -18,7 +18,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.robust.SnapConfRows
 public import Spec.go_etcd_io.etcd.server.v3.storage.mvcc.ApiLaws
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SnapApplyWalk
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SrvStore
-public import Proof.go_etcd_io.etcd.server.v3.etcdserver.robust.DataLiveDone
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.robust.DataLive
 public import Spec.go_etcd_io.etcd.server.v3.storage.mvcc.EtcdBackendM
 public import Spec.go_etcd_io.etcd.server.v3.storage.OpenSnapshotBackend
 

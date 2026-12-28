@@ -106,21 +106,6 @@ theorem openingGate_release (γb : GName) (γ : ApplyNames) :
   iintro #HR !> %S
   iunfold openingGate; ileft; iunfold beforeRelease; iright; iexact HR
 
-/-- I-B, I-F. The durable opening row seeds both the lock and the boot link.
-The receipt bound below is the one used by `writeGate`. -/
-theorem openingGate_seed (c : DataNU) (γc γb : GName) (r : Option Nat)
-    (γ : ApplyNames) (Dl Dn : Data) (m : MetaCI) (hm : metaIs Dn m) :
-    kbStageB (GF := GF) c γc γb r Dl Dn ⊢ kbStageB c γc γb r Dl Dn ∗
-      openingGate 1 γb γ Dn ∗ (⌜m.1 = W64 0⌝ ∨ monoNatLbOwn γb 1) := by
-  iintro HK
-  icases writeGate_open c γc γb r Dl Dn $$ HK with ⟨HK, #HG⟩
-  iframe HK
-  ihave #Hbefore : beforeRelease 1 γb Dn $$ []
-  · rw [show beforeRelease (GF := GF) 1 γb Dn = writeGate γb Dn from rfl]; iexact HG
-  isplitr
-  · iunfold openingGate; ileft; iexact Hbefore
-  · iapply beforeRelease_idx 1 γb Dn m hm $$ Hbefore
-
 /-- I-F. At first start, the actual open preimage supplies the condition on the
 boot link and the lock guard for every choice of future backend names. -/
 theorem openingGate_preCreate (γb : GName) (γA : ApplyNames) (π0 : ApplyPhys) (D : Data)
@@ -227,7 +212,6 @@ theorem opened_hHk (γb : GName) (γr : ReadNames) (k0 : Nat) (γA : ApplyNames)
     · ileft; iframe HK HG
     · iright; iexact HR
   · iright; iexact HR
-
 
 /-- I-B, I-F, I-L. A selected commit keeps the full opening image until release. -/
 def openedHk (γb : GName) (γr : ReadNames) (k0 : Nat) (γA : ApplyNames)

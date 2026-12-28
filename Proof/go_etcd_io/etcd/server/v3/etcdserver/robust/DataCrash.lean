@@ -1769,7 +1769,6 @@ theorem dataIdleFresh_crash3W (Q : OsState → OsState → Prop) (L L' : GooseLo
     iframe Hjd' Hjm'
   iframe Hsp' Hcall' HdbN Hdbi' Hna'
 
-
 /-- **A fresh member's data directory at rest crosses a crash, `member/snap` present** (the fresh-rows lemma's arm 3,
 H7-restcrash 2026-12-09): from `dataIdleFresh_crash12`'s third disjunct (the durable spine `member/snap` at `js`, the
 settled claim on `db` and its file, the snapshot directory raw with its authority) with the new generation's whole
@@ -1918,7 +1917,6 @@ theorem dataBody_crash_firstLeft (Q : OsState → OsState → Prop) (L L' : Goos
     isplitr; · ipureintro; exact hrd
     iexact Hsp'
   iexact Hr
-
 
 /-- `first`: route (A)'s claims (`crashRest_region'` over `dataClA`, the probes' files `touch_crash`), the `db` row
 (`dbKeepF_crashD`) and, once `member/snap` is made, the snapshot directory's invariant (`snapDir_crash_law_holds`, from
@@ -3113,7 +3111,6 @@ theorem dataBody_crash_live_dur (j : w64) (m : DataO) : dataBodyCrashAt (GF := G
   · unfold dataSnapIdleTie; iright; ileft; ipureintro; rfl
   simp only [List.append_assoc, List.singleton_append]; iexact Hr
 
-
 /-- (liveinst T1, D-T1.2, D-T1.4′) `live j false`: the rename's pair promise over `db` and the live take's committed
 record (`dataFloorLR`'s `dataRenRec`, `dataRen_pairCrash`) keeps or loses the rename whole. Lost: `db` the old file,
 read through the old open's commit invariant (`dataBk_crash`, as `run true`'s), the image's file back at `<j>.snap.db`
@@ -3308,111 +3305,6 @@ theorem osSpineDur_settled_cons (L' : GooseLocalGS GF) (R : Roots) (j J : Ino) (
   ipureintro
   intro K _
   rw [NamesH.valAfter_restrict h j (.only [c]) K c hmem, hset K c, hc]
-
-/-- (D1b, 2026-12-09) **A crash that leaves a pending birth born, on the data side** (`dataBirthCrash.law` of
-I_comp_crash): the WAL's first `Save` written (`phaseOk (.pending md) b`: the backend's stage `D` not empty, `NewServer`'s
-committed buckets) and kept by the crash, the data component's fresh outcome (`dataIdle … false`, `dataCarry … false`)
-with the member's lifecycle half `b`; the fresh idle's raw directory, with its files and the snapshot map's authority
-(D6, d26b 2026-12-11; until then `snapDirRawNA`, the authority `dataUnbornOut`'s, joined by `snapDirRaw_joinNA`), is the
-born idle's, its removal facts weakened from `False`. The two halves agree
-and make the birth (`dataBorn`); the carry's stage keeps the
-phase (`freshTie_crashK`), so the outcome's `db` is `some D` with `D ≠ ∅`, which refutes every arm of the fresh rows
-without a `db` file and gives the payload (`dataKBLeft`); the settled whole claims give the durable spine and the name
-`db` (the durable spine from the fresh idle's kept arm, reshape 2026-12-09; until then `osSpineDur_settled_cons`), the file the settled `dataBkLeft`. Nothing else is taken. -/
-theorem dataBirthCrash (L' : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d' : DataAbs) (md : WalMeta)
-    (b : DbFresh) (hk : phaseOk cl.C (.pending md) b) (hfs : ∃ cx, theFs GF = some cx) (E : CoPset)
-    (hE : ↑osShN ⊆ E) :
-    ⊢ osSharedInv (L := atCtxD L') c.R -∗ dataIdle L' c cl false d' -∗ dataCarry L' c cl false d' -∗
-      dataFresh (hG := ⟨G, atCtxD L'⟩) c.γf (1 : Qp).half b ={E}=∗
-      dataIdle L' c cl true d' ∗ dataCarry L' c cl true d' ∗ dataBorn (hG := ⟨G, atCtxD L'⟩) c.γf := by
-  letI hG : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L'⟩
-  iintro #Hsh Hidle Hcar Hfm
-  iunfold dataCarry at Hcar
-  isimp only [Bool.false_eq_true, ↓reduceIte] at Hcar
-  icases Hcar with ⟨⟨⟨%b0, Hf0, %htie⟩, HKL⟩, Hx⟩
-  iunfold dataFresh at Hf0 Hfm
-  icases dghostVar_agree c.γf _ _ _ _ $$ Hf0 Hfm with %hb
-  simp only [Option.some.injEq] at hb
-  subst hb
-  obtain ⟨b', hft', himp⟩ := htie
-  obtain ⟨D, rfl, hDl⟩ := himp _ hk (.inl (fun h => by cases h))
-  have hD : D ≠ ∅ := dbLive_ne hDl
-  obtain ⟨-, hout, -, -⟩ := hft'
-  iunfold dataIdle at Hidle
-  icases Hidle with ⟨%hp, Hidle⟩
-  have hdb : d'.db = some D := by
-    rcases hout with h | h
-    · exact h
-    · rw [hp] at h; cases h
-  -- the birth
-  imod dghostVar_update_halves (none : Option DbFresh) c.γf _ _ $$ Hf0 Hfm with ⟨H1, -⟩
-  imod dghostVar_persist $$ H1 with #Hborn
-  -- the payload
-  iunfold dataKBLeft at HKL
-  icases HKL with (⟨%hz, -⟩ | ⟨%D2, %hD2, HK⟩)
-  · iexfalso; ipureintro; rw [hdb] at hz; exact hD hz
-  rw [hdb] at hD2
-  cases hD2
-  -- the rows
-  isimp only [Bool.false_eq_true, ↓reduceIte] at Hidle
-  iunfold dataIdleFresh at Hidle
-  icases Hidle with ⟨%jd, %h, %blank, %hjd, -, -, Hm⟩
-  icases Hm with (⟨-, %hm0, -⟩ | ⟨%jm, %hm, %hjm, Hmi⟩)
-  · iexfalso; ipureintro; have h0 := hm0.2.2; rw [hdb] at h0; exact hD h0
-  iunfold dataMemberIdle at Hmi
-  icases Hmi with ⟨-, -, Hs1⟩
-  icases Hs1 with (⟨-, -, %hs0, -⟩ | ⟨%js, %hs, %hjs, -, Hs2, Hcall, Hjs, Hsdb, Hkeep⟩)
-  · iexfalso; ipureintro; have h0 := hs0.2.2; rw [hdb] at h0; exact hD h0
-  iunfold dataSnapDbIdle at Hsdb
-  icases Hsdb with (%hn | ⟨%i, %hi, Hf⟩)
-  · iexfalso; ipureintro; have h0 := hn.2; rw [hdb] at h0; exact hD h0
-  ihave Hbk : iprop(dataBkLeft L' i D) $$ [Hf]
-  · isimp only [hdb, Option.getD_some] at Hf
-    icases Hf with (⟨%h0, -⟩ | Hf)
-    · iexfalso; ipureintro; exact hD h0
-    iunfold dataDbLeftAt at Hf
-    iunfold dataBkLeft
-    icases Hf with (⟨Hc, -⟩ | ⟨-, Hs'⟩)
-    · iright; unfold bbolt.fileHoldsMDurCI; ileft; iexact Hc
-    · ileft; iexact Hs'
-  imod osCommitLb_zero (L := atCtxD L') with #Hlb
-  -- (D6) the raw directory, its removal facts weakened from `False`
-  ihave Hkeep := snapCrash.snapDirRaw_mono (hG := ⟨G, atCtxD L'⟩) c.R (config.snapDirOf c.dd) c.γd
-    cl.imgC cl.imgC (fun _ => iprop(False)) (fun i : w64 => monoNatLbOwn c.γrm (uint.nat i + 1)) $$ [] [] Hkeep
-  · iintro !> %i %D0 H; iexact H
-  · iintro !> %i H; iexfalso; iexact H
-  imodintro
-  isplitl [Hs2 Hcall Hjs Hbk Hkeep]
-  · iunfold dataIdle
-    simp only [↓reduceIte]
-    isplitr; · ipureintro; exact hp
-    iunfold dataIdleBorn
-    iexists jd, js, i, D
-    isplitr; · ipureintro; exact ⟨hjd.1, hdb⟩
-    iframe Hs2 Hcall Hbk Hkeep
-    iunfold dataDbNameW
-    isplitr; · ipureintro; exact hfs
-    iexists hs
-    isplitr; · ipureintro; exact hi
-    iframe Hjs
-    iunfold nameCrash
-    iexists 0
-    iframe Hlb
-    ipureintro
-    intro K _
-    unfold durNamed
-    rw [hjs.2 K go!"db"]; exact hi
-  isplitl [HK Hx]
-  · iunfold dataCarry
-    simp only [↓reduceIte]
-    isplitl [HK]
-    · isplitr; · iunfold dataBorn; iexact Hborn
-      iexists D
-      iframe HK
-      ipureintro; exact ⟨hdb, hDl⟩
-    icases Hx with ⟨%x, Hx, %hxf⟩
-    iexists x; iframe Hx; ipureintro; exact ⟨hxf.1, hxf.2.1, fun h => by cases h⟩
-  iunfold dataBorn; iexact Hborn
 
 end crash
 

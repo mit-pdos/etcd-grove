@@ -342,11 +342,6 @@ def bornTakenAt (logged : Bool) (c : DataNU) (img : GooseLocalGS GF → w64 → 
     ∃ R : Roots, Robust.dataPin g.γR R ∗ ⌜RootsOk R⌝ ∗ osRoots (L := atCtxD L) R ∗
       osPathS (L := atCtxD L) R (config.snapDirOf c.dd) DFrac.discard J)
 
-/-- I-S. At take the source is still present. The rename changes this same view. -/
-abbrev bornTaken (c : DataNU) (img : GooseLocalGS GF → w64 → Data → IProp GF)
-    (eqD : Data → Data → Prop) (L : GooseLocalGS GF) (γd γf : GName) (WLb : Nat → IProp GF) :=
-  fun i J j D => iprop(∃ owner : Option GName, bornTakenAt false c img eqD L γd γf WLb i J j D owner)
-
 abbrev takePinned (L : GooseLocalGS GF) (S : SrvStore GF) (c0 : Nat) : Prop :=
   SrvStore.takePinned (hG := ⟨G, atCtxD L⟩) S c0
 
@@ -390,17 +385,6 @@ theorem bornSrvStore_takeWith (c : DataNU) (img : GooseLocalGS GF → w64 → Da
   iexists g, u, r, γB
   iframe Hs Hv Hmem Hrun Hip Hlit Himg Hsv Hdir
   ipureintro; exact ⟨hx.1, hx.2.1, hj⟩
-
-/-- I-S, I-B. The live take at the store used by the running server. -/
-theorem bornSrvStore_take (c : DataNU) (img : GooseLocalGS GF → w64 → Data → IProp GF)
-    (eqD : Data → Data → Prop) (WLb : GooseLocalGS GF → GName → Nat → IProp GF)
-    (L : GooseLocalGS GF) (γd γf : GName) [∀ j, Timeless (WLb L γf j)]
-    (ic : Cluster → Prop) (c0 : Nat) :
-    letI : HeapGS .hasLC GF := ⟨G, atCtxD L⟩
-    SrvStore.take.law (bornSrvStore c img eqD WLb L γd γf (img L)
-      (bornTaken c img eqD L γd γf (WLb L γf)) ic) c0 :=
-  take_of_pinned L _ c0 (bornSrvStore_takeWith c img eqD WLb L γd γf ic c0 (id : Option GName → Option GName)
-    (fun owner γb r γB => runWriterB c L γf γb r γB owner))
 
 end take
 end Skel

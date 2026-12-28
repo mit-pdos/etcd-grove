@@ -1,14 +1,25 @@
 /- I-F, I-S. Touch and bootstrap the restart snapshot directory at the pinned WAL floor. -/
 module
 
-public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.RestartMemOkSLinked
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataBornTake
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.RestartSeamsStoreLinked
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataBornSnapCore
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.RestartDataLinked
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.Link
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.bootstrapSnapshot
 
-public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.restart.RestartWalkLinked
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.restart.RestartHypsLinked
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.restart.RestartIdentityLinked
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.restart.RestartLawsLinked
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.restart.RestartRowsLinked
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.restart.RestartWalkAdapter
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.restart.RestartCalleesLinked
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.restart.RestartWalLinked
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.restart.RestartOpenLinked
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.restart.NewServerImageLaw4
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.MemberCrashBoot
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvRaftNode
 
 @[expose] public section
 set_option linter.unusedSectionVars false
@@ -179,37 +190,6 @@ theorem restart_data_prefix (hc : (member c d bl i (pinInputs a)).cfgOk cfg) (li
   restart_data_prefixErr c d bl i a L cfg (fmtErrorOk (hG := ⟨G, atCtx L⟩)) hc (walfs.fileutil.wp_TouchDirAll (hG := (⟨G, atCtx L⟩ : HeapGS .hasLC etcdDistGF))) live
 
 variable [π : NetProtoGS]
-
-/-- I-F, I-S, I-B. At the member's restart contract the backend now
-receives the actual output of the snapshot call. Neither prefix call
-is required of the backend producer. -/
-theorem restart_after_snapshot (a : Inputs) (Hd : d.WellFormed) (hs : Robust.MemberDiskI.StartOk c d bl)
-    (hb : receiptBound etcdDistGF ≤ etcdSteps)
-    (hBackend : ∀ (L : GooseLocalGS etcdDistGF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (r : GName),
-      letI : GooseLocalGS etcdDistGF := atCtx L
-      letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-      let R := member c d bl i (pinInputs a)
-      let C := memberDataNU c d bl i
-      let S := fun (γd γf : GName) => iprop(∃ (g : DataGB) (ss : Loc),
-        dataStoreB C (image c d bl) sameImage L g γd γf (codeLbStar c d i (pinInputs a) L γf) ∗ □ bootClosed g.γb ∗
-        ghostVar g.γv (1 : Qp).half (BornPh.rest none none) ∗
-        (∃ p : Option Nat × Option backend.Data, ghostVar g.γpv (1 : Qp).half p) ∗ snapHB C L g ss)
-      -- (W06 C2, as `BornOps.bb`/`fresh_backend_fdb`) the generation's thread bound (`imgRestart.law`'s premise)
-      -- and the receipt bound (`hb`, `Stage1.Ctx`'s at the caller): `bootstrapBackend`'s instances
-      @ThreadGS.threadBound etcdDistGF L.goose_threadGS = etcdThreads →
-      receiptBound etcdDistGF ≤ etcdSteps →
-      R.cfgOk cfg →
-      dataR.bootstrapBackend.spec R (seamWI c d bl i L cfg) (seamDM c d bl i L) cfg { c.γ with reg := r } S true)
-    (hInstall : bornInstall c d bl i) :
-    imgRestart.law (member c d bl i (pinInputs a)) (seams G π bl c d i) c d i := by
-  apply restart_linked c d bl i a Hd hs _ (seams_memOkS c d bl i π hInstall)
-  intro L cfg r
-  letI : GooseLocalGS etcdDistGF := atCtx L
-  letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-  dsimp only
-  intro ht hc
-  obtain ⟨M, hM, hS⟩ := restart_data_prefix c d bl i a L cfg hc
-  exact ⟨M, _, hM, hS, hBackend L cfg r ht hb hc⟩
 
 end X04
 end member

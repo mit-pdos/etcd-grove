@@ -98,18 +98,6 @@ theorem memberSelected_take (L : GooseLocalGS etcdDistGF) (γd γf : GName)
   iexists D, js, src
   iframe Hout Hrd Hcl Himg Hheld
 
-/-- I-S, I-L. Read the mode before opening the replacement and keep the whole
-in-flight ticket for the durable rename and subsequent swap. -/
-theorem memberSelected_read (L : GooseLocalGS etcdDistGF) (γd γf : GName)
-    (γA : ApplyNames) (ic : Cluster → Prop) (I J : Ino) (j : w64) (D : Data) :
-    letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-    let S := memberSelectedStore c d bl i L γd γf γA ic
-    S.Tkn I J j D ⊢ ⌜γA.rd = true⌝ ∗ S.Tkn I J j D := by
-  letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-  dsimp only [memberSelectedStore]
-  iintro ⟨Ht, #Hrd, Hrest⟩
-  iframe Ht Hrd Hrest
-
 /-- I-S. Keep the writer's name visible from installation to the next take.
 Only the two tickets change. The directory, image, and floor are unchanged. -/
 def memberSelectedStoreAt (L : GooseLocalGS etcdDistGF) (γd γf : GName) (γ : ApplyNames)
@@ -140,18 +128,6 @@ theorem memberSelected_mono_at (L : GooseLocalGS etcdDistGF) (γd γf : GName)
   have := uint_nat_eq a
   have := uint_nat_eq a'
   omega
-
-theorem memberSelected_forget (L : GooseLocalGS etcdDistGF) (γd γf : GName)
-    (γ : ApplyNames) (ic : Cluster → Prop) (ρ : GName) (γB : BNames) (I J : Ino) (a : w64) :
-    letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-    (memberSelectedStoreAt c d bl i L γd γf γ ic ρ).Tk γB I J a ⊢
-      memberSelectedTk c d bl i L γd γf γ γB I J a := by
-  letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-  simp only [memberSelectedStoreAt, memberSelectedTk]
-  iintro ⟨Ht, HB⟩
-  iframe HB
-  iapply selectedActiveAt_forget (memberDataNU c d bl i) (image c d bl) sameImage L γd γf
-    (seamLbStar c d i L γf) γB I a γ ρ $$ Ht
 
 /-- I-S. Specialize the directory operation to a single owner so taking
 a ticket cannot hide which writer will be retired. -/
@@ -331,7 +307,6 @@ theorem memberSelected_rmT (π : NetProtoGS) (a : Inputs) (L : GooseLocalGS etcd
   have := uint_nat_eq j
   have := uint_nat_eq ai
   omega
-
 
 /-- `memberSelected_rmT` at the default batch-lock family (`SrvLent.rmOpt`, the statement before ledger "Amendment D1
 item 6"). -/

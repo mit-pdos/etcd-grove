@@ -56,11 +56,6 @@ theorem walSyncedIn_of_rest {w : Perennial.EtcdGrove.Robust.WalAbs} (hr : w.rest
     · exact absurd rfl hn
     · simp at hr; omega
 
-/-- (I-W) After a crash a WAL with a record is synced. -/
-theorem walSyncedIn_of_crash_notNoRecord {w w' : Perennial.EtcdGrove.Robust.WalAbs}
-    (hc : Perennial.EtcdGrove.Robust.walAbsCrash w w') (hn : ¬ noRecord w') : walSyncedIn (walOf w') :=
-  walSyncedIn_of_rest (Perennial.EtcdGrove.Robust.walAbsCrash_rest hc) hn
-
 /-- (I-S; WAL lead 40) **`openOk` reads only the data's backend and snaps**: the same at any `d'` agreeing on them
 (the `{… with prov := none}` successors of the crash cores, and a rest crash before the next open). -/
 theorem openOk_congr {d d' : DA} (hdb : d'.db = d.db) (hs : d'.snaps = d.snaps) (j : Nat) :
@@ -70,23 +65,6 @@ theorem openOk_congr {d d' : DA} (hdb : d'.db = d.db) (hs : d'.snaps = d.snaps) 
 theorem openOkW_congr {d d' : DA} (hdb : d'.db = d.db) (hs : d'.snaps = d.snaps) (pw : Prop) (j : Nat) :
     openOkW d pw j → openOkW d' pw j :=
   fun ⟨ho, hn⟩ => ⟨openOk_congr hdb hs j ho, by rw [hs]; exact hn⟩
-
-theorem openOkW_mono {d : DA} {pw pw' : Prop} (h : pw → pw') {j : Nat} : openOkW d pw j → openOkW d pw' j :=
-  fun ⟨ho, hn⟩ => ⟨ho, fun hn' => hn (fun hp => hn' (h hp))⟩
-
-/-- (I-S; WAL lead 55) **The open's `hA0`**: beside a WAL with no record, a certified index is `0` or held. -/
-theorem openOkW_hA0 {d : DA} {w : Perennial.EtcdGrove.Robust.WalAbs} {j : Nat}
-    (h : openOkW d (walSyncedIn (walOf w)) j) (hw : noRecord w) : j = 0 ∨ d.snaps !! j ≠ none :=
-  h.2 (not_walSyncedIn_of_nil hw)
-
-/-- (I-S; WAL lead 55, codex-1 #92 7679200531) **The running arm's filter `¬ pw ∨ ci(Dl) < j`**: an image it drops is
-at most `Dl`'s index and dropped only beside `pw`, so it is `openOkW` of any `d'` whose backend reaches `Dl`'s index. -/
-theorem openOkW_dropped {d' : DA} {pw : Prop} {Dl D' : backend.Data} {j : Nat}
-    (hdrop : ¬ (¬ pw ∨ uint.nat (metaIdx Dl) < j)) (hD' : d'.db = some D')
-    (hle : uint.nat (metaIdx Dl) ≤ uint.nat (metaIdx D')) : openOkW d' pw j := by
-  have hp : pw := Classical.byContradiction fun h => hdrop (.inl h)
-  have hj : j ≤ uint.nat (metaIdx Dl) := Nat.le_of_not_lt fun h => hdrop (.inr h)
-  exact ⟨.inr (.inl ⟨D', hD', by omega⟩), fun hn => absurd hp hn⟩
 
 end pure
 
@@ -107,25 +85,6 @@ theorem floorRet_congr (γf : GName) {d d' : DA} (hdb : d'.db = d.db) (hs : d'.s
   exact ⟨hp.1, ⟨by unfold floorDB; rw [hdb]; exact hp.2.1.1, hp.2.1.2⟩,
     fun k hk => openOkW_congr hdb hs pw _ (hp.2.2 k hk)⟩
 
-/-- (I-S; WAL lead 55) **The retired floor at a weaker evidence.** -/
-theorem floorRet_mono (γf : GName) (d : DA) {pw pw' : Prop} (h : pw → pw') :
-    floorRet (GF := GF) γf d pw ⊢ floorRet γf d pw' := by
-  iintro #Hr
-  iunfold floorRet at Hr
-  icases Hr with ⟨%f, %γrc, %rc, #Hia, #Him, %hp⟩
-  iunfold floorRet
-  iexists f, γrc, rc
-  iframe Hia Him
-  ipureintro
-  exact ⟨hp.1, ⟨hp.2.1.1, h ∘ hp.2.1.2⟩, fun k hk => openOkW_mono h (hp.2.2 k hk)⟩
-
-/-- (I-S; WAL lead 55) **The retired floor crosses a crash of the WAL before the next open** (`walSyncedIn_crash`;
-at rest the crash is the identity, `walAbsCrash_of_rest`). -/
-theorem floorRet_crash (γf : GName) (d : DA) {w w' : Perennial.EtcdGrove.Robust.WalAbs}
-    (hc : Perennial.EtcdGrove.Robust.walAbsCrash w w') :
-    floorRet (GF := GF) γf d (walSyncedIn (walOf w)) ⊢ floorRet γf d (walSyncedIn (walOf w')) :=
-  floorRet_mono γf d (fun h => walSyncedIn_crash h (walOf_crash hc))
-
 /-- (I-S) **Producer, at the crash**: the floor's authority (`0 < f → pw`) and the receipt map, frozen. -/
 theorem floorRet_freeze (E : CoPset) (γf γrc : GName) (f : Nat) (rc : GMap w64 Unit) (d : DA) (pw : Prop)
     (hrc : rcAtF γf γrc) (hf : ∀ j, j ≤ f → floorDB d j) (hfp : 0 < f → pw)
@@ -142,18 +101,6 @@ theorem floorRet_freeze (E : CoPset) (γf γrc : GName) (f : Nat) (rc : GMap w64
   iframe Hia Him
   ipureintro
   exact ⟨hrc, ⟨hf f (Nat.le_refl _), hfp⟩, hr⟩
-
-/-- (I-S; WAL lead 55, codex-1 #92 7679200531) **A removal's receipt gives the surviving WAL's synced record**:
-`rmLiveB`'s `WLb (rmAt k)` through the keep's crash wand (`rmAt k` positive). -/
-theorem rmLiveB_pw (γf : GName) (WLb : Nat → IProp GF) {w w' : Perennial.EtcdGrove.Robust.WalAbs}
-    (hc : Skel.Model.walAbsCrashG (walOf w) (walOf w')) :
-    (□ ∀ j, WLb j -∗ ⌜Skel.Model.walDurCommitGe (walOf w) j ∧ (0 < j → Skel.Model.walSyncedPos (walOf w))⌝) ⊢
-      □ ∀ k, rmLiveB γf WLb k -∗ ⌜walSyncedIn (walOf w')⌝ := by
-  iintro #Hw !> %k Hl
-  iunfold rmLiveB at Hl
-  icases Hl with ⟨#Hk, -⟩
-  ihave %hw := Hw $$ Hk
-  ipureintro; exact walSyncedIn_of_pos_crash (hw.2 (rmAt_pos k)) hc
 
 /-- (I-S) **Producer at any crash arm** (WAL lead 30; `pw`, WAL lead 55): the floor's authority at `f` (`0 < f → pw`)
 and the receipt rows of the data `d` before the crash, frozen as the floor retired beside the data `d'` the arm leaves,

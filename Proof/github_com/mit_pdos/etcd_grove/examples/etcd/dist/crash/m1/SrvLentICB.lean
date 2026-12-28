@@ -33,7 +33,8 @@ module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataHookStage
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.SnapOwnSynced
-public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.KBStep
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.CrashImageK
+public import Proof.go_etcd_io.etcd.server.v3.storage.backend.RenStep
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.SrvHk
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.SrvHkSaved
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SrvLockQ
@@ -67,64 +68,6 @@ def writeGate (γb : GName) (S : Data) : IProp GF :=
 instance writeGate_persistent (γb : GName) (S : Data) : Persistent (writeGate (GF := GF) γb S) := by
   unfold writeGate; infer_instance
 
-/-- I-F. Seed the lock at the actual committed data using the existing data owner. -/
-theorem writeGate_open (c : DataNU) (γf γb : GName) (r : Option Nat) (Dl Dn : Data) :
-    kbStageB (GF := GF) c γf γb r Dl Dn ⊢ kbStageB c γf γb r Dl Dn ∗ writeGate γb Dn := by
-  iintro HK
-  icases kbStageB_pre c γf γb r Dl Dn $$ HK with ⟨HK, Hg⟩
-  iframe HK
-  iunfold writeGate
-  icases Hg with (%h | Hl)
-  · ileft; ipureintro; exact h.2
-  · iright; iexact Hl
-
-/-- I-F. The only bucket creation before Finalize is idempotent creation of Meta. -/
-theorem writeGate_createMeta (γb : GName) (st : BSess) :
-    writeGate (GF := GF) γb st.S ⊢ writeGate γb (st.create mvcc.metaBI).S := by
-  unfold writeGate
-  iintro H
-  icases H with (%h | Hl)
-  · ileft; ipureintro
-    have hp : bkPreImageU (st.create mvcc.metaBI).S := by
-      unfold BSess.create
-      simp only [mvcc.metaBI]
-      rcases h.2 with he | he
-      · rw [he]; exact Or.inr (by simp)
-      · rw [he]; exact Or.inr (by simp)
-    exact ⟨bkImage.bkPreImage_metaIdxOf hp, hp⟩
-  · iright; iexact Hl
-
-/-- I-F. Finalize leaves the bound in the born representation. A still
-unfinalized owner is incompatible with this particular stage share. -/
-theorem writeGate_finalized (γpf γb : GName) (n : Nat) (hn : 2 ≤ n) (S : Data) :
-    preFinB (GF := GF) γpf γb n ⊢ preFinB γpf γb n ∗ writeGate γb S := by
-  unfold preFinB writeGate
-  iintro H
-  icases H with (⟨Ht, #Hl⟩ | %h)
-  · isplitl
-    · ileft; iframe Ht Hl
-    · iright; iapply monoNatLbOwn_le 1 (by decide : 1 ≤ 2) $$ Hl
-  · exact False.elim (Nat.not_lt.mpr hn h)
-
-/-- I-F. Every closed restart can write arbitrary data as far as the gate is concerned. -/
-theorem writeGate_closed (γb : GName) (S : Data) :
-    bootClosed (GF := GF) γb ⊢ writeGate γb S := by
-  unfold bootClosed writeGate
-  iintro Hl
-  iright; iapply monoNatLbOwn_le 1 (by decide : 1 ≤ 3) $$ Hl
-
-/-- I-F. Check the pre-Create row against the actual stage share, preserving it. -/
-theorem writeGate_at (γb : GName) (n : Nat) (S : Data) :
-    writeGate (GF := GF) γb S -∗ monoNatAuthOwn γb (1 : Qp).half n -∗
-      monoNatAuthOwn γb (1 : Qp).half n ∗ ⌜n = 0 → preCreateB S⌝ := by
-  unfold writeGate
-  iintro Hg Ha
-  icases Hg with (%h | Hl)
-  · iframe Ha; ipureintro; exact fun _ => h
-  · ihave %hv := monoNatLbOwn_valid γb _ n 1 $$ Ha Hl
-    iframe Ha
-    ipureintro; intro hn; exact False.elim (by omega)
-
 /-- I-F, I-L. Hook post at the full data, including the writer row.
 The filtered rest buckets alone cannot certify this (hk_filter_gap). -/
 def stageHk (γb : GName) (γr : ReadNames) (k0 n0 : Nat) (P : BParams) (S : Data) : IProp GF :=
@@ -134,51 +77,14 @@ instance stageHk_persistent (γb : GName) (γr : ReadNames) (k0 n0 : Nat) (P : B
     Persistent (stageHk (GF := GF) γb γr k0 n0 P S) := by
   unfold stageHk; infer_instance
 
-
 /-- (I-L) **A payload at one lock generation's floor `γq`**: `KB`, and the floor's lower bound at the stored index of
 the committed data (`kbIcLaw_floor`'s `hKB`). -/
 def kbFloorB (KB : Data → Data → IProp GF) (γq : GName) (Dl Dn : Data) : IProp GF :=
   iprop(KB Dl Dn ∗ monoNatLbOwn γq (uint.nat (metaIdx Dn)))
 
-/-- (I-L) **A certificate at one lock generation's floor `γq`**: `IC`, and the floor's lower bound at the new data's
-stored index. -/
-def icFloorB (IC : Data → Data → IProp GF) (γq : GName) (Dn S : Data) : IProp GF :=
-  iprop(IC Dn S ∗ monoNatLbOwn γq (uint.nat (metaIdx S)))
-
 instance kbFloorB_timeless (KB : Data → Data → IProp GF) (γq : GName) (Dl Dn : Data) [Timeless (KB Dl Dn)] :
     Timeless (kbFloorB (GF := GF) KB γq Dl Dn) := by
   unfold kbFloorB; infer_instance
-
-/-- The step law carries over to the floored pair. -/
-theorem kbFloorB_stepI (KB IC : Data → Data → IProp GF) (γq : GName) :
-    kbStepI (GF := GF) KB IC ⊢ kbStepI (kbFloorB KB γq) (icFloorB IC γq) := by
-  iintro #Hs
-  iunfold kbStepI
-  iintro !> %Dl %Dn %S HK #HI
-  iunfold kbFloorB at HK
-  iunfold icFloorB at HI
-  icases HK with ⟨HK, #Hl⟩
-  icases HI with ⟨#Hic, #HlS⟩
-  iunfold kbStepI at Hs
-  imod Hs $$ %Dl %Dn %S HK Hic with HK
-  imodintro
-  iunfold kbFloorB
-  iframe HK
-  iexact HlS
-
-/-- The sync law carries over to the floored pair. -/
-theorem kbFloorB_syncI (KB : Data → Data → IProp GF) (Out : Data → IProp GF) (γq : GName) :
-    kbSyncI (GF := GF) KB Out ⊢ kbSyncI (kbFloorB KB γq) Out := by
-  iintro #Hs
-  iunfold kbSyncI
-  iintro !> %Dl %Dn HK
-  iunfold kbFloorB at HK
-  icases HK with ⟨HK, #Hl⟩
-  iunfold kbSyncI at Hs
-  imod Hs $$ %Dl %Dn HK with ⟨HK, #Ho⟩
-  imodintro
-  iunfold kbFloorB
-  iframe HK Hl Ho
 
 /-- (I-L, I-B, I-F; backend-il lead 12, ledger "CommitK in one update") **The server's commit law over the born store**
 (see the module docstring): at every apply names `γ`, phys names `π`, backend names `γB`, write name `gx`, lock
@@ -271,110 +177,6 @@ theorem obsInX_ciPair (cl : Cluster) (γ : ApplyNames) (π : ApplyPhys) (γB : B
     · iunfold hkOwn; iexact Hh
   rw [hi, ht]
   iexact Hc
-
-/-- I-L, I-F. Assemble the saved rows in the update that owns the actual
-stage share. Only request the key computation if the boot exception is
-unavailable. In particular at stage 3 the key computation receives
-bootClosed even if the datum still satisfies bootWin. The observation,
-the caller's resources and the stage share all come back. -/
-theorem obsInX_saved (γr : ReadNames) (k0 : Nat) (γb : GName) (n : Nat)
-    (γ : ApplyNames) (π : ApplyPhys) (γB : BNames) (P : BParams)
-    (W Ir : IProp GF) (Q : w64 → IProp GF) (S : Data) (X : VData)
-    (m : Membership) (R : IProp GF) (E : CoPset) :
-    let O := obsInX (GF := GF) γB P W
-      (batchLockInv (γ.withPh π) (metaTMR γr.raft.raft.cl π γB P Ir Q)) S X
-    stageHk γb γr k0 (uint.nat π.m0.1) P S -∗
-    monoNatAuthOwn γb (1 : Qp).half n -∗ O -∗ R -∗
-    confAt γr.raft.raft.cl (uint.nat (metaIdx S)) m -∗
-    confRowW γr.raft.raft.cl (metaIdx S) S m -∗ dsRt γr.raft.raft.cl none S -∗
-    ((bootClosed γb ∨ ⌜¬ bootWin S⌝) -∗ O -∗ R ={E}=∗ O ∗ R ∗ hkSavedRows γr k0 S)
-      ={E}=∗ monoNatAuthOwn γb (1 : Qp).half n ∗ O ∗ R ∗
-        hkSaved γr k0 (uint.nat π.m0.1) n P S := by
-  classical
-  dsimp only
-  unfold stageHk
-  iintro ⟨#Hk, Hg⟩ Ha Ho HR Hm Hrow Hrt Hkey
-  icases writeGate_at γb n S $$ Hg Ha with ⟨Ha, %hpre⟩
-  by_cases he : n < 3 ∧ bootWin S
-  · imodintro
-    iframe Ha Ho HR
-    iunfold hkSaved
-    iframe Hk Hrt
-    isplitr
-    · iright; ipureintro; exact he
-    isplitl
-    · iexists m; iframe Hm Hrow
-    ipureintro; exact hpre
-  ihave #Hl := monoNatLbOwn_get γb _ n $$ Ha
-  ihave Hneed : iprop(bootClosed γb ∨ ⌜¬ bootWin S⌝) $$ []
-  · by_cases h : n < 3
-    · iright; ipureintro; exact fun hb => he ⟨h, hb⟩
-    ileft; iunfold bootClosed
-    iapply monoNatLbOwn_le 3 (by omega : 3 ≤ n) $$ Hl
-  imod Hkey $$ Hneed Ho HR with ⟨Ho, HR, Hs⟩
-  imodintro
-  iframe Ha Ho HR
-  iunfold hkSaved
-  iframe Hk Hrt
-  isplitl [Hs]
-  · ileft; iexact Hs
-  isplitl
-  · iexists m; iframe Hm Hrow
-  ipureintro; exact hpre
-
-/-- **The data half of `srvLentICB.stage`** (codex-1's `HookJoin.kbStageB_hook`, at the observation): at the born
-store's cluster names (`γr.raft` the boot-free names of `c.γ`, its KV names pinned), the saved-row producer gives the
-live observation, through the hook's fixed-stage projection `hkSaved_project`. -/
-theorem srvLentICB_stage_of_saved (c : DataNU) (γr : ReadNames) (k0 : Nat) (γb : GName)
-    (hbase : γr.raft = ⟨c.γ, [], W64 0⟩) (hpin : kvPin c.γ γr.kv)
-    (h : srvLentICB.saved (GF := GF) c γr k0 γb) : srvLentICB.stage (GF := GF) c γr k0 γb := by
-  intro γ π γB gx P hP hp
-  have hs := h γ π γB gx P hP hp
-  iintro #HL
-  ihave #Hs := hs $$ HL
-  iintro !> %S %X %n #Hk Ha Ho
-  imod Hs $$ %S %X %n Hk Ha Ho with ⟨Ha, Ho, Hsv⟩
-  icases hkSaved_project c.γ γr k0 _ n P S hp hbase hpin $$ [$HL $Hsv] with ⟨Hi, Hc, Ht, %Hp⟩
-  imodintro
-  iframe Ha Ho
-  iunfold dbCertP
-  iframe Hi Hc Ht
-  ipureintro
-  exact Hp
-
-open Classical in
-/-- **The floor half**: `srvLentICB.stage` gives the law. The floor (`kbIcLaw_floor`) gives the order
-`metaIdx Dn ≤ metaIdx S` and the new lower bound; the observation steps the payload in the same update
-(`kbStageB_step_obs`). -/
-theorem srvLentICB_of_stage (c : DataNU) (γf γb : GName) (r : Option Nat) (γr : ReadNames) (k0 : Nat)
-    (h : srvLentICB.stage (GF := GF) c γr k0 γb) : srvLentICB.law (GF := GF) c γf γb r γr k0 := by
-  intro γ π γB gx P hP hp
-  have hm : ∀ D, bkImage.metaIdxOf D = metaIdx D := fun _ => rfl
-  have hfl := crashK.kbIcLaw_floor (GF := GF) c.cl (γ.withPh π) π γB P hP (mvcc.api.mvccW gx) iprop(True)
-    (fun _ => iprop(True)) (kbFloorB (kbStageB c γf γb r) π.q)
-    (fun Dl Dn => by
-      simp only [hm]
-      unfold kbFloorB
-      iintro ⟨HK, #Hl⟩
-      iframe HK Hl)
-    (Hk := stageHk γb γr k0 (uint.nat π.m0.1) P)
-  simp only [hm] at hfl
-  have hst := h γ π γB gx P hP hp
-  iintro #HL
-  ihave #Hf := hfl
-  ihave #Hs := hst $$ HL
-  iunfold kbIcLaw at Hf
-  iunfold kbCmtLaw
-  iintro !> %Dl %Dn %S %X HK Ho #Hk
-  imod Hf $$ %Dl %Dn %S %X HK Ho Hk with ⟨HK, Ho, ⟨%hle, #HlS⟩⟩
-  iunfold kbFloorB at HK
-  icases HK with ⟨HK, -⟩
-  imod kbStageB_step_obs c γf γb r Dl Dn S _ _ hle $$ HK Ho [] with ⟨HK, Ho⟩
-  · iintro %n Ha Ho
-    iapply Hs $$ %S %X %n Hk Ha Ho
-  imodintro
-  iunfold kbFloorB
-  iframe HK Ho HlS
 
 end law
 

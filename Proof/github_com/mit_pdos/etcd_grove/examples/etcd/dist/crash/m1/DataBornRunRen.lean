@@ -262,57 +262,6 @@ theorem bornInstall_rep (c : DataNU) (L : GooseLocalGS GF) (g : DataGB) (γd γf
       ⌜uint.nat k = t ∧ ∀ D0, eqD D0 V → eqD D0 D⌝ ∗ snapSaved c.γsd k ∗ imgPinB g k V)) hj).1 $$ Hsn with ⟨-, Hrest⟩
     iexact Hrest
 
-/-- I-S. Lend the member's database name to snapshot installation
-using the free cell's permission. Return the permission also on retry. -/
-theorem bornInstall_rep_window (c : DataNU) (L : GooseLocalGS GF) (g : DataGB) (γd γf key : GName)
-    (eqD : Data → Data → Prop) (WLb : Nat → IProp GF) (R : Roots) (j : w64) (J i0 i : Ino)
-    (h hd : NamesH) (l1 l2 : Qp) (u : Nat) (r : GName × Ino × Option Nat × GName) (D : Data) (owner : Option GName)
-    (hg : gnAtB g γf) (hfs : ∃ cf, theFs GF = some cf) (hlive : Robust.dbLive D)
-    (hs : h.cur !! snap.snapDBName j = some (.file i))
-    (ht : hd.cur !! go!"db" = some (.file i0)) (hok : RootsOk R) (hu : u < uint.nat j) :
-    letI : HeapGS .hasLC GF := ⟨G, atCtxD L⟩;
-    let b := snap.snapDBName j;
-    let M := osAuMask ∖ ↑dataBN;
-    let V := ghostVar g.γv (1 : Qp).half (BornPh.running (some j) none u r false owner);
-    ⊢ bornMember c L γd -∗ srvImageM c.γ j D -∗ snapSaved c.γsd j -∗
-      imgPinB g j D -∗ ghostMapElem g.γT j DFrac.discard D -∗
-      dbCertS c.γ (some (uint.nat j)) D -∗ □ WLb (uint.nat j) -∗
-      Robust.dataPin g.γR R -∗ osRoots (L := atCtxD L) R -∗
-      osPathS (L := atCtxD L) R (config.snapDirOf c.dd) DFrac.discard J -∗
-      V -∗ runKeyB key (BornPh.running (some j) none u r false owner) -∗
-      runIdleB γf -∗ dataRepB c eqD L g γd γf WLb (defrag := some key) (live := false) -∗
-      osNames (L := atCtxD L) J (.only [b]) (.own l1) h -∗
-      osNames (L := atCtxD L) J (.only [go!"db"]) (.own l2) hd -∗
-      notCrashed ={M, ∅}=∗
-        (osNames (L := atCtxD L) J (.only [b]) (.own (l1 + (1 : Qp).half)) h ∗
-          osNames (L := atCtxD L) J (.only [go!"db"]) (.own (l2 + (1 : Qp).half)) hd) ∗
-        notCrashed ∗ ∀ o : Option (Nat × Nat),
-        renFileOut J J i (.only [b]) (.only [go!"db"]) b go!"db" h hd
-          (.own (l1 + (1 : Qp).half)) (.own (l2 + (1 : Qp).half)) o ={∅, M}=∗
-        renFileOut J J i (.only [b]) (.only [go!"db"]) b go!"db" h hd (.own l1) (.own l2) o ∗
-        runKeyB key (BornPh.running (some j) none u r o.isSome owner) ∗
-        runIdleB γf ∗ dataRepB c eqD L g γd γf WLb (defrag := some key) (live := false) ∗
-          ghostVar g.γv (1 : Qp).half (BornPh.running (some j) none u r o.isSome owner) ∗
-          bornInstallReceipt c L γd j := by
-  letI : HeapGS .hasLC GF := ⟨G, atCtxD L⟩
-  intro b M V
-  unfold V b
-  iintro #Hmem #Himg #Hsaved #Hpin #Hlit #Hcert #Hw #HpR #HR #Hpath Hv Hkey Hp Hrep Hsrc Hdst Hnc
-  icases dataRepB_free c eqD L g γf WLb (some j) none u r false owner γd key
-    $$ [$Hv $Hp $Hrep] with ⟨Hv, Hkey', Hp, Hrep⟩
-  imod bornInstall_rep c L g γd γf eqD WLb R j J i0 i h hd l1 l2 u r D owner hg hfs hlive hs ht hok hu
-    $$ Hmem Himg Hsaved Hpin Hlit Hcert Hw HpR HR Hpath Hv Hrep Hsrc Hdst Hnc with ⟨Hnames, Hnc, Hstep⟩
-  imodintro; iframe Hnames Hnc
-  iintro %o Hout
-  imod Hstep $$ %o Hout with ⟨Hout, Hrep, Hv, Hrc⟩
-  iunfold runKeyB at Hkey Hkey'
-  imod ghostVar_update_halves (BornPh.running (some j) none u r o.isSome owner).writer key _ _ $$ Hkey Hkey' with ⟨Hkey, Hkey'⟩
-  icases dataRepB_settle c eqD L g γf WLb (some j) none u r o.isSome owner γd key
-    $$ [$Hv Hkey' $Hp $Hrep] with ⟨Hv, Hp, Hrep⟩
-  · iExactEq Hkey'; rfl
-  imodintro; iframe Hout Hp Hrep Hv Hrc
-  iExactEq Hkey; rfl
-
 set_option maxHeartbeats 4000000 in
 /-- I-S, I-F. Serve the live backend's rename with the ticket obtained
 at take. On a retry return the same ticket to the atomic update. On a
@@ -423,23 +372,6 @@ theorem bornInstall_renStepAt [go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
   iexists R
   iframe HpR HR Hpath
   ipureintro; exact hok
-
-/-- I-S. Plain boot records use the same rename transition. -/
-theorem bornInstall_renStep [go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
-    (c : DataNU) (img : GooseLocalGS GF → w64 → Data → IProp GF)
-    (eqD : Data → Data → Prop) (L : GooseLocalGS GF) (γd γf : GName)
-    (WLb : Nat → IProp GF) [∀ j, Timeless (WLb j)] (j : w64) (J old : Ino) (D : Data)
-    (γo : VDB) (F : Ino → IProp GF) (dsn : GoString)
-    (hdst : config.backendPathOf c.dd = child dsn go!"db") (hlive : Robust.dbLive D) :
-    letI : HeapGS .hasLC GF := ⟨G, atCtxD L⟩;
-    let T := bornTakenAt false c img eqD L γd γf WLb old J j D none;
-    img L = srvImageM c.γ →
-    T ∗ (∃ m : Membership, confAt c.γ.cl (uint.nat j) m ∗ confRowW c.γ.cl j D m) ∗ □ WLb (uint.nat j) ⊢
-      renStep (snap.snapDBPath (config.snapDirOf c.dd) j) (config.backendPathOf c.dd)
-        γo (some (1 : Qp).half) (some srvRowShare) J F
-        (fun i => iprop(bornTakenAt true c img eqD L γd γf WLb old J j D ∗ bornInstallReceipt c L γd j ∗ F i)) :=
-  bornInstall_renStepAt c img eqD L γd γf WLb j J old D γo F dsn hdst hlive none
-    (fun γb r γB => runWriterB c L γf γb r γB none)
 
 /-- I-S, I-B, I-F. At directory sync the taken index fixes the exact
 payload, and agreement on the durable name fixes the inode. Join the
@@ -680,52 +612,6 @@ theorem bornInstall_openCommit [go_etcd_io.etcd.server.v3.etcdserver.Assumptions
   icases bornInstall_rows g γf WLb hW j (by omega) D d $$ [$Htake $Hrow $Hlb $Hw]
     with ⟨Ht', Hr', #Hopt, #Hrm⟩
   iframe Ht' Hr' Hopt Hlb Hrm
-
-/-- I-S, I-L. Close the ticket from the actual post of the replacement
-open. The commit handle, including the registered sync output, comes
-from the opener at its fresh backend name. The store contributes its
-matching half of the running phase through Qo. -/
-theorem bornInstall_return (c : DataNU) (img : GooseLocalGS GF → w64 → Data → IProp GF)
-    (eqD : Data → Data → Prop) (L : GooseLocalGS GF) (γd γf : GName)
-    (WLb : Nat → IProp GF) (g : DataGB) (hg : gnAtB g γf)
-    (j : w64) (J : Ino) (γt γc ρ gic gout : GName)
-    (A : IProp GF) [Timeless A] (P : BParams) (W Pk : BNames → IProp GF)
-    (Pr : BNames → GMap GoString BktData → IProp GF) (Hk : BNames → Data → IProp GF) :
-    letI : HeapGS .hasLC GF := ⟨G, atCtxD L⟩;
-    let path := config.backendPathOf c.dd;
-    let K := fun (Dl Dn : Data) => iprop(srvRetired ρ ∨ A ∗ kbStageB c γc g.γb (some (uint.nat j)) Dl Dn);
-    let Out := fun D : Data => iprop(srvRetired ρ ∨ monoNatLbOwn γc (uint.nat (metaIdx D)));
-    let bm : BModeF .hasLC GF := .crash K (kbStageIC c g.γb) Out gic gout γt (gqOf γt) rfl
-      (fun _ _ => by unfold K; infer_instance);
-    let Qo := fun x : Option (Nat × Nat × Ino) × Ino =>
-      iprop(ghostVar g.γv (1 : Qp).half
-          (BornPh.running none none (uint.nat j) (γt, x.2, some (uint.nat j), γc) false (some ρ)) ∗
-        onFs (nameAtFQJ path srvRowShare x.2 J) ∗
-        □ (∀ k : w64, ⌜uint.nat k ≤ uint.nat j⌝ -∗ rmTB γf WLb k));
-    ⊢ dataStoreB c img eqD L g γd γf WLb -∗ bornMember c L γd -∗
-      ∀ (i : Ino) (γB : BNames), storage.openOutM path γB P W Pk false Qo i bm Pr Hk -∗
-      £ 2 -∗ notCrashed ={⊤}=∗ notCrashed ∗ bornActive c img eqD L γd γf WLb γB i j ∗
-        onFs (nameAtFQJ path srvRowShare i J) ∗ backend.inoCur γB.db (1 : Qp).half.half i ∗
-        □ (∀ k : w64, ⌜uint.nat k ≤ uint.nat j⌝ -∗ rmTB γf WLb k) := by
-  letI : HeapGS .hasLC GF := ⟨G, atCtxD L⟩
-  intro path K Out bm Qo
-  simp only [bm, storage.openOutM, Qo]
-  iintro #Hs #Hm %i %γB ⟨#Hci, ⟨%oc, Hv, Hp, #Hrm⟩, -, Hino, -⟩ - Hnc
-  imodintro
-  iframe Hnc Hp Hino Hrm
-  iunfold bornActive
-  iframe Hm
-  iexists (some ρ)
-  iunfold bornRunCode
-  iexists g, (uint.nat j), (γt, i, some (uint.nat j), γc)
-  iframe Hs Hv
-  isplitr
-  · ipureintro; exact ⟨hg, rfl, Nat.le_refl _⟩
-  isimp only [runWriterB]
-  iexists P, (W γB), (Pk γB), (Pk γB), A, (Pr γB), (kbStageIC c g.γb), (Hk γB), gic, gout
-  isplitr
-  · ipureintro; infer_instance
-  iExactEq Hci; rfl
 
 end arms
 end Perennial.EtcdGrove.etcd_dist.Skel
