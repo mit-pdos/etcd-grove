@@ -1,8 +1,7 @@
 /-
 The proof of `Spec/go_etcd_io/etcd/api/v3/etcdserverpb/RangeResponse__PbModelUnmarshal.lean`: the reset,
 then `PbModelDecode` at depth 10000 from the empty message; its content's unknown fields are valid
-(`rangeRespDecodeC_valid`), so the decoded message, its sub-messages frozen (`rangeRespDecSt_dec`), is the
-decoded one (`rangeRespDecC`).
+(`rangeRespDecodeC_valid`), so the decoded message is `rangeRespDecW`.
 -/
 module
 
@@ -78,7 +77,6 @@ theorem RangeResponse.PbModelUnmarshal.wp_proof
     rw [hd] at Hok
     obtain ⟨rfl, rfl⟩ := Hok
     have huf : rangeRespUfValid c' := rangeRespDecodeC_valid hd
-    imod (rangeRespDecSt_dec l c' huf ⊤) $$ Hst with Hst
     wp_auto
     iapply HΦ
     rw [show rangeRespDecodeC bs = some c' from hd]
@@ -86,7 +84,9 @@ theorem RangeResponse.PbModelUnmarshal.wp_proof
     iframe Hb
     isplitr
     · ipureintro; first | rfl | trivial
-    iexact Hst
+    unfold rangeRespDecW
+    iframe Hst
+    ipureintro; exact huf
 
 end proof
 

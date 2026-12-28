@@ -2,10 +2,10 @@
 **What `CodecOk` says of the bytes a converted message model puts on the wire, and that its reply can be bounded**
 (K-a2's repair, 2026-12-28; `notes/axiom-review/grpc-codecok-switch.md`). Theorems, no trusted text.
 
-- `ProtoMsg.CodecOk.size_keeps`, `ProtoMsg.CodecOk.append_enc` (and the streams'): whatever a sender of a converted model
-  holds, at every size, the generated `PbModelSize(false)` gives it back, and if the cached `PbModelAppend` that follows
-  returns `nil`, the bytes it appended are one of the model's own encodings (`T.enc`). So a model whose encodings are not
-  what Go writes is one whose sends never succeed in Go.
+- `ProtoMsg.CodecOk.marshal_enc` (and the stream's): whatever a sender of a converted model holds, at every size, if the generated
+  `PbModelSize(false)` and then the cached `PbModelAppend` return `nil`, the bytes appended are one of the model's own
+  encodings (`T.enc`), and the sender has its message back. So a model whose encodings are not what Go writes is one whose
+  sends never succeed in Go.
 - `ProtoMsg.CodecOk.unmarshal_recv` (and the stream's): Go's decode of one of the model's encodings returns `nil` and
   leaves the model's `recv`. So a model whose `recv` is false is one whose encodings Go never decodes.
 - `ProtoMsg.CodecOk.bounded` (and the streams'): beside every converted model there is one with the same wire part that
@@ -34,40 +34,84 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 
-/-- The generated `PbModelSize(false)` gives a sender's message back. -/
-theorem ProtoMsg.CodecOk.size_keeps {T : ProtoMsg GF} (h : T.CodecOk) (l : Loc) (m : T.M) :
-    {{ isPkgInit (PROP := IProp GF) pkg_id.sync.atomic ∗ T.send l m }}
-      (App (Val (l @!! go.GoType.PointerType T.ty @!! go!"PbModelSize")) (Val #false))
-    {{ (n : w64), RET #n; T.send l m }} := by
-  obtain ⟨W, wire, enc, I, O, toW, -, -, -, -, -, hx, hty, -, hsend, -⟩ := h
-  have hx1 : ∃ Q, PbExactOk I O Q := by
-    rcases hx with hx | ⟨hx, -⟩
-    · exact ⟨_, hx⟩
-    · exact ⟨_, hx⟩
-  obtain ⟨Q, hs, -⟩ := hx1
-  rw [← hty]
-  iintro %Φ ⟨Hi, Hm⟩ HΦ
-  ihave ⟨%hd, %c, -, Hh, Hw⟩ := (hsend l m) $$ Hm
-  iapply (hs hd l c) $$ [$Hi $Hh]
-  inext
-  iintro %n Hh
-  iapply HΦ
-  iapply Hw $$ Hh
-
-/-- **What Go's marshal appends is one of the model's encodings, at every size**: if the generated cached
-`PbModelAppend` returns `nil` on a sender's message. -/
-theorem ProtoMsg.CodecOk.append_enc {T : ProtoMsg GF} (h : T.CodecOk) (l : Loc) (m : T.M) (b : GoSlice)
-    (bs : List w8) :
-    {{ isPkgInit (PROP := IProp GF) pkg_id.sync.atomic ∗ T.send l m ∗ b ↦* bs ∗ ownSliceCap w8 b (DFrac.own 1) }}
-      (App (App (Val (l @!! go.GoType.PointerType T.ty @!! go!"PbModelAppend")) (Val #b)) (Val #true))
+/-- (Proof device only: what the two forms have in common.) `F h l c`: the message, held as `h`, as `PbModelSize(false)` leaves
+it (its size caches just written). The instance's proof names it; the append may rely on it. -/
+def PbExactOkF (I : PbTypeC GF) (O : PbOwned I) (Q : I.data.C → Prop) : Prop :=
+  ∃ F : PbHold → Loc → I.data.C → IProp GF,
+  -- it is the message still
+  (∀ (h : PbHold) (l : Loc) (c : I.data.C), F h l c ⊢ pbHeld I O h l c) ∧
+  -- `PbModelSize(false)`, on a message held in any state, gives it
+  (∀ (h : PbHold) (l : Loc) (c : I.data.C),
+    {{ isPkgInit (PROP := IProp GF) pkg_id.sync.atomic ∗ pbHeld I O h l c }}
+      (App (Val (l @!! go.GoType.PointerType I.data.ty @!! go!"PbModelSize")) (Val #false))
+    {{ (n : w64), RET #n; F h l c }}) ∧
+  -- `PbModelAppend(b, true)` on it: if `nil`, `c`'s encoding was appended
+  (∀ (h : PbHold) (l : Loc) (c : I.data.C) (b : GoSlice) (bs : List w8),
+    {{ isPkgInit (PROP := IProp GF) pkg_id.sync.atomic ∗ F h l c ∗ b ↦* bs ∗ ownSliceCap w8 b (DFrac.own 1) }}
+      (App (App (Val (l @!! go.GoType.PointerType I.data.ty @!! go!"PbModelAppend")) (Val #b)) (Val #true))
     {{ (b' : GoSlice) (err : GoInterface), RET (PairV #b' #err);
-        T.send l m ∗ (⌜err = GoInterface.nil⌝ -∗ ∃ bs' : List w8, b' ↦* (bs ++ bs') ∗
-          ⌜∃ e, T.enc = some e ∧ e m bs'⌝) }} := by
+        pbHeld I O h l c ∗
+        (⌜err = GoInterface.nil⌝ -∗
+          b' ↦* (bs ++ pbEncC I c) ∗ ownSliceCap w8 b' (DFrac.own 1) ∗ ⌜Q c⌝) }})
+
+/-- The accepted form gives this one: every type converted stays converted, its proof unchanged. -/
+theorem PbExactOk.toF {I : PbTypeC GF} {O : PbOwned I} {Q : I.data.C → Prop} (h : PbExactOk I O Q) :
+    PbExactOkF I O Q :=
+  ⟨pbHeld I O, fun _ _ _ => .rfl, h.1, h.2⟩
+
+/-- The four-clause form gives it, forgetting the middle call. -/
+theorem PbExactSeqOk.toF {I : PbTypeC GF} {O : PbOwned I} {Q : I.data.C → Prop} (h : PbExactSeqOk I O Q) :
+    PbExactOkF I O Q := by
+  obtain ⟨F, h1, h2, -, h4⟩ := h
+  exact ⟨F, h1, h2, h4⟩
+
+/-- **What Go's marshal writes is one of the model's encodings, at every size**: the generated `PbModelSize(false)` on a sender's
+message leaves some `S`, from which the cached `PbModelAppend` gives the message back; if it returns `nil`, the bytes it appended are one
+of the model's encodings. -/
+theorem ProtoMsg.CodecOk.marshal_enc {T : ProtoMsg GF} (h : T.CodecOk) (l : Loc) (m : T.M) :
+    ∃ S : IProp GF,
+      ({{ isPkgInit (PROP := IProp GF) pkg_id.sync.atomic ∗ T.send l m }}
+        (App (Val (l @!! go.GoType.PointerType T.ty @!! go!"PbModelSize")) (Val #false))
+      {{ (n : w64), RET #n; S }}) ∧
+      ∀ (b : GoSlice) (bs : List w8),
+      {{ isPkgInit (PROP := IProp GF) pkg_id.sync.atomic ∗ S ∗ b ↦* bs ∗ ownSliceCap w8 b (DFrac.own 1) }}
+        (App (App (Val (l @!! go.GoType.PointerType T.ty @!! go!"PbModelAppend")) (Val #b)) (Val #true))
+      {{ (b' : GoSlice) (err : GoInterface), RET (PairV #b' #err);
+          T.send l m ∗ (⌜err = GoInterface.nil⌝ -∗ ∃ bs' : List w8, b' ↦* (bs ++ bs') ∗
+            ⌜∃ e, T.enc = some e ∧ e m bs'⌝) }} := by
   obtain ⟨W, wire, enc, I, O, toW, he, -, -, -, -, hx, hty, -, hsend, -⟩ := h
   rw [← hty]
-  rcases hx with ⟨-, ha⟩ | ⟨⟨-, ha⟩, hsm⟩
-  · iintro %Φ ⟨Hi, Hm, Hb, Hc⟩ HΦ
-    ihave ⟨%hd, %c, %hp, Hh, Hw⟩ := (hsend l m) $$ Hm
+  have key : ∃ Q, PbExactOkF I O Q ∧ (T.send l m ⊢ ∃ (hd : PbHold) (c : I.data.C),
+      ⌜Q c → enc (wire m) (pbEncC I c)⌝ ∗ pbHeld I O hd l c ∗ (pbHeld I O hd l c -∗ T.send l m)) := by
+    rcases hx with hx | hx
+    · refine ⟨_, hx.toF, ?_⟩
+      iintro Hm
+      ihave ⟨%hd, %c, %hp, Hh, Hw⟩ := (hsend l m) $$ Hm
+      iexists hd, c
+      iframe
+      ipureintro; exact hp.2.1
+    · obtain ⟨hx, hsm⟩ : PbExactOkF I O (fun _ => True) ∧ T.SendMarshalsW wire enc I O toW :=
+        hx.elim (fun h => ⟨h.1.toF, h.2⟩) (fun h => ⟨h.1.toF, h.2⟩)
+      refine ⟨_, hx, ?_⟩
+      iintro Hm
+      ihave ⟨%hd, %c, %hp, Hh, Hw⟩ := (hsm l m) $$ Hm
+      iexists hd, c
+      iframe
+      ipureintro; exact fun _ => hp.2.2.1
+  obtain ⟨Q, ⟨F, -, hs, ha⟩, hsnd⟩ := key
+  refine ⟨iprop(∃ (hd : PbHold) (c : I.data.C), ⌜Q c → enc (wire m) (pbEncC I c)⌝ ∗ F hd l c ∗
+    (pbHeld I O hd l c -∗ T.send l m)), ?_, ?_⟩
+  · iintro %Φ ⟨Hi, Hm⟩ HΦ
+    ihave ⟨%hd, %c, %hp, Hh, Hw⟩ := hsnd $$ Hm
+    iapply (hs hd l c) $$ [$Hi $Hh]
+    inext
+    iintro %n Hh
+    iapply HΦ
+    iexists hd, c
+    iframe
+    ipureintro; exact hp
+  · intro b bs
+    iintro %Φ ⟨Hi, ⟨%hd, %c, %hp, Hh, Hw⟩, Hb, Hc⟩ HΦ
     iapply (ha hd l c b bs) $$ [$Hi $Hh $Hb $Hc]
     inext
     iintro %b' %err ⟨Hh, Hr⟩
@@ -79,21 +123,7 @@ theorem ProtoMsg.CodecOk.append_enc {T : ProtoMsg GF} (h : T.CodecOk) (l : Loc) 
     iexists (pbEncC I c)
     isplitl [Hb]
     · iexact Hb
-    ipureintro; exact ⟨_, he, hp.2.1 hq⟩
-  · iintro %Φ ⟨Hi, Hm, Hb, Hc⟩ HΦ
-    ihave ⟨%hd, %c, %hp, Hh, Hw⟩ := (hsm l m) $$ Hm
-    iapply (ha hd l c b bs) $$ [$Hi $Hh $Hb $Hc]
-    inext
-    iintro %b' %err ⟨Hh, Hr⟩
-    iapply HΦ
-    isplitl [Hh Hw]
-    · iapply Hw $$ Hh
-    iintro %hn
-    ihave ⟨Hb, -, -⟩ := Hr $$ %hn
-    iexists (pbEncC I c)
-    isplitl [Hb]
-    · iexact Hb
-    ipureintro; exact ⟨_, he, hp.2.2.1⟩
+    ipureintro; exact ⟨_, he, hp hq⟩
 
 /-- **What Go's decode of a model's encoding leaves is that model's receiver's message**, at every converted model: the
 generated `PbModelUnmarshal` of any bytes `T.enc` names for `m`, into an owned message in any state, returns `nil`, and
@@ -137,10 +167,11 @@ theorem ProtoMsgT.CodecOk.bounded {T : ProtoMsgT GF} (h : T.toProtoMsg.CodecOk) 
         ∀ (hd : PbHold) (l : Loc) (c : I.data.C) (m : T'.M), toW c = w m → I.data.marshals (I.data.modelOf c) →
           (∃ e, T'.enc = some e ∧ e m (pbEncC I c)) → I.data.size c ≤ n → pbHeld I O hd l c ⊢ T'.send l m := by
   obtain ⟨W, wire, enc, I, O, toW, he, hg, hz, hc, ho, hx, h1, h2, h3, h4, h5, h6, hwo⟩ := h
-  have hx1 : PbExactOk I O (fun _ => True) := by
-    rcases hx with hx | ⟨hx, -⟩
-    · exact hx.mono fun _ _ => trivial
-    · exact hx
+  have hx1 : PbExactOk I O (fun _ => True) ∨ PbExactSeqOk I O (fun _ => True) := by
+    rcases hx with hx | ⟨hx, -⟩ | ⟨hx, -⟩
+    · exact .inl (hx.mono fun _ _ => trivial)
+    · exact .inl hx
+    · exact .inr hx
   let T' : ProtoMsgT GF := { T with
     wireLen := fun _ => n
     send := fun l m => iprop(∃ (hd : PbHold) (c : I.data.C),
@@ -159,7 +190,7 @@ theorem ProtoMsgT.CodecOk.bounded {T : ProtoMsgT GF} (h : T.toProtoMsg.CodecOk) 
     isplitr
     · ipureintro; exact hp
     iexact Hh
-  refine ⟨T', ⟨W, wire, enc, I, O, toW, he, hg, hz, hc, ho, .inr ⟨hx1, hs⟩, ?_⟩, rfl, ?_, I, O, W, toW, wire, ?_, ?_⟩
+  refine ⟨T', ⟨W, wire, enc, I, O, toW, he, hg, hz, hc, ho, .inr (hx1.imp (fun h => ⟨h, hs⟩) (fun h => ⟨h, hs⟩)), ?_⟩, rfl, ?_, I, O, W, toW, wire, ?_, ?_⟩
   · refine ⟨h1, h2, ProtoMsg.sendMarshalsW_send hs, h4, h5, h6, ?_⟩
     intro m m' hw
     obtain ⟨g1, -, -, g4, g5⟩ := hwo m m' hw
@@ -184,40 +215,53 @@ theorem ProtoMsgT.CodecOk.bounded {T : ProtoMsgT GF} (h : T.toProtoMsg.CodecOk) 
     · ipureintro; exact ⟨h1', h2', h3', h4'⟩
     iexact Hh
 
-/-- The generated `PbModelSize(false)` gives a sender's message back. -/
-theorem StreamMsg.CodecOk.size_keeps {T : StreamMsg GF} (h : T.CodecOk) (l : Loc) (m : T.M) :
-    {{ isPkgInit (PROP := IProp GF) pkg_id.sync.atomic ∗ T.send l m }}
-      (App (Val (l @!! go.GoType.PointerType T.ty @!! go!"PbModelSize")) (Val #false))
-    {{ (n : w64), RET #n; T.send l m }} := by
-  obtain ⟨W, wire, enc, I, O, toW, -, -, -, -, -, hx, hty, -, hsend, -⟩ := h
-  have hx1 : ∃ Q, PbExactOk I O Q := by
-    rcases hx with hx | ⟨hx, -⟩
-    · exact ⟨_, hx⟩
-    · exact ⟨_, hx⟩
-  obtain ⟨Q, hs, -⟩ := hx1
-  rw [← hty]
-  iintro %Φ ⟨Hi, Hm⟩ HΦ
-  ihave ⟨%hd, %c, -, Hh, Hw⟩ := (hsend l m) $$ Hm
-  iapply (hs hd l c) $$ [$Hi $Hh]
-  inext
-  iintro %n Hh
-  iapply HΦ
-  iapply Hw $$ Hh
-
-/-- **What Go's marshal appends is one of the model's encodings, at every size**: if the generated cached
-`PbModelAppend` returns `nil` on a sender's message. -/
-theorem StreamMsg.CodecOk.append_enc {T : StreamMsg GF} (h : T.CodecOk) (l : Loc) (m : T.M) (b : GoSlice)
-    (bs : List w8) :
-    {{ isPkgInit (PROP := IProp GF) pkg_id.sync.atomic ∗ T.send l m ∗ b ↦* bs ∗ ownSliceCap w8 b (DFrac.own 1) }}
-      (App (App (Val (l @!! go.GoType.PointerType T.ty @!! go!"PbModelAppend")) (Val #b)) (Val #true))
-    {{ (b' : GoSlice) (err : GoInterface), RET (PairV #b' #err);
-        T.send l m ∗ (⌜err = GoInterface.nil⌝ -∗ ∃ bs' : List w8, b' ↦* (bs ++ bs') ∗
-          ⌜∃ e, T.enc = some e ∧ e m bs'⌝) }} := by
+/-- **What Go's marshal writes is one of the model's encodings, at every size**: the generated `PbModelSize(false)` on a sender's
+message leaves some `S`, from which the cached `PbModelAppend` gives the message back; if it returns `nil`, the bytes it appended are one
+of the model's encodings. -/
+theorem StreamMsg.CodecOk.marshal_enc {T : StreamMsg GF} (h : T.CodecOk) (l : Loc) (m : T.M) :
+    ∃ S : IProp GF,
+      ({{ isPkgInit (PROP := IProp GF) pkg_id.sync.atomic ∗ T.send l m }}
+        (App (Val (l @!! go.GoType.PointerType T.ty @!! go!"PbModelSize")) (Val #false))
+      {{ (n : w64), RET #n; S }}) ∧
+      ∀ (b : GoSlice) (bs : List w8),
+      {{ isPkgInit (PROP := IProp GF) pkg_id.sync.atomic ∗ S ∗ b ↦* bs ∗ ownSliceCap w8 b (DFrac.own 1) }}
+        (App (App (Val (l @!! go.GoType.PointerType T.ty @!! go!"PbModelAppend")) (Val #b)) (Val #true))
+      {{ (b' : GoSlice) (err : GoInterface), RET (PairV #b' #err);
+          T.send l m ∗ (⌜err = GoInterface.nil⌝ -∗ ∃ bs' : List w8, b' ↦* (bs ++ bs') ∗
+            ⌜∃ e, T.enc = some e ∧ e m bs'⌝) }} := by
   obtain ⟨W, wire, enc, I, O, toW, he, -, -, -, -, hx, hty, -, hsend, -⟩ := h
   rw [← hty]
-  rcases hx with ⟨-, ha⟩ | ⟨⟨-, ha⟩, hsm⟩
-  · iintro %Φ ⟨Hi, Hm, Hb, Hc⟩ HΦ
-    ihave ⟨%hd, %c, %hp, Hh, Hw⟩ := (hsend l m) $$ Hm
+  have key : ∃ Q, PbExactOkF I O Q ∧ (T.send l m ⊢ ∃ (hd : PbHold) (c : I.data.C),
+      ⌜Q c → enc (wire m) (pbEncC I c)⌝ ∗ pbHeld I O hd l c ∗ (pbHeld I O hd l c -∗ T.send l m)) := by
+    rcases hx with hx | hx
+    · refine ⟨_, hx.toF, ?_⟩
+      iintro Hm
+      ihave ⟨%hd, %c, %hp, Hh, Hw⟩ := (hsend l m) $$ Hm
+      iexists hd, c
+      iframe
+      ipureintro; exact hp.2.1
+    · obtain ⟨hx, hsm⟩ : PbExactOkF I O (fun _ => True) ∧ T.SendMarshalsW wire enc I O toW :=
+        hx.elim (fun h => ⟨h.1.toF, h.2⟩) (fun h => ⟨h.1.toF, h.2⟩)
+      refine ⟨_, hx, ?_⟩
+      iintro Hm
+      ihave ⟨%hd, %c, %hp, Hh, Hw⟩ := (hsm l m) $$ Hm
+      iexists hd, c
+      iframe
+      ipureintro; exact fun _ => hp.2.2.1
+  obtain ⟨Q, ⟨F, -, hs, ha⟩, hsnd⟩ := key
+  refine ⟨iprop(∃ (hd : PbHold) (c : I.data.C), ⌜Q c → enc (wire m) (pbEncC I c)⌝ ∗ F hd l c ∗
+    (pbHeld I O hd l c -∗ T.send l m)), ?_, ?_⟩
+  · iintro %Φ ⟨Hi, Hm⟩ HΦ
+    ihave ⟨%hd, %c, %hp, Hh, Hw⟩ := hsnd $$ Hm
+    iapply (hs hd l c) $$ [$Hi $Hh]
+    inext
+    iintro %n Hh
+    iapply HΦ
+    iexists hd, c
+    iframe
+    ipureintro; exact hp
+  · intro b bs
+    iintro %Φ ⟨Hi, ⟨%hd, %c, %hp, Hh, Hw⟩, Hb, Hc⟩ HΦ
     iapply (ha hd l c b bs) $$ [$Hi $Hh $Hb $Hc]
     inext
     iintro %b' %err ⟨Hh, Hr⟩
@@ -229,21 +273,7 @@ theorem StreamMsg.CodecOk.append_enc {T : StreamMsg GF} (h : T.CodecOk) (l : Loc
     iexists (pbEncC I c)
     isplitl [Hb]
     · iexact Hb
-    ipureintro; exact ⟨_, he, hp.2.1 hq⟩
-  · iintro %Φ ⟨Hi, Hm, Hb, Hc⟩ HΦ
-    ihave ⟨%hd, %c, %hp, Hh, Hw⟩ := (hsm l m) $$ Hm
-    iapply (ha hd l c b bs) $$ [$Hi $Hh $Hb $Hc]
-    inext
-    iintro %b' %err ⟨Hh, Hr⟩
-    iapply HΦ
-    isplitl [Hh Hw]
-    · iapply Hw $$ Hh
-    iintro %hn
-    ihave ⟨Hb, -, -⟩ := Hr $$ %hn
-    iexists (pbEncC I c)
-    isplitl [Hb]
-    · iexact Hb
-    ipureintro; exact ⟨_, he, hp.2.2.1⟩
+    ipureintro; exact ⟨_, he, hp hq⟩
 
 /-- **What Go's decode of a model's encoding leaves is that model's receiver's message**, at every converted model: the
 generated `PbModelUnmarshal` of any bytes `T.enc` names for `m`, into an owned message in any state, returns `nil`, and
@@ -287,10 +317,11 @@ theorem StreamMsgT.CodecOk.bounded {T : StreamMsgT GF} (h : T.toStreamMsg.CodecO
         ∀ (hd : PbHold) (l : Loc) (c : I.data.C) (m : T'.M), toW c = w m → I.data.marshals (I.data.modelOf c) →
           (∃ e, T'.enc = some e ∧ e m (pbEncC I c)) → I.data.size c ≤ n → pbHeld I O hd l c ⊢ T'.send l m := by
   obtain ⟨W, wire, enc, I, O, toW, he, hg, hz, hc, ho, hx, h1, h2, h3, h5, h6, hwo⟩ := h
-  have hx1 : PbExactOk I O (fun _ => True) := by
-    rcases hx with hx | ⟨hx, -⟩
-    · exact hx.mono fun _ _ => trivial
-    · exact hx
+  have hx1 : PbExactOk I O (fun _ => True) ∨ PbExactSeqOk I O (fun _ => True) := by
+    rcases hx with hx | ⟨hx, -⟩ | ⟨hx, -⟩
+    · exact .inl (hx.mono fun _ _ => trivial)
+    · exact .inl hx
+    · exact .inr hx
   let T' : StreamMsgT GF := { T with
     wireLen := fun _ => n
     send := fun l m => iprop(∃ (hd : PbHold) (c : I.data.C),
@@ -309,7 +340,7 @@ theorem StreamMsgT.CodecOk.bounded {T : StreamMsgT GF} (h : T.toStreamMsg.CodecO
     isplitr
     · ipureintro; exact hp
     iexact Hh
-  refine ⟨T', ⟨W, wire, enc, I, O, toW, he, hg, hz, hc, ho, .inr ⟨hx1, hs⟩, ?_⟩, rfl, ?_, I, O, W, toW, wire, ?_, ?_⟩
+  refine ⟨T', ⟨W, wire, enc, I, O, toW, he, hg, hz, hc, ho, .inr (hx1.imp (fun h => ⟨h, hs⟩) (fun h => ⟨h, hs⟩)), ?_⟩, rfl, ?_, I, O, W, toW, wire, ?_, ?_⟩
   · refine ⟨h1, h2, ?_, h5, h6, ?_⟩
     · intro l m
       iintro H

@@ -103,7 +103,10 @@ include sem in
 `grpc_prometheus.ServerMetrics.StreamServerInterceptor.wp_proof`, over the table entry): the interceptor records the
 stream's start, calls `handler(srv, ss')` once, `ss'` the stream wrapped in a counting `monitoredServerStream` (its
 `RecvMsg`/`SendMsg` are the stream's, counted; its context the stream's), records the end and returns the handler's
-error unchanged. -/
+error unchanged.
+(2026-12-28, K-a2) The stream's message models are `StreamMsg.CodecOk`'s, whose third alternative ties a model's bytes to one marshal's
+calls in their order (its docstring). The interceptor marshals nothing: `monitoredServerStream.SendMsg` passes the message to the stream's
+`SendMsg`, so that assumption is grpc's stream's (`grpc.Server.Serve.wp_proof`). -/
 axiom grpc_prometheus.ServerMetrics.StreamServerInterceptor.implOk [_root_.Perennial.github_com.grpc_ecosystem.go_grpc_middleware.providers.prometheus.Assumptions] [_root_.Perennial.context.Assumptions] :
     grpc_prometheus.ServerMetrics.StreamServerInterceptor.implSpec (GF := GF) (hG := hG)
       github_com.grpc_ecosystem.go_grpc_middleware.providers.prometheus.ServerMetrics.StreamServerInterceptor.impl

@@ -81,11 +81,24 @@ theorem pbAuthRoleListRespC_ownedOk_linked : PbOwnedOk (pbAuthRoleListRespC (GF 
     AuthRoleListResponse.PbModelIsInit.wp_proof AuthRoleListResponse.PbModelIsNil.wp_proof AuthRoleListResponse.wp_PbModelUnmarshal
     AuthRoleListResponse.PbModelReset.wp_proof
 
+open models_lab.pbcodec in
+theorem AuthRoleListResponse.wp_PbModelAppendExact : AuthRoleListResponse.PbModelAppend.specExact (GF := GF) (hG := hG) :=
+  AuthRoleListResponse.PbModelAppend.wp_proofExact AppendTag.wp AppendVarint.wp AppendString.wp ValidString.wp
+    ResponseHeader.wp_PbModelSize
+    ResponseHeader.wp_PbModelAppend
+
+/-- **`etcdserverpb.AuthRoleListResponse`'s generated marshal writes the content's encoding at every size** (`PbExactOk`), over the
+linked proofs. -/
+theorem pbAuthRoleListRespC_exactOk_linked : PbExactOk (pbAuthRoleListRespC (GF := GF)) pbAuthRoleListRespO
+    (fun c => (pbAuthRoleListRespC (GF := GF)).data.marshals ((pbAuthRoleListRespC (GF := GF)).data.modelOf c)) :=
+  pbAuthRoleListRespC_exactOk AuthRoleListResponse.wp_PbModelSize AuthRoleListResponse.wp_PbModelSizeOwned AuthRoleListResponse.wp_PbModelAppendExact
+
 end linked
 
 -- the axioms of the checks: Lean's only
 #print axioms pbAuthRoleListRespC_codecOk_linked
 #print axioms pbAuthRoleListRespC_ownedOk_linked
+#print axioms pbAuthRoleListRespC_exactOk_linked
 
 end EtcdGrove
 end Perennial

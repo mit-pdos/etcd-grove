@@ -137,7 +137,7 @@ theorem RangeStreamResponse.PbModelSize.wp_proof
        try wp_auto
        try simp only [decide_eq_false Hphn, Bool.not_false]
        try wp_auto
-       wp_apply (wp_RRSize ph _ _ fr hcf) $$ [$Hpkg $Hh $Hhf] as %k1 ⟨%Hk1, Hhfr⟩
+       wp_apply (wp_RRSize ph _ _ fr (fun h _ => hcf h)) $$ [$Hpkg $Hh $Hhf] as %k1 ⟨%Hk1, Hhfr⟩
        wp_apply wp_SizeVarint
        try wp_auto)
   all_goals
@@ -301,7 +301,7 @@ theorem RangeStreamResponse.PbModelSize.wp_proofOwned
        first
          | (wp_apply (wp_RRSize ph h false false (fun h => by cases h)) $$ [$Hpkg $Hh] as %k1 ⟨%Hk1, Hhfr⟩
             · simp only [Bool.false_eq_true, ↓reduceIte]; itrivial)
-         | (wp_apply (wp_RRSize ph h true true (fun _ => rfl)) $$ [$Hpkg $Hh] as %k1 ⟨%Hk1, Hhfr⟩
+         | (wp_apply (wp_RRSize ph h true true (fun _ _ => rfl)) $$ [$Hpkg $Hh] as %k1 ⟨%Hk1, Hhfr⟩
             · simp only [↓reduceIte]; iapply rangeStreamRespSubFresh_rr'; iexact Hsf)
        wp_apply wp_SizeVarint
        try wp_auto)

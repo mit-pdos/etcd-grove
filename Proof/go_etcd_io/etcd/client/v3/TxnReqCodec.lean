@@ -398,7 +398,7 @@ instance txnReqRecvU_persistent (l : Loc) (t : TxnModel) : Persistent (txnReqRec
 
 /-- **`pbTxnRequest` restated over the instance.** -/
 def pbTxnRequestU : ProtoMsg GF :=
-  { pbTxnRequest with send := txnReqSendU, recv := txnReqRecvU,
+  { pbTxnRequest with enc := some txnReqEncU, send := txnReqSendU, recv := txnReqRecvU,
                       recv_persistent := fun l t => txnReqRecvU_persistent l t }
 
 theorem pbTxnRequestU_send : (pbTxnRequestU (GF := GF)).send = txnReqSendU := rfl

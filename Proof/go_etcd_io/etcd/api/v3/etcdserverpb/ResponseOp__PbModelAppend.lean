@@ -29,6 +29,7 @@ public import Net.Spec.models_lab.pbcodec.AppendVarint
 public import Net.Proof.models_lab.pbcodec.WireDefs
 public import Proof.go_etcd_io.raft.v3.PbEncLoop
 public import Proof.github_com.mit_pdos.etcd_grove.OmegaOnly
+public import Proof.github_com.mit_pdos.etcd_grove.ClearPropsLenient
 
 @[expose] public section
 
@@ -223,6 +224,13 @@ theorem txnRespAppendRo_of (t : TxnRespC) (h : txnRespAppendT (GF := GF) (hG := 
   iapply HΦ
   iframe
 
+/-- A witness guarded by a size that fits. -/
+theorem respOpAp_guard (cached : Bool) (n : Nat) (P : IProp GF) (h : n < 2 ^ 63) :
+    (if cached then guardF n P else True) ⊢ (if cached then P else True) := by
+  cases cached
+  · simp only [Bool.false_eq_true, ↓reduceIte]; exact .rfl
+  · simp only [↓reduceIte]; exact guardF_elim n P h
+
 theorem respOpAp_uint_nat_of_sint (X : w64) (n : Nat) (h : sint.Z X = n) : uint.nat X = n := by word
 
 /-- A sub-message's bound after its tag and size. -/
@@ -292,14 +300,15 @@ theorem respOpAppend_step
   · simp only [respOpURo]
     icases HO with ⟨%w, %q, %hiv, #HW, #HQ⟩
     rcases hiv with ⟨hiv, hw⟩
-    ihave #Hqf := respOpSz_get_range iv r w q hiv cached $$ HW Hmf
+    ihave #Hqg := respOpSz_get_range iv r w q hiv cached $$ HW Hmf
     subst hiv
     have hsz : rangeRespSize r < 2 ^ 48 := by
       have := msgLen_gt (rangeRespSize r); simp only [respOpSize, msgLen] at hbnd ⊢; omega
+    ihave #Hqf := respOpAp_guard cached (rangeRespSize r) (rangeRespFresh q r) (by omega) $$ Hqg
     wp_auto
     simp only [decide_eq_false hw]
     wp_auto
-    wp_apply (wp_RangeSize q r cached cached (fun h => h)) $$ [$Hpkg $HQ $Hqf] as %k ⟨%Hk, -⟩
+    wp_apply (wp_RangeSize q r cached cached (fun h _ => h)) $$ [$Hpkg $HQ $Hqf] as %k ⟨%Hk, -⟩
     have hk : sint.Z k = rangeRespSize r := Hk (by omega)
     try wp_auto
     wp_apply (wp_AppendTag _ _ _ _ (by decide) (by decide)) $$ [$Hb $Hcap] as %b1 ⟨Hb, Hcap, Hk1'⟩
@@ -330,14 +339,15 @@ theorem respOpAppend_step
   · simp only [respOpURo]
     icases HO with ⟨%w, %q, %hiv, #HW, #HQ⟩
     rcases hiv with ⟨hiv, hw⟩
-    ihave #Hqf := respOpSz_get_put iv r w q hiv cached $$ HW Hmf
+    ihave #Hqg := respOpSz_get_put iv r w q hiv cached $$ HW Hmf
     subst hiv
     have hsz : putRespSize r < 2 ^ 48 := by
       have := msgLen_gt (putRespSize r); simp only [respOpSize, msgLen] at hbnd ⊢; omega
+    ihave #Hqf := respOpAp_guard cached (putRespSize r) (putRespFresh q r) (by omega) $$ Hqg
     wp_auto
     simp only [decide_eq_false hw]
     wp_auto
-    wp_apply (wp_PutSize q r cached cached (fun h => h)) $$ [$Hpkg $HQ $Hqf] as %k ⟨%Hk, -⟩
+    wp_apply (wp_PutSize q r cached cached (fun h _ => h)) $$ [$Hpkg $HQ $Hqf] as %k ⟨%Hk, -⟩
     have hk : sint.Z k = putRespSize r := Hk (by omega)
     try wp_auto
     wp_apply (wp_AppendTag _ _ _ _ (by decide) (by decide)) $$ [$Hb $Hcap] as %b1 ⟨Hb, Hcap, Hk1'⟩
@@ -368,14 +378,15 @@ theorem respOpAppend_step
   · simp only [respOpURo]
     icases HO with ⟨%w, %q, %hiv, #HW, #HQ⟩
     rcases hiv with ⟨hiv, hw⟩
-    ihave #Hqf := respOpSz_get_delRange iv r w q hiv cached $$ HW Hmf
+    ihave #Hqg := respOpSz_get_delRange iv r w q hiv cached $$ HW Hmf
     subst hiv
     have hsz : delRangeRespSize r < 2 ^ 48 := by
       have := msgLen_gt (delRangeRespSize r); simp only [respOpSize, msgLen] at hbnd ⊢; omega
+    ihave #Hqf := respOpAp_guard cached (delRangeRespSize r) (delRangeRespFresh q r) (by omega) $$ Hqg
     wp_auto
     simp only [decide_eq_false hw]
     wp_auto
-    wp_apply (wp_DelRangeSize q r cached cached (fun h => h)) $$ [$Hpkg $HQ $Hqf] as %k ⟨%Hk, -⟩
+    wp_apply (wp_DelRangeSize q r cached cached (fun h _ => h)) $$ [$Hpkg $HQ $Hqf] as %k ⟨%Hk, -⟩
     have hk : sint.Z k = delRangeRespSize r := Hk (by omega)
     try wp_auto
     wp_apply (wp_AppendTag _ _ _ _ (by decide) (by decide)) $$ [$Hb $Hcap] as %b1 ⟨Hb, Hcap, Hk1'⟩
@@ -512,11 +523,12 @@ theorem txnRespAppend_step
       simp only [optHdr]
       ihave %Hphn : ⌜ph ≠ null⌝ $$ [Hh]
       · iunfold hdrRoC at Hh; icases Hh with ⟨%H, -⟩; ipureintro; exact H
-      ihave #Hhf := txnRespSz_sub_hdr ph ps3 t h hh cached $$ Hsf
+      ihave #Hhg := txnRespSz_sub_hdr ph ps3 t h hh cached $$ Hsf
       have hS' := hS
       rw [hh] at hS'
       have hh1 : hdrOptSize (some h) = 1 + varintSize (hdrSize h) + hdrSize h := rfl
       have hsz : hdrSize h < 2 ^ 48 := by omega
+      ihave #Hhf := respOpAp_guard cached (hdrSize h) (hdrFresh ph h) (by omega) $$ Hhg
       try wp_auto
       try simp only [decide_eq_false Hphn, Bool.not_false]
       try wp_auto
@@ -657,6 +669,586 @@ theorem txnRespAppend_step
   simp only [List.append_assoc]
   iframe
 
+/-! ## At every size (`specExact`): the same paths, a sub-message's size known only once compared with what was appended -/
+
+theorem rangeRespAppendRoX (wp_Append : RangeResponse.PbModelAppend.specExact (GF := GF) (hG := hG)) (q : Loc)
+    (r : RangeRespC) (b : GoSlice) (bs : List w8) (cached : Bool) :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.sync.atomic ∗ rangeRespRoC (GF := GF) q r ∗ b ↦* bs ∗ ownSliceCap w8 b (DFrac.own 1) }}
+      (App (App (Val (q @!! go.GoType.PointerType etcdserverpb.RangeResponse.ty @!! go!"PbModelAppend"))
+        (Val #b)) (Val #cached))
+    {{ (b' : GoSlice) (err : GoInterface), RET (PairV #b' #err);
+        (⌜err = GoInterface.nil⌝ -∗ b' ↦* (bs ++ rangeRespEnc r) ∗ ownSliceCap w8 b' (DFrac.own 1)) }} := by
+  wp_start_folded as ⟨#Hro, Hb, Hcap⟩
+  iunfold rangeRespRoC at Hro
+  icases Hro with ⟨%Hq, #Hc, #Hpb, -⟩
+  iunfold rangeRespSubs at Hc
+  icases Hc with ⟨%ph, %ss, %ps, #HH, #HK, #HS, #HM, #HC, #Hh, #Hks⟩
+  iunfold pbMsg at Hpb
+  icases Hpb with ⟨-, ⟨%us, #HU, #HUs⟩, -⟩
+  wp_apply (wp_Append q DFrac.discard DFrac.discard DFrac.discard ph ss ps us r b bs cached Hq)
+    $$ [$Hpkg $HH $HK $HS $HM $HC $Hh $Hks $HU $HUs $Hb $Hcap] as %b' %err ⟨-, -, -, -, -, -, -, Hr⟩
+  iapply HΦ
+  iexact Hr
+
+theorem putRespAppendRoX (wp_Append : PutResponse.PbModelAppend.specExact (GF := GF) (hG := hG)) (q : Loc)
+    (r : PutRespC) (b : GoSlice) (bs : List w8) (cached : Bool) :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.sync.atomic ∗ putRespRoC (GF := GF) q r ∗ b ↦* bs ∗ ownSliceCap w8 b (DFrac.own 1) }}
+      (App (App (Val (q @!! go.GoType.PointerType etcdserverpb.PutResponse.ty @!! go!"PbModelAppend"))
+        (Val #b)) (Val #cached))
+    {{ (b' : GoSlice) (err : GoInterface), RET (PairV #b' #err);
+        (⌜err = GoInterface.nil⌝ -∗ b' ↦* (bs ++ putRespEnc r) ∗ ownSliceCap w8 b' (DFrac.own 1)) }} := by
+  wp_start_folded as ⟨#Hro, Hb, Hcap⟩
+  iunfold putRespRoC at Hro
+  icases Hro with ⟨%Hq, #Hc, #Hpb, -⟩
+  iunfold putRespSubs at Hc
+  icases Hc with ⟨%ph, %pk, #HH, #HK, #Hh, #Hk⟩
+  iunfold pbMsg at Hpb
+  icases Hpb with ⟨-, ⟨%us, #HU, #HUs⟩, -⟩
+  wp_apply (wp_Append q DFrac.discard DFrac.discard ph pk us r b bs cached Hq)
+    $$ [$Hpkg $HH $HK $Hh $Hk $HU $HUs $Hb $Hcap] as %b' %err ⟨-, -, -, -, Hr⟩
+  iapply HΦ
+  iexact Hr
+
+theorem delRangeRespAppendRoX (wp_Append : DeleteRangeResponse.PbModelAppend.specExact (GF := GF) (hG := hG)) (q : Loc)
+    (r : DelRangeRespC) (b : GoSlice) (bs : List w8) (cached : Bool) :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.sync.atomic ∗ delRangeRespRoC (GF := GF) q r ∗ b ↦* bs ∗ ownSliceCap w8 b (DFrac.own 1) }}
+      (App (App (Val (q @!! go.GoType.PointerType etcdserverpb.DeleteRangeResponse.ty @!! go!"PbModelAppend"))
+        (Val #b)) (Val #cached))
+    {{ (b' : GoSlice) (err : GoInterface), RET (PairV #b' #err);
+        (⌜err = GoInterface.nil⌝ -∗ b' ↦* (bs ++ delRangeRespEnc r) ∗ ownSliceCap w8 b' (DFrac.own 1)) }} := by
+  wp_start_folded as ⟨#Hro, Hb, Hcap⟩
+  iunfold delRangeRespRoC at Hro
+  icases Hro with ⟨%Hq, #Hc, #Hpb, -⟩
+  iunfold delRangeRespSubs at Hc
+  icases Hc with ⟨%ph, %ss, %ps, #HH, #HD, #HK, #HS, #Hh, #Hks⟩
+  iunfold pbMsg at Hpb
+  icases Hpb with ⟨-, ⟨%us, #HU, #HUs⟩, -⟩
+  wp_apply (wp_Append q DFrac.discard DFrac.discard DFrac.discard ph ss ps us r b bs cached Hq)
+    $$ [$Hpkg $HH $HD $HK $HS $Hh $Hks $HU $HUs $Hb $Hcap] as %b' %err ⟨-, -, -, -, -, -, Hr⟩
+  iapply HΦ
+  iexact Hr
+
+/-- `ResponseOp.PbModelAppend.specExact` at one content. -/
+abbrev respOpAppendX (c : RespOpC) : Prop :=
+  ∀ (l : Loc) (dq du : DFrac) (iv : GoInterface) (us : GoSlice) (b : GoSlice) (bs : List w8) (cached : Bool),
+  l ≠ null →
+  {{ isPkgInit (PROP := IProp GF) pkg_id.sync.atomic ∗
+      l.[etcdserverpb.ResponseOp, go!"Response"] ↦{dq} iv ∗ respOpURo iv c.resp ∗
+      (if cached then respOpUFresh iv c.resp else True) ∗
+      l.[etcdserverpb.ResponseOp, go!"unknownFields"] ↦{dq} us ∗ us ↦*{du} c.uf ∗
+      b ↦* bs ∗ ownSliceCap w8 b (DFrac.own 1) }}
+    (App (App (Val (l @!! go.GoType.PointerType etcdserverpb.ResponseOp.ty @!! go!"PbModelAppend"))
+      (Val #b)) (Val #cached))
+  {{ (b' : GoSlice) (err : GoInterface), RET (PairV #b' #err);
+      l.[etcdserverpb.ResponseOp, go!"Response"] ↦{dq} iv ∗
+      l.[etcdserverpb.ResponseOp, go!"unknownFields"] ↦{dq} us ∗ us ↦*{du} c.uf ∗
+      (⌜err = GoInterface.nil⌝ -∗ b' ↦* (bs ++ respOpEnc c) ∗ ownSliceCap w8 b' (DFrac.own 1)) }}
+
+/-- `TxnResponse.PbModelAppend.specExact` at one content. -/
+abbrev txnRespAppendX (t : TxnRespC) : Prop :=
+  ∀ (l : Loc) (dq d3 du : DFrac) (ph : Loc) (s3 : GoSlice) (ps3 : List Loc) (us : GoSlice)
+    (b : GoSlice) (bs : List w8) (cached : Bool),
+  l ≠ null →
+  {{ isPkgInit (PROP := IProp GF) pkg_id.sync.atomic ∗
+      l.[etcdserverpb.TxnResponse, go!"Header"] ↦{dq} ph ∗
+      l.[etcdserverpb.TxnResponse, go!"Succeeded"] ↦{dq} t.succeeded ∗
+      l.[etcdserverpb.TxnResponse, go!"Responses"] ↦{dq} s3 ∗ s3 ↦*{d3} ps3 ∗
+      optHdr ph t.header ∗ respOpsRoC ps3 t.responses ∗
+      (if cached then txnRespSubFresh ph ps3 t else True) ∗
+      l.[etcdserverpb.TxnResponse, go!"unknownFields"] ↦{dq} us ∗ us ↦*{du} t.uf ∗
+      b ↦* bs ∗ ownSliceCap w8 b (DFrac.own 1) }}
+    (App (App (Val (l @!! go.GoType.PointerType etcdserverpb.TxnResponse.ty @!! go!"PbModelAppend"))
+      (Val #b)) (Val #cached))
+  {{ (b' : GoSlice) (err : GoInterface), RET (PairV #b' #err);
+      l.[etcdserverpb.TxnResponse, go!"Header"] ↦{dq} ph ∗
+      l.[etcdserverpb.TxnResponse, go!"Succeeded"] ↦{dq} t.succeeded ∗
+      l.[etcdserverpb.TxnResponse, go!"Responses"] ↦{dq} s3 ∗ s3 ↦*{d3} ps3 ∗
+      l.[etcdserverpb.TxnResponse, go!"unknownFields"] ↦{dq} us ∗ us ↦*{du} t.uf ∗
+      (⌜err = GoInterface.nil⌝ -∗ b' ↦* (bs ++ txnRespEnc t) ∗ ownSliceCap w8 b' (DFrac.own 1)) }}
+
+/-- A frozen `ResponseOp` appended (under its witness when cached), at every size. -/
+abbrev respOpAppendRoX (c : RespOpC) : Prop :=
+  ∀ (l : Loc) (b : GoSlice) (bs : List w8) (cached : Bool),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.sync.atomic ∗ respOpRoC (GF := GF) l c ∗
+      (if cached then respOpFresh l c else True) ∗ b ↦* bs ∗ ownSliceCap w8 b (DFrac.own 1) }}
+    (App (App (Val (l @!! go.GoType.PointerType etcdserverpb.ResponseOp.ty @!! go!"PbModelAppend"))
+      (Val #b)) (Val #cached))
+  {{ (b' : GoSlice) (err : GoInterface), RET (PairV #b' #err);
+      (⌜err = GoInterface.nil⌝ -∗ b' ↦* (bs ++ respOpEnc c) ∗ ownSliceCap w8 b' (DFrac.own 1)) }}
+
+/-- A frozen `TxnResponse` appended (under its witness when cached), at every size. -/
+abbrev txnRespAppendRoX (t : TxnRespC) : Prop :=
+  ∀ (l : Loc) (b : GoSlice) (bs : List w8) (cached : Bool),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.sync.atomic ∗ txnRespRoC (GF := GF) l t ∗
+      (if cached then txnRespFresh l t else True) ∗ b ↦* bs ∗ ownSliceCap w8 b (DFrac.own 1) }}
+    (App (App (Val (l @!! go.GoType.PointerType etcdserverpb.TxnResponse.ty @!! go!"PbModelAppend"))
+      (Val #b)) (Val #cached))
+  {{ (b' : GoSlice) (err : GoInterface), RET (PairV #b' #err);
+      (⌜err = GoInterface.nil⌝ -∗ b' ↦* (bs ++ txnRespEnc t) ∗ ownSliceCap w8 b' (DFrac.own 1)) }}
+
+theorem respOpAppendRoX_of (c : RespOpC) (h : respOpAppendX (GF := GF) (hG := hG) c) :
+    respOpAppendRoX (GF := GF) (hG := hG) c := by
+  intro l b bs cached
+  wp_start_folded as ⟨#Hro, #Hfr, Hb, Hcap⟩
+  rw [respOpRoC_eq]
+  iunfold respOpSubs at Hro
+  icases Hro with ⟨%Hl, ⟨%iv, #HR, #HO⟩, #Hpb, -⟩
+  iunfold pbMsg at Hpb
+  icases Hpb with ⟨-, ⟨%us, #HU, #HUs⟩, -⟩
+  ihave ⟨-, #Hmf⟩ := respOpSz_fresh_split l c iv cached $$ HR Hfr
+  wp_apply (h l DFrac.discard DFrac.discard iv us b bs cached Hl) $$ [$Hpkg $HR $HO $Hmf $HU $HUs $Hb $Hcap]
+    as %b' %err ⟨-, -, -, Hr⟩
+  iapply HΦ
+  iexact Hr
+
+theorem txnRespAppendRoX_of (t : TxnRespC) (h : txnRespAppendX (GF := GF) (hG := hG) t) :
+    txnRespAppendRoX (GF := GF) (hG := hG) t := by
+  intro l b bs cached
+  wp_start_folded as ⟨#Hro, #Hfr, Hb, Hcap⟩
+  rw [txnRespRoC_eq]
+  iunfold txnRespSubs at Hro
+  icases Hro with ⟨%Hl, ⟨%ph, %s3, %ps3, #F1, #Hh, #F2, #F3, #HS3, #H3s⟩, #Hpb, -⟩
+  iunfold pbMsg at Hpb
+  icases Hpb with ⟨-, ⟨%us, #HU, #HUs⟩, -⟩
+  ihave ⟨-, #Hsf⟩ := txnRespSz_fresh_split l t ph s3 ps3 cached $$ F1 F3 HS3 Hfr
+  wp_apply (h l DFrac.discard DFrac.discard DFrac.discard ph s3 ps3 us b bs cached Hl)
+      $$ [$Hpkg $F1 $F2 $F3 $HS3 $Hh $H3s $Hsf $HU $HUs $Hb $Hcap]
+    as %b' %err ⟨-, -, -, -, -, -, Hr⟩
+  iapply HΦ
+  iexact Hr
+
+set_option maxHeartbeats 400000000 in
+theorem respOpAppendX_step
+    (wp_AppendTag : models_lab.pbcodec.AppendTag.spec (GF := GF) (hG := hG))
+    (wp_AppendVarint : models_lab.pbcodec.AppendVarint.spec (GF := GF) (hG := hG))
+    (wp_RangeSize : RangeResponse.PbModelSize.spec (GF := GF) (hG := hG))
+    (wp_PutSize : PutResponse.PbModelSize.spec (GF := GF) (hG := hG))
+    (wp_DelRangeSize : DeleteRangeResponse.PbModelSize.spec (GF := GF) (hG := hG))
+    (wp_TxnSize : TxnResponse.PbModelSize.spec (GF := GF) (hG := hG))
+    (wp_RangeAppendX : RangeResponse.PbModelAppend.specExact (GF := GF) (hG := hG))
+    (wp_PutAppendX : PutResponse.PbModelAppend.specExact (GF := GF) (hG := hG))
+    (wp_DelRangeAppendX : DeleteRangeResponse.PbModelAppend.specExact (GF := GF) (hG := hG))
+    (N : Nat) (IH : ∀ t : TxnRespC, txnRespSize t < N → txnRespAppendX (GF := GF) (hG := hG) t) :
+    ∀ c : RespOpC, respOpSize c < N + 1 → respOpAppendX (GF := GF) (hG := hG) c := by
+  intro c hN l dq du iv us b bs cached Hl
+  rcases c with ⟨o, u⟩
+  wp_start as ⟨HR, #HO, #Hmf, HU, HUs, Hb, Hcap⟩
+  ihave %Hwf := ownSlice_wf _ _ _ $$ Hb
+  wp_auto
+  simp only [decide_eq_false Hl]
+  wp_auto
+  -- the member: the type switch
+  rcases o with _ | (r | r | r | t)
+  · simp only [respOpURo]
+    icases HO with %hiv
+    subst hiv
+    wp_auto
+    try wp_auto
+    wp_apply wp_slice_append $$ [$Hb $Hcap $HUs] as %b7 ⟨Hb, Hcap, HUs⟩
+    try wp_auto
+    iapply HΦ
+    iframe HR HU HUs
+    iintro -
+    rw [respOpEnc_unfold]
+    simp only [respOpUEnc, msgRec, List.append_assoc, List.append_nil, List.nil_append]
+    iframe
+  · simp only [respOpURo]
+    icases HO with ⟨%w, %q, %hiv, #HW, #HQ⟩
+    rcases hiv with ⟨hiv, hw⟩
+    ihave #Hqg := respOpSz_get_range iv r w q hiv cached $$ HW Hmf
+    ihave #Hqf := guardF_ite cached (rangeRespSize r) (rangeRespFresh q r) $$ Hqg
+    subst hiv
+    wp_auto
+    simp only [decide_eq_false hw]
+    wp_auto
+    wp_apply (wp_RangeSize q r cached (cached && decide (rangeRespSize r < 2 ^ 63)) (fun h h' => guardFr h h')) $$ [$Hpkg $HQ $Hqf] as %k ⟨-, -⟩
+    obtain ⟨kv, hkv⟩ : ∃ x, x = k := ⟨_, rfl⟩
+    try wp_auto
+    wp_apply (wp_AppendTag _ _ _ _ (by decide) (by decide)) $$ [$Hb $Hcap] as %b1 ⟨Hb, Hcap, Hk1'⟩
+    wp_apply wp_AppendVarint $$ [$Hb $Hcap] as %b2 ⟨Hb, Hcap, Hk1'⟩
+    ihave %Hb2l := ownSlice_len _ _ _ $$ Hb
+    try wp_auto
+    wp_apply (rangeRespAppendRoX wp_RangeAppendX q r b2 _ cached) $$ [$Hpkg $HQ $Hb $Hcap] as %b3 %err Hr
+    rcases err with i | _
+    · try wp_auto
+      iapply HΦ
+      iframe
+      iintro %He
+      cases He
+    ihave ⟨Hb, Hcap⟩ := Hr $$ []
+    · ipureintro; rfl
+    try wp_auto
+    ihave %Hb3l := ownSlice_len _ _ _ $$ Hb
+    try wp_auto
+    have hlen : (rangeRespEnc r).length = rangeRespSize r := rangeRespEnc_length _
+    simp only [List.length_append, hlen] at Hb2l Hb3l
+    wp_if_destruct
+    rotate_left
+    · wp_alloc pe as Hpe
+      try wp_auto
+      iapply HΦ
+      iframe
+      iintro %He
+      simp [interface.mkOk] at He
+    have hk : sint.Z kv = rangeRespSize r := by
+      clear_props_except? [hkv, Hwf, hlen, Hb2l, Hb3l, Hif]; word
+    all_goals (try wp_auto)
+    try wp_auto
+    wp_apply wp_slice_append $$ [$Hb $Hcap $HUs] as %b7 ⟨Hb, Hcap, HUs⟩
+    try wp_auto
+    iapply HΦ
+    iframe HR HU HUs
+    iintro -
+    rw [respOpEnc_unfold]
+    rw [← hkv, respOpAp_uint_nat_of_sint _ _ hk]
+    simp only [respOpUEnc, msgRec, List.append_assoc, List.append_nil, List.nil_append]
+    iframe
+  · simp only [respOpURo]
+    icases HO with ⟨%w, %q, %hiv, #HW, #HQ⟩
+    rcases hiv with ⟨hiv, hw⟩
+    ihave #Hqg := respOpSz_get_put iv r w q hiv cached $$ HW Hmf
+    ihave #Hqf := guardF_ite cached (putRespSize r) (putRespFresh q r) $$ Hqg
+    subst hiv
+    wp_auto
+    simp only [decide_eq_false hw]
+    wp_auto
+    wp_apply (wp_PutSize q r cached (cached && decide (putRespSize r < 2 ^ 63)) (fun h h' => guardFr h h')) $$ [$Hpkg $HQ $Hqf] as %k ⟨-, -⟩
+    obtain ⟨kv, hkv⟩ : ∃ x, x = k := ⟨_, rfl⟩
+    try wp_auto
+    wp_apply (wp_AppendTag _ _ _ _ (by decide) (by decide)) $$ [$Hb $Hcap] as %b1 ⟨Hb, Hcap, Hk1'⟩
+    wp_apply wp_AppendVarint $$ [$Hb $Hcap] as %b2 ⟨Hb, Hcap, Hk1'⟩
+    ihave %Hb2l := ownSlice_len _ _ _ $$ Hb
+    try wp_auto
+    wp_apply (putRespAppendRoX wp_PutAppendX q r b2 _ cached) $$ [$Hpkg $HQ $Hb $Hcap] as %b3 %err Hr
+    rcases err with i | _
+    · try wp_auto
+      iapply HΦ
+      iframe
+      iintro %He
+      cases He
+    ihave ⟨Hb, Hcap⟩ := Hr $$ []
+    · ipureintro; rfl
+    try wp_auto
+    ihave %Hb3l := ownSlice_len _ _ _ $$ Hb
+    try wp_auto
+    have hlen : (putRespEnc r).length = putRespSize r := putRespEnc_length _
+    simp only [List.length_append, hlen] at Hb2l Hb3l
+    wp_if_destruct
+    rotate_left
+    · wp_alloc pe as Hpe
+      try wp_auto
+      iapply HΦ
+      iframe
+      iintro %He
+      simp [interface.mkOk] at He
+    have hk : sint.Z kv = putRespSize r := by
+      clear_props_except? [hkv, Hwf, hlen, Hb2l, Hb3l, Hif]; word
+    all_goals (try wp_auto)
+    try wp_auto
+    wp_apply wp_slice_append $$ [$Hb $Hcap $HUs] as %b7 ⟨Hb, Hcap, HUs⟩
+    try wp_auto
+    iapply HΦ
+    iframe HR HU HUs
+    iintro -
+    rw [respOpEnc_unfold]
+    rw [← hkv, respOpAp_uint_nat_of_sint _ _ hk]
+    simp only [respOpUEnc, msgRec, List.append_assoc, List.append_nil, List.nil_append]
+    iframe
+  · simp only [respOpURo]
+    icases HO with ⟨%w, %q, %hiv, #HW, #HQ⟩
+    rcases hiv with ⟨hiv, hw⟩
+    ihave #Hqg := respOpSz_get_delRange iv r w q hiv cached $$ HW Hmf
+    ihave #Hqf := guardF_ite cached (delRangeRespSize r) (delRangeRespFresh q r) $$ Hqg
+    subst hiv
+    wp_auto
+    simp only [decide_eq_false hw]
+    wp_auto
+    wp_apply (wp_DelRangeSize q r cached (cached && decide (delRangeRespSize r < 2 ^ 63)) (fun h h' => guardFr h h')) $$ [$Hpkg $HQ $Hqf] as %k ⟨-, -⟩
+    obtain ⟨kv, hkv⟩ : ∃ x, x = k := ⟨_, rfl⟩
+    try wp_auto
+    wp_apply (wp_AppendTag _ _ _ _ (by decide) (by decide)) $$ [$Hb $Hcap] as %b1 ⟨Hb, Hcap, Hk1'⟩
+    wp_apply wp_AppendVarint $$ [$Hb $Hcap] as %b2 ⟨Hb, Hcap, Hk1'⟩
+    ihave %Hb2l := ownSlice_len _ _ _ $$ Hb
+    try wp_auto
+    wp_apply (delRangeRespAppendRoX wp_DelRangeAppendX q r b2 _ cached) $$ [$Hpkg $HQ $Hb $Hcap] as %b3 %err Hr
+    rcases err with i | _
+    · try wp_auto
+      iapply HΦ
+      iframe
+      iintro %He
+      cases He
+    ihave ⟨Hb, Hcap⟩ := Hr $$ []
+    · ipureintro; rfl
+    try wp_auto
+    ihave %Hb3l := ownSlice_len _ _ _ $$ Hb
+    try wp_auto
+    have hlen : (delRangeRespEnc r).length = delRangeRespSize r := delRangeRespEnc_length _
+    simp only [List.length_append, hlen] at Hb2l Hb3l
+    wp_if_destruct
+    rotate_left
+    · wp_alloc pe as Hpe
+      try wp_auto
+      iapply HΦ
+      iframe
+      iintro %He
+      simp [interface.mkOk] at He
+    have hk : sint.Z kv = delRangeRespSize r := by
+      clear_props_except? [hkv, Hwf, hlen, Hb2l, Hb3l, Hif]; word
+    all_goals (try wp_auto)
+    try wp_auto
+    wp_apply wp_slice_append $$ [$Hb $Hcap $HUs] as %b7 ⟨Hb, Hcap, HUs⟩
+    try wp_auto
+    iapply HΦ
+    iframe HR HU HUs
+    iintro -
+    rw [respOpEnc_unfold]
+    rw [← hkv, respOpAp_uint_nat_of_sint _ _ hk]
+    simp only [respOpUEnc, msgRec, List.append_assoc, List.append_nil, List.nil_append]
+    iframe
+  · simp only [respOpURo]
+    icases HO with ⟨%w, %q, %hiv, #HW, #HQ⟩
+    rcases hiv with ⟨hiv, hw⟩
+    ihave #Hqf := respOpSz_get_txn iv t w q hiv cached $$ HW Hmf
+    subst hiv
+    have hlt : txnRespSize t < N := by
+      have := msgLen_gt (txnRespSize t); simp only [respOpSize] at hN; omega
+    wp_auto
+    simp only [decide_eq_false hw]
+    wp_auto
+    wp_apply (wp_TxnSize q t cached cached (fun h => h)) $$ [$Hpkg $HQ $Hqf] as %k ⟨-, -⟩
+    obtain ⟨kv, hkv⟩ : ∃ x, x = k := ⟨_, rfl⟩
+    try wp_auto
+    wp_apply (wp_AppendTag _ _ _ _ (by decide) (by decide)) $$ [$Hb $Hcap] as %b1 ⟨Hb, Hcap, Hk1'⟩
+    wp_apply wp_AppendVarint $$ [$Hb $Hcap] as %b2 ⟨Hb, Hcap, Hk1'⟩
+    ihave %Hb2l := ownSlice_len _ _ _ $$ Hb
+    try wp_auto
+    wp_apply (txnRespAppendRoX_of t (IH t hlt) q b2 _ cached) $$ [$Hpkg $HQ $Hqf $Hb $Hcap] as %b3 %err Hr
+    rcases err with i | _
+    · try wp_auto
+      iapply HΦ
+      iframe
+      iintro %He
+      cases He
+    ihave ⟨Hb, Hcap⟩ := Hr $$ []
+    · ipureintro; rfl
+    try wp_auto
+    ihave %Hb3l := ownSlice_len _ _ _ $$ Hb
+    try wp_auto
+    have hlen : (txnRespEnc t).length = txnRespSize t := txnRespEnc_length _
+    simp only [List.length_append, hlen] at Hb2l Hb3l
+    wp_if_destruct
+    rotate_left
+    · wp_alloc pe as Hpe
+      try wp_auto
+      iapply HΦ
+      iframe
+      iintro %He
+      simp [interface.mkOk] at He
+    have hk : sint.Z kv = txnRespSize t := by
+      clear_props_except? [hkv, Hwf, hlen, Hb2l, Hb3l, Hif]; word
+    all_goals (try wp_auto)
+    try wp_auto
+    wp_apply wp_slice_append $$ [$Hb $Hcap $HUs] as %b7 ⟨Hb, Hcap, HUs⟩
+    try wp_auto
+    iapply HΦ
+    iframe HR HU HUs
+    iintro -
+    rw [respOpEnc_unfold]
+    rw [← hkv, respOpAp_uint_nat_of_sint _ _ hk]
+    simp only [respOpUEnc, msgRec, List.append_assoc, List.append_nil, List.nil_append]
+    iframe
+
+set_option maxHeartbeats 400000000 in
+theorem txnRespAppendX_step
+    (wp_AppendTag : models_lab.pbcodec.AppendTag.spec (GF := GF) (hG := hG))
+    (wp_AppendVarint : models_lab.pbcodec.AppendVarint.spec (GF := GF) (hG := hG))
+    (wp_EncodeBool : models_lab.pbcodec.EncodeBool.spec (GF := GF) (hG := hG))
+    (wp_HdrSize : ResponseHeader.PbModelSize.spec (GF := GF) (hG := hG))
+    (wp_RespOpSize : ResponseOp.PbModelSize.spec (GF := GF) (hG := hG))
+    (wp_HdrAppend : ResponseHeader.PbModelAppend.spec (GF := GF) (hG := hG))
+    (N : Nat) (IH : ∀ c : RespOpC, respOpSize c < N → respOpAppendX (GF := GF) (hG := hG) c) :
+    ∀ t : TxnRespC, txnRespSize t < N + 1 → txnRespAppendX (GF := GF) (hG := hG) t := by
+  intro t hN l dq d3 du ph s3 ps3 us b bs cached Hl
+  wp_start as ⟨F1, F2, F3, HS3, #Hh, #H3s0, #Hsf, HU, HUs, Hb, Hcap⟩
+  ihave #H3s := respOpsRoC_to ps3 t.responses $$ H3s0
+  ihave %Hwf := ownSlice_wf _ _ _ $$ Hb
+  ihave %Hsl3 := ownSlice_len _ _ _ $$ HS3
+  ihave %Hll3 := BigSepL2.bigSepL2_length $$ H3s
+  wp_auto
+  simp only [decide_eq_false Hl]
+  wp_auto
+  -- `Header`
+  rcases hh : t.header with _ | h
+  -- no header
+  simp only [optHdr]
+  icases Hh with %Hph
+  try simp only [decide_eq_true Hph, Bool.not_true]
+  try wp_auto
+  ihave HB : (∃ bc : GoSlice, b_ptr ↦ bc ∗ bc ↦* (bs ++ hdrOptRec t.header) ∗ ownSliceCap w8 bc (DFrac.own 1) : IProp GF)
+      $$ [b Hb Hcap]
+  · iexists _
+    rw [hh]
+    simp only [hdrOptRec, List.append_nil]
+    iframe
+  -- a header
+  rotate_left
+  simp only [optHdr]
+  ihave %Hphn : ⌜ph ≠ null⌝ $$ [Hh]
+  · iunfold hdrRoC at Hh; icases Hh with ⟨%H, -⟩; ipureintro; exact H
+  ihave #Hhg := txnRespSz_sub_hdr ph ps3 t h hh cached $$ Hsf
+  ihave #Hhf := guardF_ite cached (hdrSize h) (hdrFresh ph h) $$ Hhg
+  try wp_auto
+  try simp only [decide_eq_false Hphn, Bool.not_false]
+  try wp_auto
+  wp_apply (wp_HdrSize ph h cached (cached && decide (hdrSize h < 2 ^ 63))) $$ [$Hpkg $Hh $Hhf] as %k1 ⟨-, -⟩
+  obtain ⟨kv, hkv⟩ : ∃ x, x = k1 := ⟨_, rfl⟩
+  try wp_auto
+  wp_apply (wp_AppendTag _ _ _ _ (by decide) (by decide)) $$ [$Hb $Hcap] as %b1 ⟨Hb, Hcap, Hk1'⟩
+  wp_apply wp_AppendVarint $$ [$Hb $Hcap] as %b2 ⟨Hb, Hcap, Hk1'⟩
+  ihave %Hb2l := ownSlice_len _ _ _ $$ Hb
+  try wp_auto
+  ihave #Hh2 := Hh
+  iunfold hdrRoC at Hh2
+  icases Hh2 with ⟨-, #Hhc, #Hhpb, -⟩
+  iunfold hdrCells at Hhc
+  iunfold pbMsg at Hhpb
+  icases Hhpb with ⟨-, ⟨%hus, #HhU, #HhUs⟩, -⟩
+  wp_apply (wp_HdrAppend ph DFrac.discard DFrac.discard hus h b2 _ cached Hphn)
+    $$ [$Hhc $HhU $HhUs $Hb $Hcap] as %b3 ⟨-, -, -, Hb, Hcap, Hk1'⟩
+  ihave %Hb3l := ownSlice_len _ _ _ $$ Hb
+  try wp_auto
+  have hlen : (hdrEnc h).length = hdrSize h := hdrEnc_length _
+  simp only [List.length_append, hlen] at Hb2l Hb3l
+  wp_if_destruct
+  rotate_left
+  · wp_alloc pe as Hpe
+    try wp_auto
+    iapply HΦ
+    iframe
+    iintro %He
+    simp [interface.mkOk] at He
+  rotate_left
+  have hk1 : sint.Z kv = hdrSize h := by
+    clear_props_except? [hkv, Hwf, hlen, Hb2l, Hb3l, Hif]; word
+  try wp_auto
+  ihave HB : (∃ bc : GoSlice, b_ptr ↦ bc ∗ bc ↦* (bs ++ hdrOptRec t.header) ∗ ownSliceCap w8 bc (DFrac.own 1) : IProp GF)
+      $$ [b Hb Hcap]
+  · iexists _
+    rw [hh, ← hkv, respOpAp_uint_nat_of_sint _ _ hk1]
+    simp only [hdrOptRec, msgRec, List.append_assoc]
+    iframe
+  all_goals
+    icases HB with ⟨%bc, b, Hb, Hcap⟩
+    -- `Succeeded`, joined
+    wp_join iprop(∃ bc2 : GoSlice, "b" ∷ b_ptr ↦ bc2 ∗
+        "Hb" ∷ bc2 ↦* (bs ++ hdrOptRec t.header ++ (if t.succeeded then Wire.tag 2 0 ++ varintEnc 1 else [])) ∗
+        "Hcap" ∷ ownSliceCap w8 bc2 (DFrac.own 1) ∗ "m" ∷ m_ptr ↦ l ∗
+        "F2" ∷ l.[etcdserverpb.TxnResponse, go!"Succeeded"] ↦{dq} t.succeeded) at next
+      with [b m F2 Hb Hcap] as ⟨%bc2, b, Hb, Hcap, m, F2⟩
+    · cases hsb : t.succeeded
+      · try wp_auto
+        first | wp_join_done | skip
+        iexists _
+        simp only [Bool.false_eq_true, ↓reduceIte, List.append_nil]
+        iframe
+      · try wp_auto
+        wp_apply (wp_AppendTag _ _ _ _ (by decide) (by decide)) $$ [$Hb $Hcap] as %b4 ⟨Hb, Hcap, Hk4⟩
+        wp_apply wp_EncodeBool
+        wp_apply wp_AppendVarint $$ [$Hb $Hcap] as %b5 ⟨Hb, Hcap, Hk5⟩
+        try wp_auto
+        first | wp_join_done | skip
+        iexists _
+        simp only [↓reduceIte, List.append_assoc]
+        try simp only [show uint.nat (W64 1) = 1 from rfl]
+        iframe
+    -- `Responses`
+    ihave HI : (∃ (j : Nat) (bc : GoSlice) (ev : Loc), "i" ∷ i_ptr ↦ W64 j ∗ "b" ∷ b_ptr ↦ bc ∗
+        "e" ∷ e_ptr ↦ ev ∗ "HS3" ∷ s3 ↦*{d3} ps3 ∗ "%Hj" ∷ ⌜j ≤ t.responses.length⌝ ∗
+        "Hb" ∷ bc ↦* (bs ++ (hdrOptRec t.header ++ (if t.succeeded then Wire.tag 2 0 ++ varintEnc 1 else [])) ++
+          (t.responses.take j).flatMap (respOpRec 3)) ∗
+        "Hcap" ∷ ownSliceCap w8 bc (DFrac.own 1) : IProp GF)
+        $$ [i b e HS3 Hb Hcap]
+    · iexists 0, _, _
+      simp only [List.take_zero, List.flatMap_nil, List.append_nil, List.nil_append, List.append_assoc]
+      iframe
+      ipureintro; omega
+    wp_for HI
+    by_cases hj : j < t.responses.length
+    · obtain ⟨hc, h0, hsj, hw⟩ := rangeIdx_lt j s3.len Hsl3.2 (by omega)
+      try simp only [decide_eq_true hc, ↓reduceIte]
+      try simp only [_root_.decide_true, ↓reduceIte]
+      wp_auto
+      simp only [h0, hc, _root_.and_self, ↓reduceIte]
+      obtain ⟨p, hp⟩ : ∃ p, ps3[j]? = some p := ⟨_, List.getElem?_eq_getElem (by omega)⟩
+      obtain ⟨en, hen⟩ : ∃ en, t.responses[j]? = some en := ⟨_, List.getElem?_eq_getElem hj⟩
+      ihave #Hx := BigSepL2.bigSepL2_lookup (Φ := fun _ a b => respOpRoC (GF := GF) a b) hp hen $$ H3s
+      ihave #Hxf := txnRespSz_sub_resp ph ps3 t j p en hp hen cached $$ Hsf
+      have hlt : respOpSize en < N :=
+        txnRespSz_elem_lt t.responses j en hen (txnRespSize t) N (by rw [txnRespSize_eq]; omega) hN
+      wp_apply (wp_load_slice_index (V := Loc) s3 (sint.Z (W64 (j : Int))) ps3 d3 p h0) $$ [HS3] as HS3
+      · iframe; ipureintro; rw [hsj]; exact hp
+      try wp_auto
+      wp_apply (wp_RespOpSize p en cached cached (fun h => h)) $$ [$Hpkg $Hx $Hxf] as %kw ⟨-, -⟩
+      obtain ⟨kv, hkv⟩ : ∃ x, x = kw := ⟨_, rfl⟩
+      try wp_auto
+      wp_apply (wp_AppendTag _ _ _ _ (by decide) (by decide)) $$ [$Hb $Hcap] as %b1 ⟨Hb, Hcap, Hk1⟩
+      wp_apply wp_AppendVarint $$ [$Hb $Hcap] as %b2 ⟨Hb, Hcap, Hk1⟩
+      ihave %Hb2l := ownSlice_len _ _ _ $$ Hb
+      try wp_auto
+      wp_apply (respOpAppendRoX_of en (IH en hlt) p b2 _ cached) $$ [$Hpkg $Hx $Hxf $Hb $Hcap] as %b3 %err Hr
+      rcases err with i | _
+      · try wp_auto
+        wp_for_post
+        iapply HΦ
+        iframe
+        iintro %He
+        cases He
+      ihave ⟨Hb, Hcap⟩ := Hr $$ []
+      · ipureintro; rfl
+      try wp_auto
+      ihave %Hb3l := ownSlice_len _ _ _ $$ Hb
+      try wp_auto
+      have hlen : (respOpEnc en).length = respOpSize en := respOpEnc_length _
+      simp only [List.length_append, hlen] at Hb2l Hb3l
+      wp_if_destruct
+      rotate_left
+      · wp_alloc pe as Hpe
+        try wp_auto
+        wp_for_post
+        iapply HΦ
+        iframe
+        iintro %He
+        simp [interface.mkOk] at He
+      have hkw : sint.Z kv = respOpSize en := by
+        clear_props_except? [hkv, Hwf, hlen, Hb2l, Hb3l, Hif]; word
+      try wp_auto
+      wp_for_post
+      iframe
+      iexists (j + 1), _, p
+      rw [hw]
+      rw [respOpAp_flatMap_take_succ _ _ j en hen, ← hkv, respOpAp_uint_nat_of_sint _ _ hkw]
+      simp only [respOpRec, msgRec, List.append_assoc]
+      iframe
+      ipureintro; exact hj
+    have hc := rangeIdx_end j s3.len Hsl3.2 (by omega) (by omega)
+    simp only [decide_eq_false hc, Bool.false_eq_true, ↓reduceIte]
+    have hft : (#false : val) ≠ #true := fun h => absurd (GoGlobalContext.intoVal_inj_bool h) (by decide)
+    try simp only [hft, _root_.decide_false, Bool.false_eq_true, ↓reduceIte, _root_.decide_true]
+    have hjl : j = t.responses.length := by omega
+    subst hjl
+    rw [List.take_length]
+    iclear i e
+    try wp_auto
+    -- the unknown fields, then the result
+    wp_apply wp_slice_append $$ [$Hb $Hcap $HUs] as %b7 ⟨Hb, Hcap, HUs⟩
+    try wp_auto
+    iapply HΦ
+    iframe
+    iintro -
+    rw [txnRespEnc_unfold]
+    simp only [List.append_assoc]
+    iexact Hb
+
 /-! ## The group, by induction on the size -/
 
 section joint
@@ -703,6 +1295,40 @@ theorem TxnResponse.PbModelAppend.wp_proof : TxnResponse.PbModelAppend.spec (GF 
     (append_joint wp_AppendTag wp_AppendVarint wp_EncodeBool wp_RangeSize wp_PutSize wp_DelRangeSize wp_HdrSize
       wp_RespOpSize wp_TxnSize wp_RangeAppend wp_PutAppend wp_DelRangeAppend wp_HdrAppend (txnRespSize t + 1)).2 t
       (Nat.lt_succ_self _) l dq d3 du ph s3 ps3 us b bs cached hl hb
+
+variable
+    (wp_RangeAppendX : RangeResponse.PbModelAppend.specExact (GF := GF) (hG := hG))
+    (wp_PutAppendX : PutResponse.PbModelAppend.specExact (GF := GF) (hG := hG))
+    (wp_DelRangeAppendX : DeleteRangeResponse.PbModelAppend.specExact (GF := GF) (hG := hG))
+
+include wp_AppendTag wp_AppendVarint wp_EncodeBool wp_RangeSize wp_PutSize wp_DelRangeSize wp_HdrSize wp_RespOpSize
+  wp_TxnSize wp_RangeAppendX wp_PutAppendX wp_DelRangeAppendX wp_HdrAppend in
+/-- **Both triples at every size, for contents of size below `N`** (by induction on `N`). -/
+private theorem appendX_joint : ∀ N : Nat,
+    (∀ c : RespOpC, respOpSize c < N → respOpAppendX (GF := GF) (hG := hG) c) ∧
+    (∀ t : TxnRespC, txnRespSize t < N → txnRespAppendX (GF := GF) (hG := hG) t)
+  | 0 => ⟨fun _ h => absurd h (Nat.not_lt_zero _), fun _ h => absurd h (Nat.not_lt_zero _)⟩
+  | N + 1 =>
+    ⟨respOpAppendX_step wp_AppendTag wp_AppendVarint wp_RangeSize wp_PutSize wp_DelRangeSize wp_TxnSize
+        wp_RangeAppendX wp_PutAppendX wp_DelRangeAppendX N (appendX_joint N).2,
+     txnRespAppendX_step wp_AppendTag wp_AppendVarint wp_EncodeBool wp_HdrSize wp_RespOpSize wp_HdrAppend N
+       (appendX_joint N).1⟩
+
+include wp_AppendTag wp_AppendVarint wp_EncodeBool wp_RangeSize wp_PutSize wp_DelRangeSize wp_HdrSize wp_RespOpSize
+  wp_TxnSize wp_RangeAppendX wp_PutAppendX wp_DelRangeAppendX wp_HdrAppend in
+theorem ResponseOp.PbModelAppend.wp_proofExact : ResponseOp.PbModelAppend.specExact (GF := GF) (hG := hG) :=
+  fun l dq du iv us c b bs cached hl =>
+    (appendX_joint wp_AppendTag wp_AppendVarint wp_EncodeBool wp_RangeSize wp_PutSize wp_DelRangeSize wp_HdrSize
+      wp_RespOpSize wp_TxnSize wp_HdrAppend wp_RangeAppendX wp_PutAppendX wp_DelRangeAppendX (respOpSize c + 1)).1 c
+      (Nat.lt_succ_self _) l dq du iv us b bs cached hl
+
+include wp_AppendTag wp_AppendVarint wp_EncodeBool wp_RangeSize wp_PutSize wp_DelRangeSize wp_HdrSize wp_RespOpSize
+  wp_TxnSize wp_RangeAppendX wp_PutAppendX wp_DelRangeAppendX wp_HdrAppend in
+theorem TxnResponse.PbModelAppend.wp_proofExact : TxnResponse.PbModelAppend.specExact (GF := GF) (hG := hG) :=
+  fun l dq d3 du ph s3 ps3 us t b bs cached hl =>
+    (appendX_joint wp_AppendTag wp_AppendVarint wp_EncodeBool wp_RangeSize wp_PutSize wp_DelRangeSize wp_HdrSize
+      wp_RespOpSize wp_TxnSize wp_HdrAppend wp_RangeAppendX wp_PutAppendX wp_DelRangeAppendX (txnRespSize t + 1)).2 t
+      (Nat.lt_succ_self _) l dq d3 du ph s3 ps3 us b bs cached hl
 
 end joint
 

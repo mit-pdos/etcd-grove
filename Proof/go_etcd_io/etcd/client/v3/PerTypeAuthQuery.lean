@@ -683,46 +683,6 @@ theorem pbAuthStatusResponseT_repSat : (pbAuthStatusResponseT (GF := GF)).RepSat
 
 /-! ## Registrations -/
 
-/-- **`AuthUserGetResponse`'s registration** (stage A: the one model of the Go type
-`AuthUserGetResponse` as a method's reply). -/
-axiom pbAuthUserGetResponseT_reg :
-    grpcRepModelOf GF etcdserverpb.AuthUserGetResponse.ty = some (pbAuthUserGetResponseT (GF := GF))
-
-/-- `pbAuthUserGetResponseT` may be used (registered). -/
-theorem pbAuthUserGetResponseT_ok : grpcRepOk (pbAuthUserGetResponseT (GF := GF)) := .of_reg rfl pbAuthUserGetResponseT_reg
-
-/-- **`AuthUserListResponse`'s registration** (stage A: the one model of the Go type
-`AuthUserListResponse` as a method's reply). -/
-axiom pbAuthUserListResponseT_reg :
-    grpcRepModelOf GF etcdserverpb.AuthUserListResponse.ty = some (pbAuthUserListResponseT (GF := GF))
-
-/-- `pbAuthUserListResponseT` may be used (registered). -/
-theorem pbAuthUserListResponseT_ok : grpcRepOk (pbAuthUserListResponseT (GF := GF)) := .of_reg rfl pbAuthUserListResponseT_reg
-
-/-- **`AuthRoleGetResponse`'s registration** (stage A: the one model of the Go type
-`AuthRoleGetResponse` as a method's reply). -/
-axiom pbAuthRoleGetResponseT_reg :
-    grpcRepModelOf GF etcdserverpb.AuthRoleGetResponse.ty = some (pbAuthRoleGetResponseT (GF := GF))
-
-/-- `pbAuthRoleGetResponseT` may be used (registered). -/
-theorem pbAuthRoleGetResponseT_ok : grpcRepOk (pbAuthRoleGetResponseT (GF := GF)) := .of_reg rfl pbAuthRoleGetResponseT_reg
-
-/-- **`AuthRoleListResponse`'s registration** (stage A: the one model of the Go type
-`AuthRoleListResponse` as a method's reply). -/
-axiom pbAuthRoleListResponseT_reg :
-    grpcRepModelOf GF etcdserverpb.AuthRoleListResponse.ty = some (pbAuthRoleListResponseT (GF := GF))
-
-/-- `pbAuthRoleListResponseT` may be used (registered). -/
-theorem pbAuthRoleListResponseT_ok : grpcRepOk (pbAuthRoleListResponseT (GF := GF)) := .of_reg rfl pbAuthRoleListResponseT_reg
-
-/-- **`AuthStatusResponse`'s registration** (stage A: the one model of the Go type
-`AuthStatusResponse` as a method's reply). -/
-axiom pbAuthStatusResponseT_reg :
-    grpcRepModelOf GF etcdserverpb.AuthStatusResponse.ty = some (pbAuthStatusResponseT (GF := GF))
-
-/-- `pbAuthStatusResponseT` may be used (registered). -/
-theorem pbAuthStatusResponseT_ok : grpcRepOk (pbAuthStatusResponseT (GF := GF)) := .of_reg rfl pbAuthStatusResponseT_reg
-
 end defs
 
 end EtcdGrove

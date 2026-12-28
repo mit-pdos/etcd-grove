@@ -2,7 +2,7 @@
 **`ResponseOp`/`TxnResponse`: the witnesses' bookkeeping shared by their method proofs** (#37 S4.3 batch E,
 2026-12-03), as the request side's (`PbTxnRequestFresh.lean`, whose list lemmas `txnSz_*` this file uses): new
 empty messages (`*DecSt_zero`); a sub-message's witness out of its parent's (`respOpSz_get_*`, `txnRespSz_sub_*`),
-after its call (`respOpSz_fresh_of`). Defs tier (no `wp_proof`).
+after its call (`witF_of`). Defs tier (no `wp_proof`).
 -/
 module
 
@@ -28,20 +28,10 @@ variable [sem : go.Semantics]
 
 /-! ## Freshness bookkeeping -/
 
-/-- **A sub-message's witness after its call**: under the parent's (`fr`), or from its uncached call. -/
-theorem respOpSz_fresh_of (fr cached : Bool) (hcf : cached = true → fr = true) (P : IProp GF) [Persistent P]
-    (S : Nat) (hS : S < 2 ^ 63) :
-    (if fr then P else True) ∗ (⌜cached = false ∧ S < 2 ^ 63⌝ -∗ P) ⊢ P := by
-  cases cached
-  · iintro ⟨-, H⟩; iapply H; ipureintro; exact ⟨rfl, hS⟩
-  · obtain rfl := hcf rfl
-    simp only [↓reduceIte]
-    iintro ⟨#H, -⟩; iexact H
-
 /-- The parent's witness split: its own flag and its member's witness. -/
 theorem respOpSz_fresh_split (l : Loc) (c : RespOpC) (iv : GoInterface) (fr : Bool) :
     (l.[etcdserverpb.ResponseOp, go!"Response"] ↦□ iv : IProp GF) -∗ (if fr then respOpFresh l c else True) -∗
-      (if fr then pbFresh etcdserverpb.ResponseOp l c.uf (respOpSize c) else True) ∗
+      (if fr then guardF (respOpSize c) (pbFresh etcdserverpb.ResponseOp l c.uf (respOpSize c)) else True) ∗
       (if fr then respOpUFresh iv c.resp else True) := by
   cases fr
   · simp only [Bool.false_eq_true, ↓reduceIte]
@@ -55,7 +45,7 @@ theorem respOpSz_fresh_split (l : Loc) (c : RespOpC) (iv : GoInterface) (fr : Bo
 theorem respOpSz_get_range (iv : GoInterface) (r : RangeRespC) (w q : Loc) (hiv : iv = interface.mkOk respOpTyR #w)
     (fr : Bool) :
     (w.[etcdserverpb.ResponseOp_ResponseRange, go!"ResponseRange"] ↦□ q : IProp GF) -∗
-      (if fr then respOpUFresh iv (some (.range r)) else True) -∗ (if fr then rangeRespFresh q r else True) := by
+      (if fr then respOpUFresh iv (some (.range r)) else True) -∗ (if fr then guardF (rangeRespSize r) (rangeRespFresh q r) else True) := by
   cases fr
   · simp only [Bool.false_eq_true, ↓reduceIte]; iintro - -; itrivial
   · simp only [↓reduceIte, respOpUFresh]
@@ -69,7 +59,7 @@ theorem respOpSz_get_range (iv : GoInterface) (r : RangeRespC) (w q : Loc) (hiv 
 theorem respOpSz_get_put (iv : GoInterface) (r : PutRespC) (w q : Loc) (hiv : iv = interface.mkOk respOpTyP #w)
     (fr : Bool) :
     (w.[etcdserverpb.ResponseOp_ResponsePut, go!"ResponsePut"] ↦□ q : IProp GF) -∗
-      (if fr then respOpUFresh iv (some (.put r)) else True) -∗ (if fr then putRespFresh q r else True) := by
+      (if fr then respOpUFresh iv (some (.put r)) else True) -∗ (if fr then guardF (putRespSize r) (putRespFresh q r) else True) := by
   cases fr
   · simp only [Bool.false_eq_true, ↓reduceIte]; iintro - -; itrivial
   · simp only [↓reduceIte, respOpUFresh]
@@ -84,7 +74,7 @@ theorem respOpSz_get_delRange (iv : GoInterface) (r : DelRangeRespC) (w q : Loc)
     (hiv : iv = interface.mkOk respOpTyD #w) (fr : Bool) :
     (w.[etcdserverpb.ResponseOp_ResponseDeleteRange, go!"ResponseDeleteRange"] ↦□ q : IProp GF) -∗
       (if fr then respOpUFresh iv (some (.delRange r)) else True) -∗
-      (if fr then delRangeRespFresh q r else True) := by
+      (if fr then guardF (delRangeRespSize r) (delRangeRespFresh q r) else True) := by
   cases fr
   · simp only [Bool.false_eq_true, ↓reduceIte]; iintro - -; itrivial
   · simp only [↓reduceIte, respOpUFresh]
@@ -113,7 +103,7 @@ theorem respOpSz_get_txn (iv : GoInterface) (t : TxnRespC) (w q : Loc) (hiv : iv
 theorem txnRespSz_fresh_split (l : Loc) (t : TxnRespC) (ph : Loc) (s3 : GoSlice) (ps3 : List Loc) (fr : Bool) :
     (l.[etcdserverpb.TxnResponse, go!"Header"] ↦□ ph : IProp GF) -∗
       l.[etcdserverpb.TxnResponse, go!"Responses"] ↦□ s3 -∗ s3 ↦*□ ps3 -∗ (if fr then txnRespFresh l t else True) -∗
-      (if fr then pbFresh etcdserverpb.TxnResponse l t.uf (txnRespSize t) else True) ∗
+      (if fr then guardF (txnRespSize t) (pbFresh etcdserverpb.TxnResponse l t.uf (txnRespSize t)) else True) ∗
       (if fr then txnRespSubFresh ph ps3 t else True) := by
   cases fr
   · simp only [Bool.false_eq_true, ↓reduceIte]
@@ -126,7 +116,7 @@ theorem txnRespSz_fresh_split (l : Loc) (t : TxnRespC) (ph : Loc) (s3 : GoSlice)
 
 theorem txnRespSz_sub_hdr (ph : Loc) (ps3 : List Loc) (t : TxnRespC) (h : HdrC) (hh : t.header = some h)
     (fr : Bool) :
-    (if fr then txnRespSubFresh (GF := GF) ph ps3 t else True) ⊢ (if fr then hdrFresh ph h else True) := by
+    (if fr then txnRespSubFresh (GF := GF) ph ps3 t else True) ⊢ (if fr then guardF (hdrSize h) (hdrFresh ph h) else True) := by
   cases fr
   · simp only [Bool.false_eq_true, ↓reduceIte]; iintro -; itrivial
   · simp only [↓reduceIte]; unfold txnRespSubFresh

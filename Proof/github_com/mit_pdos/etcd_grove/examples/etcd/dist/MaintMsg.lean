@@ -4,6 +4,7 @@ is frozen, so Alarm may be marshaled into a Raft entry. Reply sends freeze
 the complete message. Clients read only the fields used by the workload. -/
 module
 
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.RepEncM
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.MaintWire
 
 @[expose] public section
@@ -67,6 +68,7 @@ def pbDefragmentResponse : ProtoMsg GF where
   ty := etcdserverpb.DefragmentResponse.ty
   M := DefragRespC
   tree := defragRespTree
+  enc := some defragRepEncM
   send := defragRespRoC
   recv := fun p _ => iprop(⌜p ≠ null⌝)
   recv_persistent _ _ := inferInstance
@@ -101,6 +103,7 @@ def pbHashKVResponse : ProtoMsg GF where
   ty := etcdserverpb.HashKVResponse.ty
   M := HashKVRespC
   tree := hashKVRespTree
+  enc := some hashKVRepEncM
   send := hashKVRespRoC
   recv := maintHashRecv
   recv_persistent _ _ := inferInstance
@@ -135,6 +138,7 @@ def pbAlarmResponse : ProtoMsg GF where
   ty := etcdserverpb.AlarmResponse.ty
   M := AlarmRespC
   tree := alarmRespTree
+  enc := some alarmRepEncM
   send := alarmRespRoC
   recv := maintAlarmRecv
   recv_persistent _ _ := inferInstance
@@ -172,6 +176,7 @@ def pbMoveLeaderResponse : ProtoMsg GF where
   ty := etcdserverpb.MoveLeaderResponse.ty
   M := MoveLeaderRespC
   tree := moveLeaderRespTree
+  enc := some moveLeaderRepEncM
   send := moveLeaderRespRoC
   recv := fun p _ => iprop(⌜p ≠ null⌝)
   recv_persistent _ _ := inferInstance

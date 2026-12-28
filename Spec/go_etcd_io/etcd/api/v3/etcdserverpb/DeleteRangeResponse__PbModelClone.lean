@@ -29,7 +29,7 @@ abbrev DeleteRangeResponse.PbModelClone.spec : Prop :=
   {{ (i : GoInterface), RET #i;
       if l = null then ⌜i = interface.mkOk (go.GoType.PointerType etcdserverpb.DeleteRangeResponse.ty) #l⌝
       else ∃ l' : Loc, ⌜i = interface.mkOk (go.GoType.PointerType etcdserverpb.DeleteRangeResponse.ty) #l'⌝ ∗
-        delRangeRespOwnC l' c }}
+        delRangeRespDecC l' c }}
 
 end spec
 

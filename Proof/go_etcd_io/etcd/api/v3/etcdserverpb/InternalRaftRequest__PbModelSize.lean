@@ -2104,7 +2104,7 @@ theorem InternalRaftRequest.PbModelSize.wp_proof
         iapply (irrSz_freshOf_Txn c x hc)
         first
           | (exfalso; have h1 := h.1; rw [hcd] at h1; exact absurd h1 (by decide))
-          | (iapply Hk1f; ipureintro; first | exact ⟨by rw [← hcd]; exact h.1, irrSz_bound_Txn c x hc h.2⟩ | exact irrSz_bound_Txn c x hc h.2)
+          | (iapply Hk1f; ipureintro; first | exact ⟨by rw [← hcd]; exact h.1, irrSz_bound_Txn c x hc h.2⟩ | exact irrSz_bound_Txn c x hc h.2 | exact (by rw [← hcd]; exact h.1) | rfl | trivial)
   -- `Compaction`
   all_goals
     wp_join iprop(∃ nv : w64, "n" ∷ n_ptr ↦ nv ∗
@@ -3775,7 +3775,7 @@ theorem InternalRaftRequest.PbModelSize.wp_proofOwned
         first
           | iexact G4
           | (iapply (irrSz_freshOf_Txn c x hc)
-             iapply Hk1f; ipureintro; first | exact ⟨rfl, irrSz_bound_Txn c x hc h⟩ | exact irrSz_bound_Txn c x hc h)
+             iapply Hk1f; ipureintro; first | exact ⟨rfl, irrSz_bound_Txn c x hc h⟩ | exact irrSz_bound_Txn c x hc h | rfl | trivial)
   -- `Compaction`
   all_goals
     wp_join iprop(∃ nv : w64, "n" ∷ n_ptr ↦ nv ∗ "Compaction" ∷ l.[etcdserverpb.InternalRaftRequest, go!"Compaction"] ↦ a_Compaction ∗

@@ -12,6 +12,8 @@ public import Proof.go_etcd_io.etcd.client.v3.KVRequestCodecOkLinked
 public import Proof.go_etcd_io.etcd.client.v3.LeaseRequestCodecOkLinked
 public import Proof.go_etcd_io.etcd.client.v3.AuthMsgCodecOkLinked
 public import Proof.go_etcd_io.etcd.client.v3.KVRespCodecOkLinked
+public import Proof.go_etcd_io.etcd.client.v3.TxnRespRecv
+public import Proof.go_etcd_io.etcd.client.v3.KVRespRecv
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PerTypeLeaseKeepAlive
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.LeaseKeepAliveReqCodecOkLinked
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.PerTypeRangeStream
@@ -38,6 +40,41 @@ public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbAuthStatusRequestCodec
 public import Proof.go_etcd_io.etcd.client.v3.InvClientAuth
 public import Proof.go_etcd_io.etcd.client.v3.PerTypeAuthAdmin
 public import Proof.go_etcd_io.etcd.client.v3.PerTypeAuthQuery
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.MaintRepCodec
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.LeaseKeepAliveRespCodec
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbAlarmResponseCodecOkLinked
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbAuthDisableResponseCodecOkLinked
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbAuthEnableResponseCodecOkLinked
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbAuthRoleAddResponseCodecOkLinked
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbAuthRoleDeleteResponseCodecOkLinked
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbAuthRoleGetResponseCodecOkLinked
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbAuthRoleGrantPermissionResponseCodecOkLinked
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbAuthRoleListResponseCodecOkLinked
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbAuthRoleRevokePermissionResponseCodecOkLinked
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbAuthStatusResponseCodecOkLinked
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbAuthUserAddResponseCodecOkLinked
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbAuthUserChangePasswordResponseCodecOkLinked
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbAuthUserDeleteResponseCodecOkLinked
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbAuthUserGetResponseCodecOkLinked
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbAuthUserGrantRoleResponseCodecOkLinked
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbAuthUserListResponseCodecOkLinked
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbAuthUserRevokeRoleResponseCodecOkLinked
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbAuthenticateResponseCodecOkLinked
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbCompactionResponseCodecOkLinked
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbDefragmentResponseCodecOkLinked
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbHashKVResponseCodecOkLinked
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbLeaseGrantResponseCodecOkLinked
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbLeaseKeepAliveResponseCodecOkLinked
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbLeaseLeasesResponseCodecOkLinked
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbLeaseRevokeResponseCodecOkLinked
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbLeaseTimeToLiveResponseCodecOkLinked
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbMoveLeaderResponseCodecOkLinked
+public import Proof.go_etcd_io.etcd.client.v3.AuthRepMCodec
+public import Proof.go_etcd_io.etcd.client.v3.ReplyCodec
+public import Proof.go_etcd_io.etcd.client.v3.TxnReqCodec
+public import Proof.go_etcd_io.etcd.client.v3.PerTypeTxn
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbOwnFreezeTxn
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbTxnRequestCodecOkLinked
 
 @[expose] public section
 
@@ -61,11 +98,37 @@ theorem pbPutRequestT_ok : grpcReqOk (pbPutRequestT (GF := GF)) :=
     pbPutReqC_codecOk_linked pbPutReqC_ownedOk_linked pbPutReqC_exactOk_linked
     (ProtoMsg.codecAtW_of_codecAtE (pbPutRequestU_codecAt (fun l c => putReqOwnC_freeze l c ⊤)))
 
+/-- **grpc may use `pbTxnRequestT` for a `TxnRequest`**: it is protobuf's codec (its operations' requests are sub-messages of a
+sub-message: `PbExactSeqOk`; what a sender holds marshals: `pbTxnRequestU_sendMarshals`). -/
+theorem pbTxnRequestT_ok : grpcReqOk (pbTxnRequestT (GF := GF)) :=
+  .of_seq pbTxnReqC pbTxnReqO (pbgen_etcdserverpb_TxnRequest go_etcd_io.etcd.api.v3.etcdserverpb.TxnRequest.ty.eq_1) pbTxnRequestT_reqSat.1
+    pbTxnReqC_codecOk_linked pbTxnReqC_ownedOk_linked pbTxnReqC_exactSeqOk_linked pbTxnRequestU_sendMarshals
+    (ProtoMsg.codecAtW_of_codecAtE (pbTxnRequestU_codecAt (fun l c => txnReqDecC_freeze l c ⊤)))
+
 /-- **grpc may use `pbPutResponseT` for a `PutResponse`**: it is protobuf's codec. -/
 theorem pbPutResponseT_ok : grpcRepOk (pbPutResponseT (GF := GF)) :=
   .of_exact pbPutRespC pbPutRespO (pbgen_etcdserverpb_PutResponse go_etcd_io.etcd.api.v3.etcdserverpb.PutResponse.ty.eq_1) pbPutResponseT_repSat.1
     pbPutRespC_codecOk_linked pbPutRespC_ownedOk_linked pbPutRespC_exactOk_linked
     (ProtoMsg.codecAtW_of_codecAtE pbPutResponse_codecAt)
+
+/-- **grpc may use `pbRangeResponseT` for a `RangeResponse`**: it is protobuf's codec. -/
+theorem pbRangeResponseT_ok : grpcRepOk (pbRangeResponseT (GF := GF)) :=
+  .of_exact pbRangeRespC pbRangeRespO (pbgen_etcdserverpb_RangeResponse go_etcd_io.etcd.api.v3.etcdserverpb.RangeResponse.ty.eq_1) pbRangeResponseT_repSat.1
+    pbRangeRespC_codecOk_linked pbRangeRespC_ownedOk_linked pbRangeRespC_exactOk_linked
+    (ProtoMsg.codecAtW_of_codecAtE pbRangeResponse_codecAt)
+
+/-- **grpc may use `pbDeleteRangeResponseT` for a `DeleteRangeResponse`**: it is protobuf's codec. -/
+theorem pbDeleteRangeResponseT_ok : grpcRepOk (pbDeleteRangeResponseT (GF := GF)) :=
+  .of_exact pbDelRangeRespC pbDelRangeRespO (pbgen_etcdserverpb_DeleteRangeResponse go_etcd_io.etcd.api.v3.etcdserverpb.DeleteRangeResponse.ty.eq_1)
+    pbDeleteRangeResponseT_repSat.1 pbDelRangeRespC_codecOk_linked pbDelRangeRespC_ownedOk_linked pbDelRangeRespC_exactOk_linked
+    (ProtoMsg.codecAtW_of_codecAtE pbDeleteRangeResponse_codecAt)
+
+/-- **grpc may use `pbTxnResponseT` for a `TxnResponse`**: it is protobuf's codec (its responses are sub-messages with
+sub-messages: `PbExactSeqOk`; what a sender holds marshals: `pbTxnResponse_sendMarshals`). -/
+theorem pbTxnResponseT_ok : grpcRepOk (pbTxnResponseT (GF := GF)) :=
+  .of_seq pbTxnRespC pbTxnRespO (pbgen_etcdserverpb_TxnResponse go_etcd_io.etcd.api.v3.etcdserverpb.TxnResponse.ty.eq_1) pbTxnResponseT_repSat.1
+    pbTxnRespC_codecOk_linked pbTxnRespC_ownedOk_linked pbTxnRespC_exactSeqOk_linked pbTxnResponse_sendMarshals
+    (ProtoMsg.codecAtW_of_codecAtE pbTxnResponse_codecAt)
 
 /-- **grpc may use `pbAuthEnableRequestT` for a `AuthEnableRequest`**: it is protobuf's codec. -/
 theorem pbAuthEnableRequestT_ok : grpcReqOk (pbAuthEnableRequestT (GF := GF)) :=
@@ -266,6 +329,168 @@ theorem pbAuthStatusRequestT_ok : grpcReqOk (pbAuthStatusRequestT (GF := GF)) :=
     pbAuthStatusReqC_codecOk_linked pbAuthStatusReqC_ownedOk_linked pbAuthStatusReqC_exactOk_linked
     (ProtoMsg.codecAtW_of_codecAtE (pbAuthStatusRequest_codecAt))
 
+/-- **grpc may use `etcd_dist.pbDefragmentResponseT` for a `DefragmentResponse`**: it is protobuf's codec. -/
+theorem etcd_dist.pbDefragmentResponseT_ok : grpcRepOk (etcd_dist.pbDefragmentResponseT (GF := GF)) :=
+  .of_exact pbDefragRespC pbDefragRespO (pbgen_etcdserverpb_DefragmentResponse go_etcd_io.etcd.api.v3.etcdserverpb.DefragmentResponse.ty.eq_1) etcd_dist.pbDefragmentResponseT_repSat.1
+    pbDefragRespC_codecOk_linked pbDefragRespC_ownedOk_linked pbDefragRespC_exactOk_linked
+    (ProtoMsg.codecAtW_of_codecAtE etcd_dist.pbDefragmentResponse_codecAt)
+
+/-- **grpc may use `etcd_dist.pbHashKVResponseT` for a `HashKVResponse`**: it is protobuf's codec. -/
+theorem etcd_dist.pbHashKVResponseT_ok : grpcRepOk (etcd_dist.pbHashKVResponseT (GF := GF)) :=
+  .of_exact pbHashKVRespC pbHashKVRespO (pbgen_etcdserverpb_HashKVResponse go_etcd_io.etcd.api.v3.etcdserverpb.HashKVResponse.ty.eq_1) etcd_dist.pbHashKVResponseT_repSat.1
+    pbHashKVRespC_codecOk_linked pbHashKVRespC_ownedOk_linked pbHashKVRespC_exactOk_linked
+    (ProtoMsg.codecAtW_of_codecAtE etcd_dist.pbHashKVResponse_codecAt)
+
+/-- **grpc may use `etcd_dist.pbAlarmResponseT` for a `AlarmResponse`**: it is protobuf's codec. -/
+theorem etcd_dist.pbAlarmResponseT_ok : grpcRepOk (etcd_dist.pbAlarmResponseT (GF := GF)) :=
+  .of_exact pbAlarmRespC pbAlarmRespO (pbgen_etcdserverpb_AlarmResponse go_etcd_io.etcd.api.v3.etcdserverpb.AlarmResponse.ty.eq_1) etcd_dist.pbAlarmResponseT_repSat.1
+    pbAlarmRespC_codecOk_linked pbAlarmRespC_ownedOk_linked pbAlarmRespC_exactOk_linked
+    (ProtoMsg.codecAtW_of_codecAtE etcd_dist.pbAlarmResponse_codecAt)
+
+/-- **grpc may use `etcd_dist.pbMoveLeaderResponseT` for a `MoveLeaderResponse`**: it is protobuf's codec. -/
+theorem etcd_dist.pbMoveLeaderResponseT_ok : grpcRepOk (etcd_dist.pbMoveLeaderResponseT (GF := GF)) :=
+  .of_exact pbMoveLeaderRespC pbMoveLeaderRespO (pbgen_etcdserverpb_MoveLeaderResponse go_etcd_io.etcd.api.v3.etcdserverpb.MoveLeaderResponse.ty.eq_1) etcd_dist.pbMoveLeaderResponseT_repSat.1
+    pbMoveLeaderRespC_codecOk_linked pbMoveLeaderRespC_ownedOk_linked pbMoveLeaderRespC_exactOk_linked
+    (ProtoMsg.codecAtW_of_codecAtE etcd_dist.pbMoveLeaderResponse_codecAt)
+
+/-- **grpc may use `pbAuthDisableResponseT` for a `AuthDisableResponse`**: it is protobuf's codec. -/
+theorem pbAuthDisableResponseT_ok : grpcRepOk (pbAuthDisableResponseT (GF := GF)) :=
+  .of_exact pbAuthDisableRespC pbAuthDisableRespO (pbgen_etcdserverpb_AuthDisableResponse go_etcd_io.etcd.api.v3.etcdserverpb.AuthDisableResponse.ty.eq_1) pbAuthDisableResponseT_repSat.1
+    pbAuthDisableRespC_codecOk_linked pbAuthDisableRespC_ownedOk_linked pbAuthDisableRespC_exactOk_linked
+    (ProtoMsg.codecAtW_of_codecAtE pbAuthDisableResponse_codecAt)
+
+/-- **grpc may use `pbAuthUserDeleteResponseT` for a `AuthUserDeleteResponse`**: it is protobuf's codec. -/
+theorem pbAuthUserDeleteResponseT_ok : grpcRepOk (pbAuthUserDeleteResponseT (GF := GF)) :=
+  .of_exact pbAuthUserDeleteRespC pbAuthUserDeleteRespO (pbgen_etcdserverpb_AuthUserDeleteResponse go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserDeleteResponse.ty.eq_1) pbAuthUserDeleteResponseT_repSat.1
+    pbAuthUserDeleteRespC_codecOk_linked pbAuthUserDeleteRespC_ownedOk_linked pbAuthUserDeleteRespC_exactOk_linked
+    (ProtoMsg.codecAtW_of_codecAtE pbAuthUserDeleteResponse_codecAt)
+
+/-- **grpc may use `pbAuthUserChangePasswordResponseT` for a `AuthUserChangePasswordResponse`**: it is protobuf's codec. -/
+theorem pbAuthUserChangePasswordResponseT_ok : grpcRepOk (pbAuthUserChangePasswordResponseT (GF := GF)) :=
+  .of_exact pbAuthUserChangePasswordRespC pbAuthUserChangePasswordRespO (pbgen_etcdserverpb_AuthUserChangePasswordResponse go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserChangePasswordResponse.ty.eq_1) pbAuthUserChangePasswordResponseT_repSat.1
+    pbAuthUserChangePasswordRespC_codecOk_linked pbAuthUserChangePasswordRespC_ownedOk_linked pbAuthUserChangePasswordRespC_exactOk_linked
+    (ProtoMsg.codecAtW_of_codecAtE pbAuthUserChangePasswordResponse_codecAt)
+
+/-- **grpc may use `pbAuthUserRevokeRoleResponseT` for a `AuthUserRevokeRoleResponse`**: it is protobuf's codec. -/
+theorem pbAuthUserRevokeRoleResponseT_ok : grpcRepOk (pbAuthUserRevokeRoleResponseT (GF := GF)) :=
+  .of_exact pbAuthUserRevokeRoleRespC pbAuthUserRevokeRoleRespO (pbgen_etcdserverpb_AuthUserRevokeRoleResponse go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserRevokeRoleResponse.ty.eq_1) pbAuthUserRevokeRoleResponseT_repSat.1
+    pbAuthUserRevokeRoleRespC_codecOk_linked pbAuthUserRevokeRoleRespC_ownedOk_linked pbAuthUserRevokeRoleRespC_exactOk_linked
+    (ProtoMsg.codecAtW_of_codecAtE pbAuthUserRevokeRoleResponse_codecAt)
+
+/-- **grpc may use `pbAuthRoleRevokePermissionResponseT` for a `AuthRoleRevokePermissionResponse`**: it is protobuf's codec. -/
+theorem pbAuthRoleRevokePermissionResponseT_ok : grpcRepOk (pbAuthRoleRevokePermissionResponseT (GF := GF)) :=
+  .of_exact pbAuthRoleRevokePermissionRespC pbAuthRoleRevokePermissionRespO (pbgen_etcdserverpb_AuthRoleRevokePermissionResponse go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleRevokePermissionResponse.ty.eq_1) pbAuthRoleRevokePermissionResponseT_repSat.1
+    pbAuthRoleRevokePermissionRespC_codecOk_linked pbAuthRoleRevokePermissionRespC_ownedOk_linked pbAuthRoleRevokePermissionRespC_exactOk_linked
+    (ProtoMsg.codecAtW_of_codecAtE pbAuthRoleRevokePermissionResponse_codecAt)
+
+/-- **grpc may use `pbAuthRoleDeleteResponseT` for a `AuthRoleDeleteResponse`**: it is protobuf's codec. -/
+theorem pbAuthRoleDeleteResponseT_ok : grpcRepOk (pbAuthRoleDeleteResponseT (GF := GF)) :=
+  .of_exact pbAuthRoleDeleteRespC pbAuthRoleDeleteRespO (pbgen_etcdserverpb_AuthRoleDeleteResponse go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleDeleteResponse.ty.eq_1) pbAuthRoleDeleteResponseT_repSat.1
+    pbAuthRoleDeleteRespC_codecOk_linked pbAuthRoleDeleteRespC_ownedOk_linked pbAuthRoleDeleteRespC_exactOk_linked
+    (ProtoMsg.codecAtW_of_codecAtE pbAuthRoleDeleteResponse_codecAt)
+
+/-- **grpc may use `pbAuthUserGetResponseT` for a `AuthUserGetResponse`**: it is protobuf's codec. -/
+theorem pbAuthUserGetResponseT_ok : grpcRepOk (pbAuthUserGetResponseT (GF := GF)) :=
+  .of_exact pbAuthUserGetRespC pbAuthUserGetRespO (pbgen_etcdserverpb_AuthUserGetResponse go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserGetResponse.ty.eq_1) pbAuthUserGetResponseT_repSat.1
+    pbAuthUserGetRespC_codecOk_linked pbAuthUserGetRespC_ownedOk_linked pbAuthUserGetRespC_exactOk_linked
+    (ProtoMsg.codecAtW_of_codecAtE pbAuthUserGetResponse_codecAt)
+
+/-- **grpc may use `pbAuthUserListResponseT` for a `AuthUserListResponse`**: it is protobuf's codec. -/
+theorem pbAuthUserListResponseT_ok : grpcRepOk (pbAuthUserListResponseT (GF := GF)) :=
+  .of_exact pbAuthUserListRespC pbAuthUserListRespO (pbgen_etcdserverpb_AuthUserListResponse go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserListResponse.ty.eq_1) pbAuthUserListResponseT_repSat.1
+    pbAuthUserListRespC_codecOk_linked pbAuthUserListRespC_ownedOk_linked pbAuthUserListRespC_exactOk_linked
+    (ProtoMsg.codecAtW_of_codecAtE pbAuthUserListResponse_codecAt)
+
+/-- **grpc may use `pbAuthRoleGetResponseT` for a `AuthRoleGetResponse`**: it is protobuf's codec. -/
+theorem pbAuthRoleGetResponseT_ok : grpcRepOk (pbAuthRoleGetResponseT (GF := GF)) :=
+  .of_exact pbAuthRoleGetRespC pbAuthRoleGetRespO (pbgen_etcdserverpb_AuthRoleGetResponse go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleGetResponse.ty.eq_1) pbAuthRoleGetResponseT_repSat.1
+    pbAuthRoleGetRespC_codecOk_linked pbAuthRoleGetRespC_ownedOk_linked pbAuthRoleGetRespC_exactOk_linked
+    (ProtoMsg.codecAtW_of_codecAtE pbAuthRoleGetResponse_codecAt)
+
+/-- **grpc may use `pbAuthRoleListResponseT` for a `AuthRoleListResponse`**: it is protobuf's codec. -/
+theorem pbAuthRoleListResponseT_ok : grpcRepOk (pbAuthRoleListResponseT (GF := GF)) :=
+  .of_exact pbAuthRoleListRespC pbAuthRoleListRespO (pbgen_etcdserverpb_AuthRoleListResponse go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleListResponse.ty.eq_1) pbAuthRoleListResponseT_repSat.1
+    pbAuthRoleListRespC_codecOk_linked pbAuthRoleListRespC_ownedOk_linked pbAuthRoleListRespC_exactOk_linked
+    (ProtoMsg.codecAtW_of_codecAtE pbAuthRoleListResponse_codecAt)
+
+/-- **grpc may use `pbAuthStatusResponseT` for a `AuthStatusResponse`**: it is protobuf's codec. -/
+theorem pbAuthStatusResponseT_ok : grpcRepOk (pbAuthStatusResponseT (GF := GF)) :=
+  .of_exact pbAuthStatusRespC pbAuthStatusRespO (pbgen_etcdserverpb_AuthStatusResponse go_etcd_io.etcd.api.v3.etcdserverpb.AuthStatusResponse.ty.eq_1) pbAuthStatusResponseT_repSat.1
+    pbAuthStatusRespC_codecOk_linked pbAuthStatusRespC_ownedOk_linked pbAuthStatusRespC_exactOk_linked
+    (ProtoMsg.codecAtW_of_codecAtE pbAuthStatusResponse_codecAt)
+
+/-- **grpc may use `pbAuthUserAddResponseT` for a `AuthUserAddResponse`**: it is protobuf's codec. -/
+theorem pbAuthUserAddResponseT_ok : grpcRepOk (pbAuthUserAddResponseT (GF := GF)) :=
+  .of_exact pbAuthUserAddRespC pbAuthUserAddRespO (pbgen_etcdserverpb_AuthUserAddResponse go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserAddResponse.ty.eq_1) pbAuthUserAddResponseT_repSat.1
+    pbAuthUserAddRespC_codecOk_linked pbAuthUserAddRespC_ownedOk_linked pbAuthUserAddRespC_exactOk_linked
+    (ProtoMsg.codecAtW_of_codecAtE pbAuthUserAddResponse_codecAt)
+
+/-- **grpc may use `pbAuthUserGrantRoleResponseT` for a `AuthUserGrantRoleResponse`**: it is protobuf's codec. -/
+theorem pbAuthUserGrantRoleResponseT_ok : grpcRepOk (pbAuthUserGrantRoleResponseT (GF := GF)) :=
+  .of_exact pbAuthUserGrantRoleRespC pbAuthUserGrantRoleRespO (pbgen_etcdserverpb_AuthUserGrantRoleResponse go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserGrantRoleResponse.ty.eq_1) pbAuthUserGrantRoleResponseT_repSat.1
+    pbAuthUserGrantRoleRespC_codecOk_linked pbAuthUserGrantRoleRespC_ownedOk_linked pbAuthUserGrantRoleRespC_exactOk_linked
+    (ProtoMsg.codecAtW_of_codecAtE pbAuthUserGrantRoleResponse_codecAt)
+
+/-- **grpc may use `pbAuthRoleAddResponseT` for a `AuthRoleAddResponse`**: it is protobuf's codec. -/
+theorem pbAuthRoleAddResponseT_ok : grpcRepOk (pbAuthRoleAddResponseT (GF := GF)) :=
+  .of_exact pbAuthRoleAddRespC pbAuthRoleAddRespO (pbgen_etcdserverpb_AuthRoleAddResponse go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleAddResponse.ty.eq_1) pbAuthRoleAddResponseT_repSat.1
+    pbAuthRoleAddRespC_codecOk_linked pbAuthRoleAddRespC_ownedOk_linked pbAuthRoleAddRespC_exactOk_linked
+    (ProtoMsg.codecAtW_of_codecAtE pbAuthRoleAddResponse_codecAt)
+
+/-- **grpc may use `pbAuthRoleGrantPermissionResponseT` for a `AuthRoleGrantPermissionResponse`**: it is protobuf's codec. -/
+theorem pbAuthRoleGrantPermissionResponseT_ok : grpcRepOk (pbAuthRoleGrantPermissionResponseT (GF := GF)) :=
+  .of_exact pbAuthRoleGrantPermissionRespC pbAuthRoleGrantPermissionRespO (pbgen_etcdserverpb_AuthRoleGrantPermissionResponse go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleGrantPermissionResponse.ty.eq_1) pbAuthRoleGrantPermissionResponseT_repSat.1
+    pbAuthRoleGrantPermissionRespC_codecOk_linked pbAuthRoleGrantPermissionRespC_ownedOk_linked pbAuthRoleGrantPermissionRespC_exactOk_linked
+    (ProtoMsg.codecAtW_of_codecAtE pbAuthRoleGrantPermissionResponse_codecAt)
+
+/-- **grpc may use `pbAuthEnableResponseT` for a `AuthEnableResponse`**: it is protobuf's codec. -/
+theorem pbAuthEnableResponseT_ok : grpcRepOk (pbAuthEnableResponseT (GF := GF)) :=
+  .of_exact pbAuthEnableRespC pbAuthEnableRespO (pbgen_etcdserverpb_AuthEnableResponse go_etcd_io.etcd.api.v3.etcdserverpb.AuthEnableResponse.ty.eq_1) pbAuthEnableResponseT_repSat.1
+    pbAuthEnableRespC_codecOk_linked pbAuthEnableRespC_ownedOk_linked pbAuthEnableRespC_exactOk_linked
+    (ProtoMsg.codecAtW_of_codecAtE pbAuthEnableResponse_codecAt)
+
+/-- **grpc may use `pbAuthenticateResponseT` for a `AuthenticateResponse`**: it is protobuf's codec. -/
+theorem pbAuthenticateResponseT_ok : grpcRepOk (pbAuthenticateResponseT (GF := GF)) :=
+  .of_exact pbAuthenticateRespC pbAuthenticateRespO (pbgen_etcdserverpb_AuthenticateResponse go_etcd_io.etcd.api.v3.etcdserverpb.AuthenticateResponse.ty.eq_1) pbAuthenticateResponseT_repSat.1
+    pbAuthenticateRespC_codecOk_linked pbAuthenticateRespC_ownedOk_linked pbAuthenticateRespC_exactOk_linked
+    (ProtoMsg.codecAtW_of_codecAtE pbAuthenticateResponse_codecAt)
+
+/-- **grpc may use `pbCompactionResponseT` for a `CompactionResponse`**: it is protobuf's codec. -/
+theorem pbCompactionResponseT_ok : grpcRepOk (pbCompactionResponseT (GF := GF)) :=
+  .of_exact pbCompactRespC pbCompactRespO (pbgen_etcdserverpb_CompactionResponse go_etcd_io.etcd.api.v3.etcdserverpb.CompactionResponse.ty.eq_1) pbCompactionResponseT_repSat.1
+    pbCompactRespC_codecOk_linked pbCompactRespC_ownedOk_linked pbCompactRespC_exactOk_linked
+    (ProtoMsg.codecAtW_of_codecAtE pbCompactionResponse_codecAt)
+
+/-- **grpc may use `pbLeaseGrantResponseT` for a `LeaseGrantResponse`**: it is protobuf's codec. -/
+theorem pbLeaseGrantResponseT_ok : grpcRepOk (pbLeaseGrantResponseT (GF := GF)) :=
+  .of_exact pbLeaseGrantRespC pbLeaseGrantRespO (pbgen_etcdserverpb_LeaseGrantResponse go_etcd_io.etcd.api.v3.etcdserverpb.LeaseGrantResponse.ty.eq_1) pbLeaseGrantResponseT_repSat.1
+    pbLeaseGrantRespC_codecOk_linked pbLeaseGrantRespC_ownedOk_linked pbLeaseGrantRespC_exactOk_linked
+    (ProtoMsg.codecAtW_of_codecAtE pbLeaseGrantResponse_codecAt)
+
+/-- **grpc may use `pbLeaseRevokeResponseT` for a `LeaseRevokeResponse`**: it is protobuf's codec. -/
+theorem pbLeaseRevokeResponseT_ok : grpcRepOk (pbLeaseRevokeResponseT (GF := GF)) :=
+  .of_exact pbLeaseRevokeRespC pbLeaseRevokeRespO (pbgen_etcdserverpb_LeaseRevokeResponse go_etcd_io.etcd.api.v3.etcdserverpb.LeaseRevokeResponse.ty.eq_1) pbLeaseRevokeResponseT_repSat.1
+    pbLeaseRevokeRespC_codecOk_linked pbLeaseRevokeRespC_ownedOk_linked pbLeaseRevokeRespC_exactOk_linked
+    (ProtoMsg.codecAtW_of_codecAtE pbLeaseRevokeResponse_codecAt)
+
+/-- **grpc may use `pbLeaseTimeToLiveResponseT` for a `LeaseTimeToLiveResponse`**: it is protobuf's codec. -/
+theorem pbLeaseTimeToLiveResponseT_ok : grpcRepOk (pbLeaseTimeToLiveResponseT (GF := GF)) :=
+  .of_exact pbLeaseTTLRespC pbLeaseTTLRespO (pbgen_etcdserverpb_LeaseTimeToLiveResponse go_etcd_io.etcd.api.v3.etcdserverpb.LeaseTimeToLiveResponse.ty.eq_1) pbLeaseTimeToLiveResponseT_repSat.1
+    pbLeaseTTLRespC_codecOk_linked pbLeaseTTLRespC_ownedOk_linked pbLeaseTTLRespC_exactOk_linked
+    (ProtoMsg.codecAtW_of_codecAtE pbLeaseTimeToLiveResponse_codecAt)
+
+/-- **grpc may use `pbLeaseLeasesResponseT` for a `LeaseLeasesResponse`**: it is protobuf's codec. -/
+theorem pbLeaseLeasesResponseT_ok : grpcRepOk (pbLeaseLeasesResponseT (GF := GF)) :=
+  .of_exact pbLeaseLeasesRespC pbLeaseLeasesRespO (pbgen_etcdserverpb_LeaseLeasesResponse go_etcd_io.etcd.api.v3.etcdserverpb.LeaseLeasesResponse.ty.eq_1) pbLeaseLeasesResponseT_repSat.1
+    pbLeaseLeasesRespC_codecOk_linked pbLeaseLeasesRespC_ownedOk_linked pbLeaseLeasesRespC_exactOk_linked
+    (ProtoMsg.codecAtW_of_codecAtE pbLeaseLeasesResponse_codecAt)
+
+/-- **grpc may use `pbLeaseKeepAliveResponseT` for a `LeaseKeepAliveResponse`**: it is protobuf's codec. -/
+theorem pbLeaseKeepAliveResponseT_ok : streamRepOk (pbLeaseKeepAliveResponseT (GF := GF)) :=
+  .of_exact pbLeaseKeepAliveRespC pbLeaseKeepAliveRespO (pbgen_etcdserverpb_LeaseKeepAliveResponse go_etcd_io.etcd.api.v3.etcdserverpb.LeaseKeepAliveResponse.ty.eq_1) pbLeaseKeepAliveResponseT_repSat.1
+    pbLeaseKeepAliveRespC_codecOk_linked pbLeaseKeepAliveRespC_ownedOk_linked pbLeaseKeepAliveRespC_exactOk_linked
+    (StreamMsg.codecAtW_of_codecAtE pbLeaseKeepAliveResponse_codecAt)
+
 /-- `Put`'s entry of etcd's table. -/
 @[simp] theorem etcdTys_put :
     etcdTys (GF := GF) go!"/etcdserverpb.KV/Put" = some (pbPutRequestT, pbPutResponseT) :=
@@ -345,7 +570,11 @@ end linked
 
 -- the axioms of the check: Lean's only
 #print axioms pbPutRequestT_ok
+#print axioms pbTxnRequestT_ok
 #print axioms pbPutResponseT_ok
+#print axioms pbTxnResponseT_ok
+#print axioms pbRangeResponseT_ok
+#print axioms pbDeleteRangeResponseT_ok
 #print axioms pbDeleteRangeRequestT_ok
 #print axioms pbCompactionRequestT_ok
 #print axioms pbLeaseGrantRequestT_ok
