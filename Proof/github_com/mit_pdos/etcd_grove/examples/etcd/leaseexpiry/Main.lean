@@ -11,8 +11,8 @@ lease-TTL row (`leaseTTLRowR`); `go holdToken()`; `etcdstart.Serve` with
 registered at the address); `etcdstart.NewClient`; `cli.Lease.Grant(1)` (`Q`: the lease live in
 the lessor's history from an index, with its request `1`, `leaseReqIs`).
 The poll loop keeps "`gone` → the lease absent from the history at an index at or after the
-grant's": a `TimeToLive` answer `TTL = -1 ∧ GrantedTTL = 0` is, under the row (`leaseTTLRow`, from
-`leaseTTLRowR` and the history's empty first snapshot), either the lease's recorded TTL `0` at a
+grant's": a `TimeToLive` answer `TTL = -1 ∧ GrantedTTL = 0` is, under the row (`leaseTTLRow`: no
+member of the program answers the peers' `/leases/internal`, `alloc1W` at `lans := false`), either the lease's recorded TTL `0` at a
 later index, which `lease.leaseTTLAt_ge_req` refutes (the lease was requested at `1`), or its
 absence. After the loop, `Leases()` is asked at the absence's index: the listing is a snapshot at
 or after it, where the lease is still absent (`lease.lessorAt_absent_stays`: an id is granted once),
@@ -131,9 +131,9 @@ theorem Main.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Ha
   icases etcdstart.memberStartRes_over _ _ $$ Hstart with ⟨#Hover, Hstart⟩
   imod (etcdstart.alloc1W hne id ctxs boot Hbf (leaseexpiryDir id)
       (dirOne_member id _) (by omega) (by omega) 0 .revocable .revocable
-      (lease.runCfg_revocable (srvRevokeLevels_of_srvLevels Hlev) hrev) clk) $$ Hover Htie Hmarsh
+      (lease.runCfg_revocable (srvRevokeLevels_of_srvLevels Hlev) hrev) clk (lans := false)) $$ Hover Htie Hmarsh
     with ⟨%γ, %ρ, %E₀, %Φs, %γn, #Hpin, %Hal, Hmb, #Hnet, Hetcd⟩
-  obtain ⟨hvs, hrule, hboot, hγn1, hγn2, -, -, hlgρ⟩ := Hal
+  obtain ⟨hvs, hrule, hboot, hγn1, hγn2, -, -, hlgρ, hlans⟩ := Hal
   -- (#90, step 3) the client's KV half in the clients' invariant: the lease right
   imod (kvHalfInv_alloc ρ.rd.kv _ ⊤) $$ Hetcd with #Hci
   ihave #HKR := kvLeaseRight_of_inv ρ.rd.kv $$ Hci
@@ -160,7 +160,7 @@ theorem Main.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Ha
     iapply HΦ; itrivial
   subst Herr
   wp_auto
-  icases etcdstart.memberUp_served _ _ _ _ _ _ _ $$ Hup with ⟨%E, %cfg, %γw, %HEc, #Hreq, #Hrd, #Hlb,
+  imod etcdstart.memberUp_served Hlev _ _ _ _ _ _ _ $$ Hup with ⟨%E, %cfg, %γw, %HEc, #Hsvs, #Hreq, #Hrd, #Hlb,
     #Hsf, Hgo, Hlg3, Hbemu, #Hwb, Hstk, -, #HLR⟩
   obtain ⟨HEa, Hau, ⟨γa, HEm⟩, HElg, HEtr, HEw, HEmto⟩ := HEc
   have HEany : E.authMode ≠ .any := by rw [HEm]; exact nofun
@@ -169,15 +169,15 @@ theorem Main.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Ha
   -- the lease-TTL row of the first start
   ihave #HLR' := HLR
   icases etcdstart.srvLeaseRd_srvInv srv E .revocable (by decide) $$ HLR' with ⟨%on, #Hsi⟩
-  ihave #Hfirst := lease.srvInv_first srv E .revocable $$ Hsi
   ihave #Hlrd := lease.srvInv_lessorRd srv E .revocable $$ Hsi
   icases Hlrd with ⟨#Hslr, -⟩
   iunfold srvLessorRd at Hslr
   icases Hslr with ⟨%lpl, -, #Hlinv⟩
   iunfold lease.lessorInv at Hlinv
   icases Hlinv with ⟨-, -, -, #HrdInv⟩
-  ihave #Hrow2 := leaseTTLRow_intro srv id (mvcc.api.mvccLeases E.γ) $$ [Hrow Hfirst]
-  · iframe #
+  -- no member answers the peers' `/leases/internal`: this one serves no peer handler (`alloc1W`'s `lans := false`)
+  ihave #Hrow2 : leaseTTLRow (GF := GF) ρ.raft.raft $$ []
+  · iunfold leaseTTLRow; ipureintro; exact hlans
   -- `go holdToken()`: the forked goroutine never returns (its token, which the gRPC runs needed
   -- until per-type stage B3, is no longer used: the runs borrow from the server's run pools)
   ihave #Plk : isPkgInit (PROP := IProp GF)
@@ -195,7 +195,7 @@ theorem Main.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Ha
   · rw [HElg]; iexact Hlgz
   wp_apply (wp_Serve srv go!"127.0.0.1:23976" E { ρ with wait := γw } ρ.rd none cfg
       (fun _ _ _ => iprop(client.etcdLeaseReadAt (GF := GF) go!"127.0.0.1:23976" ∗
-        etcdstart.etcdLeaseGrantLiveAt go!"127.0.0.1:23976" srv E ρ.rd ∗ srvGoRes srv)))
+        etcdstart.etcdLeaseGrantLiveAt go!"127.0.0.1:23976" ρ.raft.raft E ρ.rd ∗ srvGoRes srv)))
     $$ [Haddr Hlg3 Hbemu Hgo Hstk] as %serr Hs
   · iframe; iframe #
     isplitr
@@ -308,9 +308,9 @@ theorem Main.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Ha
       as %tctx %tcd %tcancel ⟨#Htcancel, #Htctx, #Htce, -⟩
     (try wp_auto)
     -- `cli.Lease.TimeToLive(tctx, g.ID)` at the grant's index
-    wp_apply (wp_TimeToLive lp [go!"127.0.0.1:23976"] (etcdLeaseTTLSpecLive (mvcc.api.mvccLeases E.γ) (leaseTTLRow srv (mvcc.api.mvccLeases E.γ)))
+    wp_apply (wp_TimeToLive lp [go!"127.0.0.1:23976"] (etcdLeaseTTLSpecLive (mvcc.api.mvccLeases E.γ) (leaseTTLRow ρ.raft.raft))
         (fun m => iprop(⌜m.id = mg.id⌝ ∗
-          □ (leaseTTLRow srv (mvcc.api.mvccLeases E.γ) -∗
+          □ (leaseTTLRow ρ.raft.raft -∗
             (∃ i : Nat, ⌜i0 ≤ i⌝ ∗ lease.leaseTTLAt (mvcc.api.mvccLeases E.γ) i m.id m.grantedTtl) ∨
             lease.leaseAbsentFrom (mvcc.api.mvccLeases E.γ) i0 m.id)))
         tctx tcd mg.id slice.nil []) $$ [$Hlt] as %tr %terr ⟨Hlt, Htl⟩

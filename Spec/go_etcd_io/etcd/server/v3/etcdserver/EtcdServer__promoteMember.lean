@@ -54,7 +54,7 @@ abbrev EtcdServer.promoteMember.spec : Prop :=
       (Val #(GoInterface.ok ctx))) (Val #id))
   {{ (sl : GoSlice) (err : GoInterface), RET (PairV #sl #err); E.RD ∗
       (Qin sl err ∨ (⌜err ≠ GoInterface.nil⌝ ∗ Pin ∗
-        ((applyErrIs err ∗ authErrVarIs err ∗ adminWhy s E.authMode n tok err ∗ Pm) ∨
+        ((applyErrIs err ∗ (authErrVarIs err ∨ auth.authStopped E.authMode err) ∗ adminWhy s E.authMode n tok err ∗ Pm) ∨
          ((∃ ai : Option go_etcd_io.etcd.server.v3.auth.AuthInfo, adminRes E.authMode ai) ∗
           Qm err)))) }}
 

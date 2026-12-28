@@ -1,6 +1,7 @@
-/- Snapshot read slots for a fixed backend epoch. -/
+/- Snapshot read slots for a fixed backend epoch, held against a share of the live flag. -/
 module
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvServe
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvEpochSlots
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.SnapshotAccessLinked
 
 @[expose] public section
@@ -17,43 +18,47 @@ abbrev callResources (E : apply.AEnv GF) (d : mvcc.KBReal) (dq : DFrac)
     (qo : Qp) : IProp GF :=
   iprop(bOpen d.γB qo ∗ dghostVar E.γbe dq (bkKey d))
 
-/-- Split the open share and the current backend's name across callers.
-The read transaction and database mutex have independent reader pools. -/
-theorem init_snapshot_slots (E : apply.AEnv GF) (d : mvcc.KBReal)
-    (q qo : Qp) (N : Namespace) (Em : CoPset)
-    (n : Nat) (hn : 0 < n) (ht : threadBound GF ≤ n + 1) :
+instance callResources_timeless (E : apply.AEnv GF) (d : mvcc.KBReal) (dq : DFrac) (qo : Qp) :
+    Timeless (callResources E d dq qo) := by
+  unfold callResources bOpen; infer_instance
+
+/-- A share, split over the slots a snapshot borrows from (`isEpochSlots`). -/
+def epochShare (q : Qp) : Qp := q.divide_even epochSlotN epochSlotN_pos
+
+/-- Split the open share and the current backend's name across callers, who hold a slot against a share
+of the live flag. `epochRight` takes the shares back at the stop. The read transaction and database mutex have independent reader pools. -/
+theorem init_snapshot_slots (E : apply.AEnv GF) (d : mvcc.KBReal) (q qo : Qp) (Em : CoPset) :
     bOpen d.γB qo ∗ dghostVar E.γbe (DFrac.own q) (bkKey d) ⊢
-    |={Em}=> ∃ γ : GName, threadPool.isThreadPoolL N 3 γ
-      (callResources E d (DFrac.own (q.divide_even n hn)) (qo.divide_even n hn)) := by
+    |={Em}=> ∃ γ : EpochNames,
+      isEpochSlots E.γlv γ (callResources E d (DFrac.own (epochShare q)) (epochShare qo)) ∗ epochRight γ := by
   letI : Fractional (bOpen (GF := GF) d.γB) := ⟨bOpen_add d.γB⟩
   iintro ⟨Ho, Hk⟩
-  ihave Hos := replicate_fractional (bOpen (GF := GF) d.γB) qo n hn $$ Ho
+  ihave Hos := replicate_fractional (bOpen (GF := GF) d.γB) qo epochSlotN epochSlotN_pos $$ Ho
   ihave Hks := replicate_fractional (fun a => dghostVar (GF := GF) E.γbe (DFrac.own a) (bkKey d))
-    q n hn $$ Hk
-  ihave Hslots := replicate_pair (bOpen (GF := GF) d.γB (qo.divide_even n hn))
-    (dghostVar E.γbe (DFrac.own (q.divide_even n hn)) (bkKey d)) n $$ [Hos Hks]
+    q epochSlotN epochSlotN_pos $$ Hk
+  ihave Hslots := replicate_pair (bOpen (GF := GF) d.γB (epochShare qo))
+    (dghostVar E.γbe (DFrac.own (epochShare q)) (bkKey d)) epochSlotN $$ [Hos Hks]
   · isplitl [Hos]
-    · iexact Hos
-    · iexact Hks
-  iapply threadPool.initL N 3 (callResources E d (DFrac.own (q.divide_even n hn)) (qo.divide_even n hn))
-    Em n ht $$ Hslots
+    · iExactEq Hos; rfl
+    · iExactEq Hks; rfl
+  iapply epochSlots_init E.γlv (callResources E d (DFrac.own (epochShare q)) (epochShare qo)) Em $$ Hslots
 
-def epochShare (q : Qp) : Qp :=
-  q.divide_even srvRevokePoolN (by unfold srvRevokePoolN rdPoolN; omega)
+/-- **A slot for a share of the live flag** (`srvVerPool`'s, which a request of a member that never stops borrows). -/
+theorem snapshot_slot_borrow (E : apply.AEnv GF) (d : mvcc.KBReal) (dq : DFrac) (qo : Qp) (γs : EpochNames) :
+    isEpochSlots E.γlv γs (callResources E d dq qo) ∗ dghostVar E.γlv (DFrac.own lvPoolShare) false ⊢
+      |={⊤}=> callResources E d dq qo ∗ ownToks γs.ln 1 := by
+  iintro ⟨#Hs, Hlv⟩
+  iapply epochSlots_borrow E.γlv γs (callResources E d dq qo)
+  iframe Hs; iunfold epochLend; iexact Hlv
 
-/-- Use the existing server thread bound to size the fixed epoch pool.
-A swap or close still requires recovering both shares. -/
-theorem init_snapshot_stock (s : Loc) (E : apply.AEnv GF) (d : mvcc.KBReal)
-    (q qo : Qp) (N : Namespace) (Em : CoPset) :
-    srvRevokeBuilt s E ∗ bOpen d.γB qo ∗ dghostVar E.γbe (DFrac.own q) (bkKey d) ⊢
-    |={Em}=> ∃ γ : GName, threadPool.isThreadPoolL N 3 γ
-      (callResources E d (DFrac.own (epochShare q)) (epochShare qo)) := by
-  iintro ⟨#Hb, Ho, Hk⟩
-  ihave %Hbd := srvRevokeBuilt_bound s E $$ Hb
-  unfold epochShare
-  have hn : 0 < srvRevokePoolN := by unfold srvRevokePoolN rdPoolN; omega
-  iapply init_snapshot_slots E d q qo N Em srvRevokePoolN
-    hn
-    (by simp only [srvRevokePoolN, rdPoolN] at Hbd ⊢; omega) $$ [$Ho $Hk]
+/-- The slot back, for the share. -/
+theorem snapshot_slot_giveBack (E : apply.AEnv GF) (d : mvcc.KBReal) (dq : DFrac) (qo : Qp) (γs : EpochNames) :
+    isEpochSlots E.γlv γs (callResources E d dq qo) ∗ callResources E d dq qo ∗ ownToks γs.ln 1 ⊢
+      |={⊤}=> dghostVar E.γlv (DFrac.own lvPoolShare) false := by
+  iintro ⟨#Hs, HR, Ht⟩
+  imod epochSlots_giveBack E.γlv γs (callResources E d dq qo) $$ [HR Ht] with Hlv
+  · iframe Hs HR Ht
+  imodintro
+  iunfold epochLend at Hlv; iexact Hlv
 
 end Perennial.EtcdGrove.backend.SnapshotPipe

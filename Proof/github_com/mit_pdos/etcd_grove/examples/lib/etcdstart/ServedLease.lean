@@ -10,8 +10,8 @@ Lease service (`grpcLeaseUp`) and the member's lessor reader side (`memberUp`'s 
 2026-11-23; a run's bundle `srvRunBundle` by `client.etcdGrpcSlot_bundle`),
 which each run borrows from the server's run pools, built here from `memberUp`'s stocks
 (`kvServeStocks_pools`; per-type stage B3: until then a thread token the caller gave). The lease
-reads take the token with `E.RD` and the store's reader (`raftLeaseRead_server`'s
-`E.RD ∗ levelTok 0`); the KV's runs frame it through.
+reads take the token with `E.RD` and the store's `Rev` slot (`raftLeaseRead_server`'s
+`E.RD` and `revRd E.γ true`); the KV's runs frame it through.
 
 In a cluster that grants leases (the KV names' `lg`; the lease-grant plan's 2.2, 2026-11-03: one lemma
 taking `lg`, which replaced the draft `kv_lease_grant_served`), `LeaseGrant` and `LeaseLeases` are
@@ -95,19 +95,19 @@ theorem etcdLeaseGrantAt_elim (addr : GoString) (E : apply.AEnv GF) (γr : ReadN
 carries its lease live in the lessor `(mvcc.api.mvccLeases E.γ)`'s history and its request, the requested TTL
 (`etcdLeaseGrantSpecLive`; the lease-expiry plan's S2–S4, Q-S8; review r1 F12: until then the
 lease's read-only `ttl` field at least the request); a TTL reply, at the caller's lower bound of the history, the lease's TTL there or its absence, under the
-lease-TTL row of the server `s` (`etcdLeaseTTLSpecLive`); a listing, the lease ids of a snapshot no
+lease-TTL row of the cluster `γg` (`etcdLeaseTTLSpecLive`); a listing, the lease ids of a snapshot no
 older than the caller's lower bound (`etcdLeaseLeasesSpecLive`: no grant listed, the lessor may have
 revoked it). (#90, ledger 2026-12-08) A grant's caller hands in its lease right at the KV names
 (`leaseRightPre γr.kv`). -/
-def etcdLeaseGrantLiveAt (addr : GoString) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) : IProp GF :=
+def etcdLeaseGrantLiveAt (addr : GoString) (γg : SrvRaft) (E : apply.AEnv GF) (γr : ReadNames) : IProp GF :=
   iprop(isGrpcRpc addr go!"/etcdserverpb.Lease/LeaseGrant"
       (leaseRightPre γr.kv
         (etcdLeaseGrantSpecLive (EM := v3rpc.etcdModelOfServer E γr false) (mvcc.api.mvccLeases E.γ))) ∗
-    isGrpcRpc addr go!"/etcdserverpb.Lease/LeaseTimeToLive" (etcdLeaseTTLSpecLive (mvcc.api.mvccLeases E.γ) (leaseTTLRow s (mvcc.api.mvccLeases E.γ))) ∗
+    isGrpcRpc addr go!"/etcdserverpb.Lease/LeaseTimeToLive" (etcdLeaseTTLSpecLive (mvcc.api.mvccLeases E.γ) (leaseTTLRow γg)) ∗
     isGrpcRpc addr go!"/etcdserverpb.Lease/LeaseLeases" (etcdLeaseLeasesSpecLive (mvcc.api.mvccLeases E.γ)))
 
-instance etcdLeaseGrantLiveAt_persistent (addr : GoString) (s : Loc) (E : apply.AEnv GF)
-    (γr : ReadNames) : Persistent (etcdLeaseGrantLiveAt addr s E γr) := by
+instance etcdLeaseGrantLiveAt_persistent (addr : GoString) (γg : SrvRaft) (E : apply.AEnv GF)
+    (γr : ReadNames) : Persistent (etcdLeaseGrantLiveAt addr γg E γr) := by
   unfold etcdLeaseGrantLiveAt; infer_instance
 
 /-- Revocable grants support the ordinary lower bound and a log prefix
@@ -118,14 +118,14 @@ def grantPastSpec (E : apply.AEnv GF) (γr : ReadNames) :
     (etcdLeaseGrantSpecLive (EM := v3rpc.etcdModelOfServer E γr false) (mvcc.api.mvccLeases E.γ))
     req Φ ∨ etcd_dist.leaseGrantBarrierV (mvcc.api.mvccLeases E.γ) γr.kv req Φ)
 
-def etcdLeaseGrantPastAt (addr : GoString) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) : IProp GF :=
+def etcdLeaseGrantPastAt (addr : GoString) (γg : SrvRaft) (E : apply.AEnv GF) (γr : ReadNames) : IProp GF :=
   iprop(isGrpcRpc addr go!"/etcdserverpb.Lease/LeaseGrant"
       (grantPastSpec E γr) ∗
-    isGrpcRpc addr go!"/etcdserverpb.Lease/LeaseTimeToLive" (etcdLeaseTTLSpecLive (mvcc.api.mvccLeases E.γ) (leaseTTLRow s (mvcc.api.mvccLeases E.γ))) ∗
+    isGrpcRpc addr go!"/etcdserverpb.Lease/LeaseTimeToLive" (etcdLeaseTTLSpecLive (mvcc.api.mvccLeases E.γ) (leaseTTLRow γg)) ∗
     isGrpcRpc addr go!"/etcdserverpb.Lease/LeaseLeases" (etcdLeaseLeasesSpecLive (mvcc.api.mvccLeases E.γ)))
 
-instance etcdLeaseGrantPastAt_persistent (addr : GoString) (s : Loc) (E : apply.AEnv GF)
-    (γr : ReadNames) : Persistent (etcdLeaseGrantPastAt addr s E γr) := by
+instance etcdLeaseGrantPastAt_persistent (addr : GoString) (γg : SrvRaft) (E : apply.AEnv GF)
+    (γr : ReadNames) : Persistent (etcdLeaseGrantPastAt addr γg E γr) := by
   unfold etcdLeaseGrantPastAt; infer_instance
 
 /-- **What a served member registers besides the lease reads, by its lease mode `m`** (the
@@ -138,7 +138,7 @@ def etcdLeaseServedAt (m : lease.Mode) (addr : GoString) (s : Loc) (E : apply.AE
   match m with
   | .none => etcdKVAt addr E ρ γr cid mid
   | .mono => etcdLeaseGrantAt addr E γr
-  | .revocable => etcdLeaseGrantLiveAt addr s E γr
+  | .revocable => etcdLeaseGrantLiveAt addr ρ.raft.raft E γr
 
 instance etcdLeaseServedAt_persistent (m : lease.Mode) (addr : GoString) (s : Loc)
     (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (cid mid : w64) :
@@ -167,7 +167,7 @@ def etcdLeaseServedAtW (wl : Option KVWl) (m : lease.Mode) (addr : GoString) (s 
   match m with
   | .none => etcdKVAtW wl addr E ρ γr cid mid
   | .mono => etcdLeaseGrantAt addr E γr
-  | .revocable => etcdLeaseGrantPastAt addr s E γr
+  | .revocable => etcdLeaseGrantPastAt addr ρ.raft.raft E γr
 
 instance etcdLeaseServedAtW_persistent (wl : Option KVWl) (m : lease.Mode) (addr : GoString) (s : Loc)
     (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (cid mid : w64) :

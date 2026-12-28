@@ -157,7 +157,7 @@ header). `hAddr`: the member's address fact has its client address serving `Svc`
 `Stage1.addr_snapshot`). -/
 theorem Stage1.mainRows_of_boot (Addr : IProp etcdDistGF) [Persistent Addr] {lm : lease.Mode} (hp : Stage1.MainPremises c d bl i lm)
     (L : GooseLocalGS etcdDistGF) (hL : L.goose_go_local_context = lctx) (g : Option GName) (Svc : GrpcSvc etcdDistGF)
-    (hAddr : Addr ⊢ ∃ σ : NetSlotGS, grpcAddrAt (Gg := G) (π := π) (σ := σ) (d.members.getD i ⟨go!"", go!"", go!"", false, go!""⟩).client Svc) :
+    (hAddr : Addr ⊢ ∃ σ : NetSlotGS, grpcAddrAt (Gg := G) (π := π) (σ := σ) (d.members.getD i ⟨go!"", go!"", go!"", false, go!"", W64 0⟩).client Svc) :
     letI : GooseLocalGS etcdDistGF := atCtx L
     letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
     Robust.memberPcViewAt (GF := etcdDistGF) (Stage1.memberI c d bl i) c d bl i g Addr L ∗ threadTok ⊢ |={⊤}=> ∃ high : List EntryModel,
@@ -195,7 +195,7 @@ theorem Stage1.mainRows_of_boot (Addr : IProp etcdDistGF) [Persistent Addr] {lm 
   isplitl [Hgs]
   · iexact Hgs
   iintro %ig %cv %prog %argsSl ⟨Hown, #Hsrv, #Hmain, Hmet⟩ ⟨⟨#Hpx, %henv⟩, #Hargs, #Hcfg⟩
-  ihave %hcl : ⌜cv.Client' = (d.members.getD i ⟨go!"", go!"", go!"", false, go!""⟩).client⌝ $$ []
+  ihave %hcl : ⌜cv.Client' = (d.members.getD i ⟨go!"", go!"", go!"", false, go!"", W64 0⟩).client⌝ $$ []
   · iunfold configRepr at Hcfg
     icases Hcfg with ⟨%m, %h, -⟩
     ipureintro
@@ -317,7 +317,7 @@ theorem Stage1.deployedRun (Addr : IProp etcdDistGF) [Persistent Addr] {lm : lea
     (L : GooseLocalGS etcdDistGF) (hL : L.goose_go_local_context = lctx)
     (ht : @ThreadGS.threadBound etcdDistGF L.goose_threadGS = etcdThreads)
     (g : Option GName) (backup : Bool) (Svc : GrpcSvc etcdDistGF) (hS : Stage1.ServedAs c d i g backup Svc L)
-    (hAddr : Addr ⊢ ∃ σ : NetSlotGS, grpcAddrAt (Gg := G) (π := π) (σ := σ) (d.members.getD i ⟨go!"", go!"", go!"", false, go!""⟩).client Svc)
+    (hAddr : Addr ⊢ ∃ σ : NetSlotGS, grpcAddrAt (Gg := G) (π := π) (σ := σ) (d.members.getD i ⟨go!"", go!"", go!"", false, go!"", W64 0⟩).client Svc)
     (hbinlog : Fs.fsEnv (L := atCtx L) go!"GRPC_BINARY_LOG_FILTER" = go!"")
     (hhost : letI : GooseLocalGS etcdDistGF := atCtx L
       netutil.GetDefaultHost.spec (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩))
@@ -349,21 +349,21 @@ theorem Stage1.deployedRun (Addr : IProp etcdDistGF) [Persistent Addr] {lm : lea
 
 /-- No maintenance client: the address fact of `memberAddrD`. -/
 theorem Stage1.addr_plain : memberAddrD (GF := etcdDistGF) c d i ⊢
-    ∃ σ : NetSlotGS, grpcAddrAt (Gg := G) (π := π) (σ := σ) (d.members.getD i ⟨go!"", go!"", go!"", false, go!""⟩).client (Stage1.memberSvc c d i) := by
+    ∃ σ : NetSlotGS, grpcAddrAt (Gg := G) (π := π) (σ := σ) (d.members.getD i ⟨go!"", go!"", go!"", false, go!"", W64 0⟩).client (Stage1.memberSvc c d i) := by
   refine (withHealth_addr d noFloor (fun c a mid => etcdAddrAtW (Gg := G) (GF := etcdDistGF) a (c.view d.cfg.auth) none mid) c _ _).trans ?_
   unfold etcdAddrAtW; exact .rfl
 
 /-- A maintenance client. -/
 theorem Stage1.addr_maint (kf : w64 → Option GName) :
-    withHealth d kf (maintAddrAt (GF := etcdDistGF) (G := G) kf) c (d.members.getD i ⟨go!"", go!"", go!"", false, go!""⟩).client (memberIdD d i) ⊢
-    ∃ σ : NetSlotGS, grpcAddrAt (Gg := G) (π := π) (σ := σ) (d.members.getD i ⟨go!"", go!"", go!"", false, go!""⟩).client (Stage1.maintSvc c d i kf) := by
+    withHealth d kf (maintAddrAt (GF := etcdDistGF) (G := G) kf) c (d.members.getD i ⟨go!"", go!"", go!"", false, go!"", W64 0⟩).client (memberIdD d i) ⊢
+    ∃ σ : NetSlotGS, grpcAddrAt (Gg := G) (π := π) (σ := σ) (d.members.getD i ⟨go!"", go!"", go!"", false, go!"", W64 0⟩).client (Stage1.maintSvc c d i kf) := by
   refine (withHealth_addr d _ _ c _ _).trans ?_
   unfold maintAddrAt etcdAddrAtMaintW; exact .rfl
 
 /-- One voter and a backup client. -/
 theorem Stage1.addr_snapshot (kf : w64 → Option GName) (digest : List w8 → List w8) :
-    withHealth d kf (fun c a mid => snapshotAddrAt (GF := etcdDistGF) (G := G) kf c a mid digest) c (d.members.getD i ⟨go!"", go!"", go!"", false, go!""⟩).client (memberIdD d i) ⊢
-    ∃ σ : NetSlotGS, grpcAddrAt (Gg := G) (π := π) (σ := σ) (d.members.getD i ⟨go!"", go!"", go!"", false, go!""⟩).client (snapshotSvc kf c (memberIdD d i) digest) := by
+    withHealth d kf (fun c a mid => snapshotAddrAt (GF := etcdDistGF) (G := G) kf c a mid digest) c (d.members.getD i ⟨go!"", go!"", go!"", false, go!"", W64 0⟩).client (memberIdD d i) ⊢
+    ∃ σ : NetSlotGS, grpcAddrAt (Gg := G) (π := π) (σ := σ) (d.members.getD i ⟨go!"", go!"", go!"", false, go!"", W64 0⟩).client (snapshotSvc kf c (memberIdD d i) digest) := by
   refine (withHealth_addr d _ _ c _ _).trans ?_
   unfold snapshotAddrAt; exact .rfl
 

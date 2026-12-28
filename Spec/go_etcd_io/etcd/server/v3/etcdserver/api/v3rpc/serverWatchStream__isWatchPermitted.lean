@@ -47,7 +47,9 @@ request side's reasons, or, for the principal it gave (`AuthInfo{}` when none, o
 stream's context), `isOpPermitted`'s refusal at states no older than `n`, each error tied to its case
 (`auth.permRefusalFrom`). The anonymous principal's `ErrUserEmpty` covers a race with `AuthEnable`:
 `AuthInfoFromCtx` reads the flag `false` (`store.go:1073`), `isOpPermitted` then `true` (`store.go:864`),
-and a client with a valid token is refused (`nonissues/etcd-admin-check-authenable-race.md`). -/
+and a client with a valid token is refused (`nonissues/etcd-admin-check-authenable-race.md`).
+(#102 item 6, 2026-12-22) On an error, instead of `permWhy`, the auth store may be closed: the server has
+stopped (`auth.authStopped`). -/
 abbrev v3rpc.serverWatchStream.isWatchPermitted.spec : Prop :=
   ∀ (sws : Loc) (r : v3rpc.WRun GF) (Up : Nat → v3rpc.WatchReqM → IProp GF)
     (Dn : Nat → v3rpc.WatchRespM → IProp GF) (st : GoInterface) (ci : GoInterfaceOk) (tok : Option GoString)
@@ -69,8 +71,9 @@ abbrev v3rpc.serverWatchStream.isWatchPermitted.spec : Prop :=
         apply.classResFrom r.srv.E.authMode n info [(k, e, auth.PermType.read)] ∗
         □ (⌜r.srv.E.authMode.isOn = true⌝ →
           v3rpc.infoBoundT (srvTLSId r.srv.s) r.srv.E.authMode tok info)) ∗
-      (∀ _ : err ≠ GoInterface.nil, ∃ info,
-        permWhy r.srv.s r.srv.E.authMode n tok err info k e .read) }}
+      (∀ _ : err ≠ GoInterface.nil, (∃ info,
+        permWhy r.srv.s r.srv.E.authMode n tok err info k e .read) ∨
+        auth.authStopped r.srv.E.authMode err) }}
 
 end spec
 

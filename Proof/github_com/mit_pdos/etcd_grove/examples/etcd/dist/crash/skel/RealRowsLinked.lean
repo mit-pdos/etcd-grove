@@ -785,9 +785,10 @@ theorem create
 /-- I-R, I-W, I-B, I-S, I-CU, I-F. W09/W10: the start law (6) at this member. Its `BuiltR` is `builtRE a.seams`
 (the facade's one row at every disk state, member-start lead 8), so `start_of_E` uses the startup proof
 carried by that member. -/
-theorem start : Robust.MemberDiskI.start.law (ImgR.IB (member c d bl i a)) c d bl i (wt := false) := by
-  intro L γm ds lg _ _ _ hrb
-  apply etcd_dist.server.MainLogger.startBAt_of_off (hG := ⟨G, atCtx L⟩) (wt := false)
+theorem start {stop : Bool} :
+    Robust.MemberDiskI.start.law (ImgR.IB (member c d bl i a)) c d bl i (wt := false) (stop := stop) := by
+  intro L γm ds lg _ _ _ hrb high st _
+  apply etcd_dist.server.MainLogger.startBAt_of_off (hG := ⟨G, atCtx L⟩) (wt := false) (stop := st)
   exact start_of_E (member c d bl i a) a.seams (by intros; rfl) L γm ds lg _ _ hrb
 
 /-- I-F, I-B, I-S. D28: `ImgR.Specs.restTransferD` at this member on `RestDBw`. -/

@@ -30,7 +30,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.apply.Assumptions]
 theorem apply.authApplierV3.Txn.wp_proof
     (hTxn : apply.CheckTxnAuth.spec (GF := GF) (hG := hG)) :
     apply.authApplierV3.Txn.spec (GF := GF) (hG := hG) := by
-  intro E Ch c inner p r skip rq t log F Pre Q Post info
+  intro E Ch c inner p r skip rq t log F Pre Q Post info γh
   wp_start as ⟨#Hauth, #Hinner, Hpre, #HF, Htt⟩
   iunfold apply.authIs at Hauth
   icases Hauth with ⟨#Happ, ⟨%st, #Hasf, #Hst⟩, ⟨%le, #Hlef, #Hle⟩, -⟩
@@ -57,6 +57,7 @@ theorem apply.authApplierV3.Txn.wp_proof
   · ipureintro; intro h; cases h
   ihave Hu : lease.lessorUserW (mvcc.api.mvccLeases E.γ) T (mvcc.leaseItemsOf (mvcc.stateAfter log)) E.win $$ [Hu]
   · rw [← apply.lessorView_some]; iexact Hu
+  imod apply.authCheckOut_held E γh _ _ $$ [$Htt $HeI] with ⟨Htt, #HeI, -⟩
   ihave Hkv := Hkv $$ Hard Hu
   cases err with
   | ok e' =>
@@ -88,7 +89,7 @@ theorem apply.authApplierV3.Txn.wp_proof
   iunfold apply.chainResAny at Hres
   icases Hres with ⟨%info', Hres⟩
   ihave Hkv := apply.mPreRestAt_auth _ _ _ _ _ _ _ _ _ _ $$ Hkv
-  wp_apply HI $$ %r %skip %rq %t %log %F %Pre %Q %Post %info' [Htt Hkv Hres] as %resp %trace %err ⟨Hpost, Htrc, Htt⟩
+  wp_apply HI $$ %r %skip %rq %t %log %F %Pre %Q %Post %info' %γh [Htt Hkv Hres] as %resp %trace %err ⟨Hpost, Htrc, Htt⟩
   · iframe Htt
     iunfold apply.txnPre
     iframe #

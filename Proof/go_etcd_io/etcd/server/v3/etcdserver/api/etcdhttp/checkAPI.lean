@@ -4,7 +4,7 @@ Proof of `Spec/go_etcd_io/etcd/server/v3/etcdserver/api/etcdhttp/checkAPI.lean`.
 module
 
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.checkAPI
-public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__Range
+public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.checkRange
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__AuthStore
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.HealthRoot
 public import Proof.go_etcd_io.etcd.server.v3.auth.WhyDefs
@@ -42,7 +42,7 @@ abbrev etcdhttp.rangeErrPieces : List _root_.Perennial.fmt.Piece :=
   [.lit go!"RANGE ERROR:", .dir none _root_.Perennial.fmt.verb_s]
 
 theorem etcdhttp.checkAPI.wp_proof
-    (hRange : EtcdServer.Range.spec (GF := GF) (hG := hG))
+    (hCheck : etcdhttp.checkRange.spec (GF := GF) (hG := hG))
     (hAuthStore : EtcdServer.AuthStore.spec (GF := GF) (hG := hG))
     (hWithRoot : auth.authStore.WithRoot.spec (GF := GF) (hG := hG))
     (hWithRootOn : auth.authStore.WithRoot.specOn (GF := GF) (hG := hG))
@@ -54,14 +54,14 @@ theorem etcdhttp.checkAPI.wp_proof
     (hWarn : zap.Logger.Warn.spec (GF := GF) (hG := hG))
     (hDebug : zap.Logger.Debug.spec (GF := GF) (hG := hG)) :
     etcdhttp.checkAPI.spec (GF := GF) (hG := hG) := by
-  intro ctx lg s E ρ γr serializable c Q F
+  intro ctx lg s E ρ γr fl serializable γg nv c Q F
   wp_start as ⟨#Hlg, #Hs, #Hctx, Hcall, #Hdep, #HF⟩
   ihave #Hs' := Hs
   iunfold etcdhttp.healthReadSrv at Hs'
   icases Hs' with ⟨#Hreq, #Hrd, #Halb, -, -, -⟩
   ihave #Pauth : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth $$ []
   · iPkgInit
-  ihave ⟨%stl, #Hast, #HWR⟩ := etcdhttp.healthReadSrv_withRoot hWithRoot hWithRootOn s E ρ γr $$ []
+  ihave ⟨%stl, #Hast, #HWR⟩ := etcdhttp.healthReadSrv_withRoot hWithRoot hWithRootOn s E ρ γr fl $$ []
   · iframe #
   ihave %hon := isServerReadM_authOn _ s E γr $$ Hrd
   have hany : E.authMode ≠ .any := by obtain ⟨γa, h⟩ := hon; rw [h]; intro h'; cases h'
@@ -84,7 +84,7 @@ theorem etcdhttp.checkAPI.wp_proof
   wp_apply hAuthStore s (auth.authIface stl) $$ []
   · iframe #
   (try wp_auto)
-  ihave ⟨HRD, Hback⟩ := srvRdCall_rd s E γr c $$ Hcall
+  ihave ⟨HRD, Hback⟩ := etcdhttp.healthCall_rd s E γr c fl γg nv $$ Hcall
   wp_apply HWR $$ %ctx [HRD] as %rctx ⟨HRD, #Hrctx⟩
   · iframe HRD; iexact Hctx
   ihave Hcall := Hback $$ HRD
@@ -102,26 +102,14 @@ theorem etcdhttp.checkAPI.wp_proof
   · iframe #
   ihave #Hctx2 := etcdhttp.healthCtx_from rctx cctx' _ $$ [$Hrctx $Hcc $Hfrom]
   (try wp_auto)
-  imod etcdhttp.healthReqIs_alloc «$a1_ptr» _ serializable rfl $$ [$«$a1»] with ⟨#Hreqis, #HreqC⟩
-  imod (authPubLbM_zero (GF := GF) E.authMode) with #Hpub0
-  ihave ⟨⟨%cd1, #Hisc⟩, #Hlib, #Htr⟩ := etcdhttp.healthCtx_range cctx' $$ []
-  · iframe #
-  ihave ⟨%tok, #Htok⟩ := auth.ctxToken_of_libCtxOk cctx' $$ Hlib
-  ihave #HtokN : □ (⌜ρ.kv.au = true⌝ → auth.ctxToken (GoInterface.ok cctx') tok) $$ []
-  · iintro !> -; iexact Htok
-  wp_apply (hRange s E ρ γr c cctx' cd1 tok «$a1_ptr» (etcdhttp.healthOp serializable) none false Q F 0 hany)
-      $$ [Hcall] as %resp %err ⟨Hcall, Hout⟩
-  · iframe Hcall
-    iframe Hreq Hrd Halb Hpub0 Hisc Hlib HtokN Htr Hreqis HreqC HF
-    isplitl []; · iunfold traceutil.ownTraceOpt; itrivial
-    isplitl []; · ipureintro; exact etcdhttp.healthOp_sortTarget serializable
+  wp_apply hCheck cctx' s E ρ γr fl serializable γg nv c Q F $$ [$Hcall] as %err ⟨Hcall, #Hout⟩
+  · iframe Hs Hctx2 HF
     iExactEq Hdep; rfl
   (try wp_auto)
   wp_apply Hcancel
   (try wp_auto)
-  icases Hout with (⟨⟨%he, -⟩, -, Hok⟩ | ⟨⟨-, %he⟩, -, -, -, #Hw, -⟩)
+  icases Hout with (⟨%he, #Hok'⟩ | #He)
   · subst he
-    ihave #Hok' := etcdhttp.healthReadOk_of s E _ γr c F serializable resp Q $$ Hrd Hok
     (try wp_auto)
     wp_apply hDebug lg _ _ $$ []
     · iframe Hlg
@@ -130,8 +118,11 @@ theorem etcdhttp.checkAPI.wp_proof
     iframe Hcall
     ileft; iframe Hok'
     ipureintro; rfl
-  · imod etcdhttp.healthRead_err s E ρ γr 0 tok serializable err he $$ Hs Hw with #He
-    ihave %hb : ⌜serializable = false ∨ ρ.kv.au = true⌝ $$ []
+  · ihave %he : ⌜err ≠ GoInterface.nil⌝ $$ []
+    · iunfold etcdhttp.healthReadErr at He
+      icases He with ⟨%he, -⟩
+      ipureintro; exact he
+    ihave %hb : ⌜serializable = false ∨ fl = true⌝ $$ []
     · iunfold etcdhttp.healthReadErr at He
       icases He with ⟨-, (⟨%h, -⟩ | ⟨%h, -⟩)⟩ <;> ipureintro
       · exact Or.inl h
@@ -149,7 +140,7 @@ theorem etcdhttp.checkAPI.wp_proof
         [.method fun _ => True] _ (by fmt_encode) (by fmt_fits)) $$ [$Hsl] as %msg ⟨-, -, %hout⟩
     · iapply BigSepL2.bigSepL2_cons.2
       isplitl
-      · iapply etcdhttp.healthReadErr_isArg ρ.kv.au serializable ei
+      · iapply etcdhttp.healthReadErr_isArg fl serializable ei
         iframe Perr Pauth He
       · iapply BigSepL2.bigSepL2_nil.2; itrivial
     (try wp_auto)

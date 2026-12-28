@@ -53,7 +53,8 @@ variable [go_etcd_io.etcd.client.v3.Assumptions]
 
 /-- For etcd's installed chain, take `ics = [im]` for the metrics interceptor
 and `icW` for `newStreamInterceptor`. The handler uses levels 0 and 1 for
-backend reads, 2 for auth, 3 for the backend key and 4 for bemu. A rejection before the handler returns the empty send
+backend reads, 2 for auth and 4 for bemu and the share of the live flag, against which it holds a slot of the backend's
+shares (`isEpochSlots`). A rejection before the handler returns the empty send
 token, which rules out a nonempty successful response prefix. -/
 theorem run_etcdServer (ms lg s : Loc) (d : mvcc.KBReal) (dq : DFrac) (γp : WTNames)
     (A : v3rpc.KVAns GF) (cid mid : w64) (qo : Qp)
@@ -65,7 +66,7 @@ theorem run_etcdServer (ms lg s : Loc) (d : mvcc.KBReal) (dq : DFrac) (γp : WTN
           hashState h [] ∗ hashWriteFull h hashState ∗ hashSum h hashState digest }})
     (hdigest : ∀ bs, (digest bs).length = 32)
     (p aa : Loc) (E : apply.AEnv GF) (n : Nat)
-    (N : Namespace) (γ : GName) (HT : 6 ≤ threadBound GF)
+    (γs : EpochNames) (HT : 6 ≤ threadBound GF)
     (ics : List GoFunc) (icW : GoFunc)
     (uics : List GoFunc) (regs sregs : List (GoString × GoFunc × GoInterface))
     (q pw ql pc pa : Loc) (hregs : v3rpc.serverRegsOk q pw ql pc pa p regs sregs) :
@@ -85,7 +86,7 @@ theorem run_etcdServer (ms lg s : Loc) (d : mvcc.KBReal) (dq : DFrac) (γp : WTN
         srvStreamInterceptorsOk ics (ics.map fun _ => iprop(True)) ∗
         srvStreamInterceptorWOk icW (levelTok 0) ∗
         srvRevokeBuilt s E ∗ srvVerPool s E ∗
-        threadPool.isThreadPoolL N 3 γ (callResources E d dq qo) ⊢
+        isEpochSlots E.γlv γs (callResources E d dq qo) ⊢
     grpcServesEnt uics (ics ++ [icW]) regs sregs snapshotPath (snapshotEntry accept digest) := by
   refine BI.entails_trans ?_ (serves_snapshot uics (ics ++ [icW]) regs sregs accept digest p
     q pw ql pc pa hregs)
@@ -93,7 +94,7 @@ theorem run_etcdServer (ms lg s : Loc) (d : mvcc.KBReal) (dq : DFrac) (γp : WTN
     #Hreg, #Hams, #Haa, #Hlb, #Hics, #HicW, #Hbuilt, #Hvpool, #Hslots⟩
   ihave ⟨%_, %γa, -, #HaPool⟩ := srvRevokeBuilt_runPools s E $$ Hbuilt
   iunfold srvVerPool at Hvpool
-  icases Hvpool with ⟨%γv, #HvPool⟩
+  icases Hvpool with ⟨%γv, %γg, -, #HvPool⟩
   ihave Hnz := mappedErrorsNonzero_of_init $$ Hpkg
   iunfold mappedErrorsNonzero at Hnz
   ihave #Hnz := Hnz
@@ -115,21 +116,20 @@ theorem run_etcdServer (ms lg s : Loc) (d : mvcc.KBReal) (dq : DFrac) (γp : WTN
   isplit
   · iintro H0 %st' %ci' %cd' #Heq #Hw
     ihave #Hmd' := Heq $$ %md Hmd
-    let R := callResources E d dq qo
-    imod threadPool.borrowL N 3 γ R ⊤ (fun _ _ => CoPset.mem_full) $$ [Hslots H3] with ⟨Hb, Hl⟩
-    · iframe; iframe #
     let Ra : IProp GF := iprop(srvLeadTimeReader s ∗ E.RD)
-    let Rv : IProp GF := iprop(srvBemuReaderAt s E.γbe E.γlv ∗
-      dghostVar E.γlv (DFrac.own lvPoolShare) false)
+    let Rv : IProp GF := iprop((srvBemuReaderAt s E.γbe E.γlv ∗
+      dghostVar E.γlv (DFrac.own lvPoolShare) false) ∗ srvWgReaderAt s γg)
     imod threadPool.borrowL srvRevokeInnerN 2 γa Ra ⊤ (fun _ _ => CoPset.mem_full)
       $$ [HaPool H2] with ⟨Har, Hal⟩
     · iframe; iframe #
     imod threadPool.borrowL srvVerN 4 γv Rv ⊤ (fun _ _ => CoPset.mem_full)
       $$ [HvPool H4] with ⟨Hvr, Hvl⟩
     · iframe; iframe #
-    ihave Hboth : iprop(▷ (R ∗ Ra ∗ Rv)) $$ [Hb Har Hvr]
+    ihave Hboth : iprop(▷ (Ra ∗ Rv)) $$ [Har Hvr]
     · inext; iframe
-    imod lc_fupd_elim_later (E := ⊤) $$ Hlc Hboth with ⟨⟨Hrt, Hkey⟩, ⟨Hlt, Hrd⟩, Hbr, Hlv⟩
+    imod lc_fupd_elim_later (E := ⊤) $$ Hlc Hboth with ⟨⟨Hlt, Hrd⟩, ⟨Hbr, Hlv⟩, Hwg⟩
+    imod snapshot_slot_borrow E d dq qo γs $$ [Hlv] with ⟨⟨Hrt, Hkey⟩, Hsl⟩
+    · iframe Hslots Hlv
     ihave HR : access s E d dq E.RD $$ [Hbr Hkey Hrd]
     · unfold access; iframe
     iapply wp_fupd
@@ -139,14 +139,14 @@ theorem run_etcdServer (ms lg s : Loc) (d : mvcc.KBReal) (dq : DFrac) (γp : WTN
     · iframe H0 H1 Hrt HR Hmd' Hr Hs Ha; iframe #
     iunfold access at HR
     icases HR with ⟨Hbr, Hkey, Hrd⟩
+    imod snapshot_slot_giveBack E d dq qo γs $$ [Hrt Hkey Hsl] with Hlv
+    · unfold callResources; iframe Hslots Hrt Hkey Hsl
     imod threadPool.giveBackL srvVerN 4 γv Rv ⊤ (fun _ _ => CoPset.mem_full)
-      $$ [HvPool Hvl Hbr Hlv] with H4
-    · unfold Rv; iframe HvPool Hvl Hbr Hlv
+      $$ [HvPool Hvl Hbr Hlv Hwg] with H4
+    · unfold Rv; iframe HvPool Hvl Hbr Hlv Hwg
     imod threadPool.giveBackL srvRevokeInnerN 2 γa Ra ⊤ (fun _ _ => CoPset.mem_full)
       $$ [HaPool Hal Hlt Hrd] with H2
     · unfold Ra; iframe HaPool Hal Hlt Hrd
-    imod threadPool.giveBackL N 3 γ R ⊤ (fun _ _ => CoPset.mem_full) $$ [Hslots Hl Hrt Hkey] with H3
-    · unfold R callResources; iframe Hslots Hl Hrt Hkey
     imodintro
     iexists err
     isplitr

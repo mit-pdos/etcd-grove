@@ -492,7 +492,7 @@ theorem MemberDiskI.start_of_built (I : MemberDiskI etcdDistGF) (c : ClusterName
       (fun srv ρ E₀ γl => iprop(I.built γm ⟨fl, lc, nh, gs, th, cr⟩ ds srv ρ E₀ lg γn (memberIdD d i) lm γl ∗ monoListLbOwn ρ.kv.rlog high ∗
         authExpiryCap au ρ.kv))
       true lg γn (memberIdD d i) lm high (df.map (· (⟨fl, lc, nh, gs, th, cr⟩ : GooseLocalGS etcdDistGF))) pub wt := by
-    have h := hSt ⟨fl, lc, nh, gs, th, cr⟩ γm ds lg rfl h1 h2 hrb high
+    have h := hSt ⟨fl, lc, nh, gs, th, cr⟩ γm ds lg rfl h1 h2 hrb high false id
     subst hγn
     exact h
   have h7 := server.startBAt_start (GF := etcdDistGF) (hG := hG) au _ true lg γn (memberIdD d i) lm high _ pub wt
@@ -523,7 +523,7 @@ theorem memberStartedRow_runs (c : ClusterNames) (d : Deployment) (i : Nat) (lm 
   iunfold memberStartedRow at H
   icases H with ⟨%lg, %ρ, %E₀, %γl, -, -, Hup, ⟨#Hrd, -⟩, -⟩
   iunfold server.memberUpAt at Hup
-  icases Hup with ⟨%E, %cfg, %γw, -, -, -, -, -, #Hreq, -⟩
+  icases Hup with ⟨%E, %cfg, %γw, -, -, -, -, #Hreq, #Hrdr, -⟩
   iunfold isServerReqM at Hreq
   icases Hreq with ⟨⟨%v, #Hv⟩, -⟩
   iunfold srvReqFieldsAtM at Hv
@@ -538,6 +538,31 @@ theorem memberStartedRow_runs (c : ClusterNames) (d : Deployment) (i : Nat) (lm 
     iexact Hdc
   iexists v.memberID
   iexact Hmid
+
+/-- **A started server's `stopping` channel**, which `errHandler` reads (`embed.StartEtcd`'s `hU`; #102 item 6). -/
+theorem memberStartedRow_stopping (c : ClusterNames) (d : Deployment) (i : Nat) (lm : lease.Mode) (au withRaft : Bool)
+    (df : Option (Loc → apply.AEnv etcdDistGF → IProp etcdDistGF)) (pub wt : Bool) (L : GooseLocalGS etcdDistGF) (high : List EntryModel) (srv : Loc) :
+    letI : GooseLocalGS etcdDistGF := atCtx L;
+    letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
+    memberStartedRow c d i lm au withRaft df pub wt L high srv ⊢
+      memberStartedRow c d i lm au withRaft df pub wt L high srv ∗ embed.serverStopping (GF := etcdDistGF) (hG := hG) srv := by
+  letI : GooseLocalGS etcdDistGF := atCtx L
+  letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+  refine (BI.and_intro .rfl ?_).trans persistent_and_sep_mp
+  iintro H
+  iunfold memberStartedRow at H
+  icases H with ⟨%lg, %ρ, %E₀, %γl, -, -, Hup, -, -⟩
+  iunfold server.memberUpAt at Hup
+  icases Hup with ⟨%E, %cfg, %γw, -, -, -, -, #Hreq, #Hrdr, -⟩
+  iunfold isServerReadM at Hrdr
+  icases Hrdr with ⟨%v, #Hv⟩
+  iunfold srvReadFieldsAtM at Hv
+  icases Hv with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hst, #Hstc, -⟩
+  iunfold embed.serverStopping
+  iexists v.stopping
+  isplitr
+  · iexact Hst
+  iexact Hstc
 
 end member
 

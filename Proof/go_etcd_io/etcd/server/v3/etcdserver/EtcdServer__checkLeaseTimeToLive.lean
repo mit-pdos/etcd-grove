@@ -8,6 +8,7 @@ public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__checkLeaseTi
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__AuthInfoFromCtx
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__AuthStore
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.LeaseCheckLemmas
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.AuthDerive
 
 @[expose] public section
 
@@ -69,7 +70,7 @@ theorem EtcdServer.checkLeaseTimeToLive.wp_proof
     iapply HΦ
     iframe HRD Htok
     isplitl []
-    · iapply authApplyErrIs_nil
+    · iapply apply.authChkErrIs_nil
     iintro %_
     iframe Hrev
     iunfold leaseCheckFrom
@@ -88,7 +89,7 @@ theorem EtcdServer.checkLeaseTimeToLive.wp_proof
     iapply HΦ
     iframe HRD Htok
     isplitr
-    · iunfold authApplyErrIs; iframe Herr; iapply Hae; ipureintro; exact Hon
+    · iapply apply.authChkErrIs_of; iexact Herr0
     iintro %h; cases h
   (try wp_auto)
   iunfold authInfoOpt at Ha
@@ -102,6 +103,7 @@ theorem EtcdServer.checkLeaseTimeToLive.wp_proof
     · ihave Hai : (go_etcd_io.etcd.server.v3.auth.authInit : IProp GF) $$ []
       · iapply isPkgInit_access $$ Hap
       icases Hai with ⟨#HUEv, -⟩
+      iapply apply.authChkErrIs_of
       iapply apply.authErrVar_authApplyErrIs go_etcd_io.etcd.server.v3.auth.ErrUserEmpty
         (by simp [go_etcd_io.etcd.server.v3.auth.authErrMsgs]) _ $$ HUEv
       iexists eUE; iframe HUE; ipureintro; rfl
@@ -117,15 +119,17 @@ theorem EtcdServer.checkLeaseTimeToLive.wp_proof
   wp_apply (hAS s _) as -
   · iframe #
   (try wp_auto)
-  wp_apply HAdm $$ [$Hp $HRD] as %err2 ⟨-, HRD, #Herr2, #Hv⟩
+  wp_apply HAdm $$ [$Hp $HRD] as %err2 ⟨-, HRD, #Hck2⟩
+  ihave ⟨-, #Hn2, -⟩ := apply.authCheckOut_split _ _ _ $$ Hck2
   (try wp_auto)
   rcases err2 with e2 | _
   rotate_left
-  · (try wp_auto)
+  · ihave #Hv := Hn2 $$ %rfl
+    (try wp_auto)
     iapply HΦ
     iframe HRD Htok
     isplitl []
-    · iapply authApplyErrIs_nil
+    · iapply apply.authChkErrIs_nil
     iintro %_
     iframe Hrev
     iunfold leaseCheckFrom
@@ -164,7 +168,7 @@ theorem EtcdServer.checkLeaseTimeToLive.wp_proof
     iapply HΦ
     iframe HRD Htok
     isplitl []
-    · iapply authApplyErrIs_nil
+    · iapply apply.authChkErrIs_nil
     iintro %_
     iframe Hrev
     iunfold leaseCheckFrom
@@ -227,15 +231,17 @@ theorem EtcdServer.checkLeaseTimeToLive.wp_proof
     wp_apply (hAS s _) as -
     · iframe #
     (try wp_auto)
-    wp_apply HRng $$ [$Hp $Hb $Hre $HRD] as %err3 ⟨-, -, -, HRD, #Herr3, #Hv3⟩
+    wp_apply HRng $$ [$Hp $Hb $Hre $HRD] as %err3 ⟨-, -, -, HRD, #Hck3⟩
     · ipureintro
       have h1 := Hshort kx (List.mem_of_getElem? Hkx)
       rw [Hbl.1] at h1
       have h3 := Hbl.2
       unfold sint.nat at h1
       word
+    ihave ⟨#Herr3, #Hn3, -⟩ := apply.authCheckOut_split _ _ _ $$ Hck3
     cases err3 with
     | nil =>
+      ihave #Hv3 := Hn3 $$ %rfl
       (try wp_auto)
       wp_for_post
       iframe
@@ -261,7 +267,7 @@ theorem EtcdServer.checkLeaseTimeToLive.wp_proof
   iapply HΦ
   iframe HRD Htok
   isplitl []
-  · iapply authApplyErrIs_nil
+  · iapply apply.authChkErrIs_nil
   iintro %_
   iframe Hrev
   iunfold leaseCheckFrom

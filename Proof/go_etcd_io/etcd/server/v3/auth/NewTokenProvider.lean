@@ -2,7 +2,7 @@
 `NewTokenProvider`'s proof (the auth plan's E2g, 2026-10-25; until then an axiom at the trust
 boundary, unit N1): the options decomposed (`decomposeOpts`), then the token type's switch: the
 simple provider (`newTokenProviderSimple`, with its facts for the options `"simple"`), the JWT
-provider (`newTokenProviderJWT`, the trust boundary), the no-op provider for `""`, or the error
+provider (excluded by the premise), the no-op provider for `""`, or the error
 `ErrInvalidAuthOpts` (the package's fact: not nil).
 -/
 module
@@ -10,7 +10,6 @@ module
 public import Spec.go_etcd_io.etcd.server.v3.auth.NewTokenProvider
 public import Spec.go_etcd_io.etcd.server.v3.auth.decomposeOpts
 public import Spec.go_etcd_io.etcd.server.v3.auth.newTokenProviderSimple
-public import Spec.go_etcd_io.etcd.server.v3.auth.newTokenProviderJWT
 public import Spec.go_etcd_io.etcd.server.v3.auth.newTokenProviderNop
 public import Spec.go_uber_org.zap.Logger__Warn
 public import Spec.go_uber_org.zap.String
@@ -37,13 +36,12 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 theorem auth.NewTokenProvider.wp_proof
     (h_decomposeOpts : auth.decomposeOpts.spec (GF := GF) (hG := hG))
     (h_Simple : auth.newTokenProviderSimple.spec (GF := GF) (hG := hG))
-    (h_JWT : auth.newTokenProviderJWT.spec (GF := GF) (hG := hG))
     (h_Nop : auth.newTokenProviderNop.spec (GF := GF) (hG := hG))
     (h_Warn : zap.Logger.Warn.spec (GF := GF) (hG := hG))
     (h_String : zap.String.spec (GF := GF) (hG := hG))
     (h_Error : zap.Error.spec (GF := GF) (hG := hG)) :
     auth.NewTokenProvider.spec (GF := GF) (hG := hG) := by
-  intro lg opts iw ttl
+  intro lg opts iw ttl Hnj
   wp_start as #Hzl
   ihave Hai : (authInit : IProp GF) $$ []
   · iapply isPkgInit_access $$ Hpkg
@@ -103,16 +101,8 @@ theorem auth.NewTokenProvider.wp_proof
           ipureintro; exact ⟨rfl, rfl⟩
     · have Hno := Hns Htt Hif
       wp_if_destruct
-      · -- the JWT provider
-        wp_apply h_JWT lg m mm $$ [$Hm] as %p %err -
-        · iframe #
-        (try wp_auto)
-        iapply HΦ
-        isplitl []
-        · ipureintro; intro _; simp
-        ileft; isplitl []
-        · ipureintro; left; exact Hno
-        iintro -; iapply auth.tokenProviderOff_jwt
+      · -- the JWT provider: excluded
+        exact absurd (Htt.symm.trans (by first | rfl | assumption)) Hnj
       · wp_if_destruct
         · -- the no-op provider
           wp_apply h_Nop $$ [] as %p %err %Herr
@@ -168,13 +158,12 @@ theorem auth.NewTokenProvider.wp_proof
 theorem auth.NewTokenProvider.wp_proofAt
     (h_decomposeOpts : auth.decomposeOpts.spec (GF := GF) (hG := hG))
     (h_Simple : auth.newTokenProviderSimple.specAt (GF := GF) (hG := hG))
-    (h_JWT : auth.newTokenProviderJWT.spec (GF := GF) (hG := hG))
     (h_Nop : auth.newTokenProviderNop.spec (GF := GF) (hG := hG))
     (h_Warn : zap.Logger.Warn.spec (GF := GF) (hG := hG))
     (h_String : zap.String.spec (GF := GF) (hG := hG))
     (h_Error : zap.Error.spec (GF := GF) (hG := hG)) :
     auth.NewTokenProvider.specAt (GF := GF) (hG := hG) := by
-  intro lg opts iw ttl γt γf
+  intro lg opts iw ttl γt γf Hnj
   wp_start as ⟨#Hzl, Htok⟩
   ihave Hai : (authInit : IProp GF) $$ []
   · iapply isPkgInit_access $$ Hpkg
@@ -234,16 +223,8 @@ theorem auth.NewTokenProvider.wp_proofAt
           ipureintro; exact ⟨Hpnn, rfl, rfl⟩
     · have Hno := Hns Htt Hif
       wp_if_destruct
-      · -- the JWT provider
-        wp_apply h_JWT lg m mm $$ [$Hm] as %p %err -
-        · iframe #
-        (try wp_auto)
-        iapply HΦ
-        isplitl []
-        · ipureintro; intro _; simp
-        ileft; isplitl []
-        · ipureintro; left; exact Hno
-        iintro -; iapply auth.tokenProviderOff_jwt
+      · -- the JWT provider: excluded
+        exact absurd (Htt.symm.trans (by first | rfl | assumption)) Hnj
       · wp_if_destruct
         · -- the no-op provider
           wp_apply h_Nop $$ [] as %p %err %Herr

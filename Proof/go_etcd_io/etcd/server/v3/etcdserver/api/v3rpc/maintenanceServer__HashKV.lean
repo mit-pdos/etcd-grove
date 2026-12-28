@@ -61,13 +61,13 @@ theorem v3rpc.maintenanceServer.HashKV.wp_proof
     (hFill : v3rpc.header.fill.spec (GF := GF) (hG := hG))
     (hTog : v3rpc.togRPCError.spec (GF := GF) (hG := hG)) :
     v3rpc.maintenanceServer.HashKV.spec (GF := GF) := by
-  intro ms s A cid mid ctx r q ty v P F G
-  wp_start as ⟨#Hhs, #Hhdr, #Hq, Ht, HR, HP, Hcall⟩
+  intro ms s A cid mid ctx r q ty v L P F G
+  wp_start as ⟨#Hhs, #Hhdr, #Hq, HR, Ht, HP, Hcall⟩
   iunfold hashKVReqCells at Hq
   iunfold hashKVReqFields at Hq
   iunfold v3rpc.hashKVCallee at Hcall
   (try wp_auto)
-  wp_apply Hcall $$ [$Ht $HR $HP] as %kh %cur %err ⟨Ht, HR, #He, Hres⟩
+  wp_apply Hcall $$ [$HR $Ht $HP] as %kh %cur %err ⟨HR, Ht, #He, Hres⟩
   (try wp_auto)
   cases err with
   | ok ei =>

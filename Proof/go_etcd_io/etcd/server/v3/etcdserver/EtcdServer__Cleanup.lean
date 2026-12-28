@@ -32,7 +32,7 @@ theorem EtcdServer.Cleanup.wp_proof
     (Hp : mvcc.api.persistent.law (GF := GF)) (hsh : mvcc.api.shapes.law (GF := GF))
     (hBC : backend.backend.Close.spec (GF := GF) (hG := hG)) :
     EtcdServer.Cleanup.spec (GF := GF) (hG := hG) := by
-  intro s lp kv γ q Pkm stl K γbe γlv d dq W Pk Pr HkB Pkh Sv cp X Y tg
+  intro s lp kv γ q Pkm stl K K' Z γbe γlv d dq W Pk Pr HkB Pkh Sv cp X Y tg
   haveI := Hp.1
   wp_start as ⟨#Hlf, Hstop, #Hkvf, #Hws, Hmo, Hrds, Hmb, #Hauf, #HaC, Htpa, Hbr, Hbe, Hγbe, Hlv, #Hb,
     #Hsc, Hopen, HX, #Hreq, #Hcpf, #Hcpok⟩
@@ -60,7 +60,7 @@ theorem EtcdServer.Cleanup.wp_proof
   ihave #Hapkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth $$ []
   · iPkgInit
   iunfold authCloser at HaC
-  wp_apply HaC $$ [$Hapkg $Htpa] as %aerr ⟨-, Htpa⟩
+  wp_apply HaC $$ [$Hapkg $Htpa] as %aerr ⟨-, HK⟩
   (try wp_auto)
   -- `s.bemu.Lock(); s.be.Close(); s.bemu.Unlock()`: the lock's invariant kept whole (the apply
   -- side's half of `s.be` reads it)
@@ -83,16 +83,16 @@ theorem EtcdServer.Cleanup.wp_proof
     cases Hf
   ihave HoB : backend.bOpen d.γB backend.rdOpen $$ [Hop1]
   · iExactEq Hop1; rw [bemuP_QpMul_one, hγ]
-  imod Hopen $$ [Hcl Hrds Hmb HoB] with ⟨Hopen, Hmb⟩
-  · iframe Hcl Hrds Hmb HoB
+  -- the live flag `true` for good (`bemuP`'s closed case at the unlock), for the census
+  imod dghostVar_update true γlv false $$ Hlv with Hlv
+  imod dghostVar_persist γlv 1 true $$ Hlv with #Hlv
+  imod Hopen $$ [HK Hcl Hrds Hmb HoB] with ⟨Hopen, Hmb, HZ⟩
+  · iframe HK Hlv Hcl Hrds Hmb HoB
   ihave #Hbpkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend $$ []
   · iPkgInit
   wp_apply (hBC d.γB d.P W Pk Pkh Sv Pr HkB d.be X Y tg) $$ [$Hopen $HX] as %berr ⟨HY, %D, Hsv, Hres⟩
   · iframe #
   (try wp_auto)
-  -- the backend closed: the live flag `true` for good, `bemuP`'s closed case
-  imod dghostVar_update true γlv false $$ Hlv with Hlv
-  imod dghostVar_persist γlv 1 true $$ Hlv with #Hlv
   wp_apply sync.RWMutex.wp_Unlock $$ [$Hbl Hbe1 Hg1] as Hbr
   · iframe #; inext
     iunfold bemuP
@@ -107,7 +107,7 @@ theorem EtcdServer.Cleanup.wp_proof
     (try wp_auto)
     iapply HΦ
     iunfold srvBemuReaderAt
-    iframe Htpa Hmb Hbr Hbe Hγbe
+    iframe HZ Hmb Hbr Hbe Hγbe
     isplitl [HY]
     · iexact HY
     iexists D
@@ -127,7 +127,7 @@ theorem EtcdServer.Cleanup.wp_proof
   (try wp_auto)
   iapply HΦ
   iunfold srvBemuReaderAt
-  iframe Htpa Hmb Hbr Hbe Hγbe
+  iframe HZ Hmb Hbr Hbe Hγbe
   isplitl [HY]
   · iexact HY
   iexists D

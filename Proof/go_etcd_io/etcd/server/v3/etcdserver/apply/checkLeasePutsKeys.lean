@@ -5,6 +5,7 @@ module
 
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.apply.checkLeasePutsKeys
 public import Spec.go_etcd_io.etcd.server.v3.lease.Lease__Keys
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.AuthDerive
 
 @[expose] public section
 
@@ -72,12 +73,14 @@ theorem apply.checkLeasePutsKeys.wp_proof (hK : lease.Lease.Keys.spec (GF := GF)
   icases Hst with ⟨%sti, %Hsti, #HPut, -, -, #HAdmin, -⟩
   subst Hsti
   wp_auto
-  wp_apply HAdmin $$ [$Hai $Hrd] as %err ⟨Hai, Hrd, #HeI1, %Hoff, #Hadm⟩
+  wp_apply HAdmin $$ [$Hai $Hrd] as %err ⟨Hai, Hrd, %Hoff, #Hck1⟩
+  ihave ⟨#HeI1, #Hn1, -⟩ := apply.authCheckOut_split _ _ _ $$ Hck1
   cases err with
   | nil =>
+    ihave #Hadm := Hn1 $$ %rfl
     wp_auto
     iapply HΦ; iframe Hai Hrd Hv; isplitl []
-    · iapply authApplyErrIs_nil
+    · iapply apply.authChkErrIs_nil
     isplitl []
     · ipureintro; intro _; rfl
     iintro %_
@@ -128,15 +131,17 @@ theorem apply.checkLeasePutsKeys.wp_proof (hK : lease.Lease.Keys.spec (GF := GF)
     · iframe; ipureintro; exact Hkx
     wp_apply wp_string_to_bytes kx as %bsl ⟨Hb, -⟩
     ihave %Hbl := ownSlice_len _ _ _ $$ Hb
-    wp_apply HPut $$ [$Hai $Hb $Hrd] as %err ⟨Hai, -, Hrd, #HeI2, -, #Hv2⟩
+    wp_apply HPut $$ [$Hai $Hb $Hrd] as %err ⟨Hai, -, Hrd, -, #Hck2⟩
     · ipureintro
       have h1 := Hksb kx (List.mem_of_getElem? Hkx)
       rw [Hbl.1] at h1
       have h3 := Hbl.2
       unfold sint.nat at h1
       word
+    ihave ⟨#HeI2, #Hn2, -⟩ := apply.authCheckOut_split _ _ _ $$ Hck2
     cases err with
     | nil =>
+      ihave #Hv2 := Hn2 $$ %rfl
       wp_auto
       wp_for_post
       iframe
@@ -154,12 +159,12 @@ theorem apply.checkLeasePutsKeys.wp_proof (hK : lease.Lease.Keys.spec (GF := GF)
       wp_auto
       wp_for_post
       iapply HΦ; iframe Hai Hrd Hv; isplitl []
-      · first | iexact HeI1 | iexact HeI2 | iexact HeI3 | iexact HeI4 | iapply applyErrIs_nil
+      · first | iexact HeI1 | iexact HeI2 | iexact HeI3 | iexact HeI4 | iapply apply.authChkErrIs_nil
       isplitl []
       · ipureintro; intro h; cases Hoff h
       · iintro %h; cases h
   iapply HΦ; iframe Hai Hrd Hv; isplitl []
-  · iapply authApplyErrIs_nil
+  · iapply apply.authChkErrIs_nil
   isplitl []
   · ipureintro; intro _; rfl
   iintro %_

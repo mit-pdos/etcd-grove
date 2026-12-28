@@ -6,6 +6,7 @@ goroutines share and starts `run`. Lean-first (the request path's unit 4c, 2026-
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvStart
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvServe
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.StartOn
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.RunOn
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ReqOn
@@ -89,7 +90,11 @@ abbrev EtcdServer.start.spec (lent : Option (SrvLent GF) := none)
       srvStarted s γr ρ Er.RQ (kvStM γr.kv.au γr.kv) ∗
       ∃ (γp : WTNames) (γg : GoNames), srvWTPool E γp ∗
         dghostVar γp.reg DFrac.discard (some γg.run) ∗ srvWTMon γp ∗ srvWgReaderAt s γg ∗
-        ∃ dd : GoString, srvStopRightG s E ρ dd (srvStopImgL IL lent ρ γn dd)
+        -- (#102 item 6, C0, 2026-12-22) the two hash monitors' store readers
+        srvMonTicket E γg ∗ srvMonTicket E γg ∗
+        -- (#102 item 6, 2026-12-27) the requests' readers, `run`'s to collect, and their slots of `wgMu`
+        srvServeTickets s E γg ∗
+        ∃ dd : GoString, srvStopRightG s γg E ρ dd (srvStopImgL IL lent ρ γn dd)
           (srvStopReqK (lent.isNone && K) s E ρ dd γn.wal.stop) }}
 
 end spec

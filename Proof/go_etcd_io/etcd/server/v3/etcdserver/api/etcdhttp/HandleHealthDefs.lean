@@ -42,7 +42,7 @@ def etcdhttp.readyzPaths : List GoString := [go!"/readyz", go!"/readyz/data_corr
   go!"/readyz/linearizable_read", go!"/readyz/non_learner"]
 
 /-- The endpoints that make a serializable read and no other check that can fail: they never answer `503` with auth
-off (the backend open). -/
+off, of a server that is never stopped. -/
 def etcdhttp.healthSerPaths : List GoString := [go!"/livez", go!"/livez/serializable_read",
   go!"/readyz/serializable_read"]
 
@@ -68,7 +68,8 @@ says nothing. -/
 def etcdhttp.healthLin (Fr : GName → IProp GF) (γk : GName) (b : Bool) : IProp GF :=
   if b then Fr γk else iprop(True)
 
-/-- The outcome facts of a check that can fail only with auth on (`au`); its success says nothing more. -/
+/-- The outcome facts of a check that can fail only at `au`: with auth on, or on a server that may be stopped
+(`healthReadSrv`'s `fl`); its success says nothing more. -/
 def etcdhttp.healthSure (au : Bool) (_ : GName) (b : Bool) : IProp GF :=
   if b || au then iprop(True) else iprop(False)
 
@@ -90,20 +91,21 @@ instance etcdhttp.healthFreshAt_persistent (E : apply.AEnv GF) (γr : ReadNames)
     Persistent (etcdhttp.healthFreshAt E γr c Fr) := by
   unfold etcdhttp.healthFreshAt; infer_instance
 
-/-- **The server `s` the health endpoints check** (persistent): its read views, in either auth mode (`healthReadSrv`, which
-relies on the backend being open while requests are served), no `CORRUPT` alarm ever raised (`/readyz`'s `data_corruption` check
+/-- **The server `s` the health endpoints check** (persistent): its read views, in either auth mode, and whether a
+serializable read of it may fail (`fl`: `healthReadSrv`), no `CORRUPT` alarm ever raised (`/readyz`'s `data_corruption` check
 fails only on one, `api/etcdhttp/health.go:251`; a `NOSPACE` one makes `/health` answer `503`, `:183-198`), its leader's cell, and a cluster of
 voters only. -/
-def etcdhttp.healthSrv (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) : IProp GF :=
-  iprop(etcdhttp.healthReadSrv s E ρ γr ∗ etcdhttp.srvAlarmsP s CorruptionCheck.clean ∗ srvLeadInv s ∗
+def etcdhttp.healthSrv (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (fl : Bool) : IProp GF :=
+  iprop(etcdhttp.healthReadSrv s E ρ γr fl ∗ etcdhttp.srvAlarmsP s CorruptionCheck.clean ∗ srvLeadInv s ∗
     ∃ cl : Loc, srvClusterAddr s ↦□ cl ∗ membership.isRaftCluster cl)
 
-instance etcdhttp.healthSrv_persistent (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) :
-    Persistent (etcdhttp.healthSrv s E ρ γr) := by
+instance etcdhttp.healthSrv_persistent (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (fl : Bool) :
+    Persistent (etcdhttp.healthSrv s E ρ γr fl) := by
   unfold etcdhttp.healthSrv; infer_instance
 
-/-- **The protocol `P` admits every health endpoint's answers**, in the auth mode `au`: `200` of a linearizable one only
-with `Fr` of the request's ticket; `503` only of a linearizable one or, with auth on, of one that reads. -/
+/-- **The protocol `P` admits every health endpoint's answers**: `200` of a linearizable one only with `Fr` of the
+request's ticket; `503` only of a linearizable one or, at `au` (`healthReadSrv`'s `fl`: with auth on, or of a server that
+may be stopped), of one that reads. -/
 structure etcdhttp.healthAddrOk (P : http.Proto GF) (au : Bool) (Fr : GName → IProp GF) : Prop where
   lin : ∀ p ∈ etcdhttp.healthLinPaths, etcdhttp.healthProtoOk P p (etcdhttp.healthLin Fr)
   ser : ∀ p ∈ etcdhttp.healthSerPaths, etcdhttp.healthProtoOk P p (etcdhttp.healthSure au)
@@ -156,16 +158,17 @@ theorem etcdhttp.healthAll_readyz (au : Bool) (Fr : GName → IProp GF) (S : GoS
 
 /-- A registered serializable `readCheck` can fail only with auth on. -/
 theorem etcdhttp.healthCheckOk_serializable (au : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (c0 : w64)
+    (γg : GoNames) (nv : Bool)
     (f : GoFunc) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.errors ∗
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ∗
-    (□ ∀ (ctx : GoInterfaceOk) (c : w64) (Q : List EntryModel → IProp GF) (F : mvcc.Log),
-        {{ etcdhttp.healthCtx ctx ∗ srvRdCall s E γr c ∗ kvDep γr.kv Q ∗ srvApi.kvLogLb E.γs F }}
+    (□ ∀ (ctx : GoInterfaceOk) (γg : GoNames) (nv : Bool) (c : w64) (Q : List EntryModel → IProp GF) (F : mvcc.Log),
+        {{ etcdhttp.healthCtx ctx ∗ etcdhttp.healthCall s E γr c au γg nv ∗ kvDep γr.kv Q ∗ srvApi.kvLogLb E.γs F }}
           (App (Val #f) (Val #(GoInterface.ok ctx)))
-        {{ (err : GoInterface), RET #err; srvRdCall s E γr c ∗
+        {{ (err : GoInterface), RET #err; etcdhttp.healthCall s E γr c au γg nv ∗
             ((⌜err = GoInterface.nil⌝ ∗ etcdhttp.healthReadOk E γr c F Q true) ∨
               etcdhttp.healthReadErr au true err) }}) ⊢
-      etcdhttp.healthCheckOk (srvRdCall s E γr c0) (etcdhttp.healthSure au) f := by
+      etcdhttp.healthCheckOk (etcdhttp.healthCall s E γr c0 au γg nv) (etcdhttp.healthSure au) f := by
   iintro ⟨#Perr, #Pauth, #Hf⟩
   unfold etcdhttp.healthCheckOk
   iintro !> %γk %ctx %Φ Hlc #Hctx Hcall HΦ
@@ -173,7 +176,7 @@ theorem etcdhttp.healthCheckOk_serializable (au : Bool) (s : Loc) (E : apply.AEn
   imod (v3rpc.kvLogLb_nil (GF := GF) E.γs) with #HF
   imodintro
   ihave #Hc := etcdhttp.healthCtx_of_srvReq ctx $$ Hctx
-  iapply Hf $$ %ctx %c0 %(fun _ => iprop(True)) %([] : mvcc.Log) %_ [Hcall] [HΦ]
+  iapply Hf $$ %ctx %γg %nv %c0 %(fun _ => iprop(True)) %([] : mvcc.Log) %_ [Hcall] [HΦ]
   · iframe Hc Hcall HF
     iunfold kvDep; iright; ipureintro; rfl
   inext
@@ -204,17 +207,18 @@ theorem etcdhttp.healthCheckOk_serializable (au : Bool) (s : Loc) (E : apply.AEn
 
 /-- A registered linearizable `readCheck`. -/
 theorem etcdhttp.healthCheckOk_linearizable (au : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (c0 : w64)
+    (γg : GoNames) (nv : Bool)
     (Fr : GName → IProp GF) (f : GoFunc) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.errors ∗
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ∗
     etcdhttp.healthFreshAt E γr c0 Fr ∗
-    (□ ∀ (ctx : GoInterfaceOk) (c : w64) (Q : List EntryModel → IProp GF) (F : mvcc.Log),
-        {{ etcdhttp.healthCtx ctx ∗ srvRdCall s E γr c ∗ kvDep γr.kv Q ∗ srvApi.kvLogLb E.γs F }}
+    (□ ∀ (ctx : GoInterfaceOk) (γg : GoNames) (nv : Bool) (c : w64) (Q : List EntryModel → IProp GF) (F : mvcc.Log),
+        {{ etcdhttp.healthCtx ctx ∗ etcdhttp.healthCall s E γr c au γg nv ∗ kvDep γr.kv Q ∗ srvApi.kvLogLb E.γs F }}
           (App (Val #f) (Val #(GoInterface.ok ctx)))
-        {{ (err : GoInterface), RET #err; srvRdCall s E γr c ∗
+        {{ (err : GoInterface), RET #err; etcdhttp.healthCall s E γr c au γg nv ∗
             ((⌜err = GoInterface.nil⌝ ∗ etcdhttp.healthReadOk E γr c F Q false) ∨
               etcdhttp.healthReadErr au false err) }}) ⊢
-      etcdhttp.healthCheckOk (srvRdCall s E γr c0) (etcdhttp.healthLin Fr) f := by
+      etcdhttp.healthCheckOk (etcdhttp.healthCall s E γr c0 au γg nv) (etcdhttp.healthLin Fr) f := by
   iintro ⟨#Perr, #Pauth, #Hfr, #Hf⟩
   unfold etcdhttp.healthCheckOk
   iintro !> %γk %ctx %Φ Hlc #Hctx Hcall HΦ
@@ -226,7 +230,7 @@ theorem etcdhttp.healthCheckOk_linearizable (au : Bool) (s : Loc) (E : apply.AEn
   isplitl [Hx]; · iexact Hx
   iintro ⟨%Q, %F, #Hd, #HF, #Hd2⟩
   iapply wp_ncfupd_post _ _ rfl
-  iapply Hf $$ %ctx %c0 %Q %F %_ [Hcall] [HΦ]
+  iapply Hf $$ %ctx %γg %nv %c0 %Q %F %_ [Hcall] [HΦ]
   · iframe Hc Hcall HF; iexact Hd
   inext
   iintro %err ⟨Hcall, H⟩

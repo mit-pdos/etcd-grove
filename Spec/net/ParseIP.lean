@@ -1,5 +1,6 @@
 /-
-`net.ParseIP(s)` (`net/ip.go:531`, go1.27.3) of a canonical dotted IPv4 address: an address, not nil. (real start-up,
+`net.ParseIP(s)` (`net/ip.go:531`, go1.27.3) of a canonical dotted IPv4 address: the 16-byte form
+(`::ffff:b`, `V4.in6`) of the four bytes `b` it is the text of, in a new slice, not nil. (real start-up,
 2026-12-24)
 
 Proved in `Net/Proof/net/ParseIP.lean` over the bodies of `parseIP` and `net/netip`'s `ParseAddr` (translated since
@@ -9,6 +10,7 @@ module
 
 public import Net.Proof.net.Base
 public import Proof.go_etcd_io.etcd.pkg.v3.netutil.HostDefs
+public import Proof.net.netip.V4Text
 
 @[expose] public section
 
@@ -31,7 +33,7 @@ abbrev ParseIP.spec : Prop :=
   ∀ (s : GoString), EtcdGrove.netutil.ipv4Host s →
   {{ isPkgInit (PROP := IProp GF) pkg_id.net }}
     (App (Val (@! net.ParseIP)) (Val #s))
-  {{ (ip : GoSlice), RET #ip; ⌜ip ≠ slice.nil⌝ }}
+  {{ (ip : GoSlice) (b : net.netip.V4), RET #ip; ip ↦* b.in6 ∗ ⌜ip ≠ slice.nil ∧ b.text = s⌝ }}
 
 end spec
 

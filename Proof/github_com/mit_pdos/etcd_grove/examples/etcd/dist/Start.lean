@@ -187,7 +187,8 @@ variable {GF : BundledGFunctors} [Gg : GooseGlobalGS .hasLC GF] [π : NetProtoGS
 machines (`orchShareF d (W64 j)` for `j < 2 ^ 63`). -/
 def orchAt (d : Deployment) (j : Nat) : IProp GF :=
   match d.workloads[j]?, d.nodes[j]? with
-  | some w, some ns => wlShareH (Gg := Gg) w (d.members.map Member.client) (d.members.map Member.health) ns
+  | some w, some ns => wlShareH (Gg := Gg) w (d.members.map Member.client) (d.members.map Member.health)
+        (d.members.map Member.mayStop) ns
   | _, _ => iprop(True)
 
 /-- **Client machine `n`'s share**: its `wlNodeShare` at its index `c` in its workload, its address, and the
@@ -208,7 +209,8 @@ def startShares (d : Deployment) (boot : List LogEntry) (i : Nat) : IProp GF :=
 theorem orchAt_eq {d : Deployment} {j : Nat} {w : Workload} {ns : List GoString}
     (hw : d.workloads[j]? = some w) (hns : d.nodes[j]? = some ns) :
     orchAt (Gg := Gg) d j =
-      wlShareH (Gg := Gg) w (d.members.map Member.client) (d.members.map Member.health) ns := by
+      wlShareH (Gg := Gg) w (d.members.map Member.client) (d.members.map Member.health)
+        (d.members.map Member.mayStop) ns := by
   unfold orchAt; rw [hw, hns]
 
 theorem nodeAt_eq {d : Deployment} {n : Nat} {w : Workload} {c : Nat} {a : GoString}
@@ -257,7 +259,8 @@ theorem startShares_node {d : Deployment} {boot : List LogEntry} (n : Nat) :
 theorem startShares_orch' {d : Deployment} (Hd : d.WellFormed) {boot : List LogEntry} {j : Nat} {w : Workload}
     (hw : d.workloads[j]? = some w) : ∃ ns, d.nodes[j]? = some ns ∧
       startShares (Gg := Gg) d boot (d.members.length + j) =
-        wlShareH (Gg := Gg) w (d.members.map Member.client) (d.members.map Member.health) ns := by
+        wlShareH (Gg := Gg) w (d.members.map Member.client) (d.members.map Member.health)
+        (d.members.map Member.mayStop) ns := by
   have hj : j < d.workloads.length := (List.getElem?_eq_some_iff.1 hw).1
   have hjn : j < d.nodes.length := by rw [wellFormed_nodes_length Hd]; exact hj
   refine ⟨d.nodes[j], List.getElem?_eq_getElem hjn, ?_⟩
@@ -752,10 +755,11 @@ instance maintCalls_persistent (d : Deployment) : Persistent (maintCalls (Gg := 
   unfold maintCalls; infer_instance
 
 /-- **What the health workload (kind 17) needs of the members' addresses**, at the KV `γk` (persistent; vacuous without
-it): every member's client endpoint and health address at one floor. -/
+it): every member's client endpoint and health address at one floor, and the checks that never answer `503` there. -/
 def healthCalls (d : Deployment) (γk : KVNames) : IProp GF :=
   iprop(□ (⌜∃ w ∈ d.workloads, w.kind = W64 17⌝ →
-    [∗list] ep;hep ∈ d.members.map Member.client;d.members.map Member.health, healthPeer (Gg := Gg) γk ep hep))
+    ([∗list] ep;hep ∈ d.members.map Member.client;d.members.map Member.health, healthPeer (Gg := Gg) γk ep hep) ∗
+    [∗list] hep;st ∈ d.members.map Member.health;d.members.map Member.mayStop, healthLocalAt (Gg := Gg) hep st))
 
 instance healthCalls_persistent (d : Deployment) (γk : KVNames) : Persistent (healthCalls (Gg := Gg) d γk) := by
   unfold healthCalls; infer_instance

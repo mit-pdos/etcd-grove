@@ -7,18 +7,14 @@ Lean-first (no Rocq counterpart).
 
 * raft (`srvServeRes γn τ`): the token framed (`etcdhttp.peerLend_raft`);
 * lease (`levelTok 0`): the token's level 0 (`etcdhttp.peerLend_lease`);
-* hashKV (`levelTok 0 ∗ mvccReaders E.γ 1`): level 0, and the store token of the gRPC run pool's item (level 3,
-  `threadPool.borrowL`), the item's other two parts kept under the later the borrow gives
-  (`etcdhttp.peerLend_hkv`; `mvccReaders` is timeless by mvcc's `persistent.law`);
-* downgrade (`srvReadReader s γr`), version (a backend reader, live flag share and level 0 token): **only under a later**
-  (`etcdhttp.peerLend_dgL`, `etcdhttp.peerLend_verLive`, at `▷ X`). The run pool's item is not timeless (the two
-  reader slots are `sync.ownRWMutex`, which holds the lock's invariant), `borrowL` gives `▷ R`, and nothing in a
-  request's `handlerFor` contract (no later credit, unlike grpc's run contract, which has `£ 1`) strips it
-  before the route's handler runs. So these two routes are lent at `▷ X`, and their route specs are stated at the
-  need `▷ X` (h39, 2026-12-05, coordinator-E #85 7432141209: `EtcdServer.DowngradeEnabledHandler.spec` and the
-  axiom's `etcdhttp.versionHandler.specRaft`), true of Go since a handler takes a step, the call, before it reads `X`.
-* `etcdhttp.giveBackL_later`: `threadPool.giveBackL` for a copy under a later (the pool's invariant holds its
-  copies under a later anyway). A fact of Perennial's `isThreadPoolL` (`notes/perennial-changes.md`).
+* the routes that read the server (hashKV, leases, downgrade, version): parts of one loan (`etcdhttp.peerLoan`), levels 0
+  and 5 of the token and what its levels 3 and 4 borrow from the member's pools (`etcdhttp.peerLend_pools`,
+  `srvReqPools_borrow`), at either kind of member: one that never stops, or one that may, whose routes then attach to it to
+  read the store (#102 item 6, 2026-12-27). **Only under a later**: the pools' items are not timeless (the reader slots are
+  `sync.ownRWMutex`, which holds the lock's invariant), `borrowL` gives `▷ R`, and nothing in a request's `handlerFor`
+  contract (no later credit, unlike grpc's run contract, which has `£ 1`) strips it before the route's handler runs. So
+  the route specs are stated at the need `▷ X` (h39, 2026-12-05, coordinator-E #85 7432141209), true of Go since a
+  handler takes a step, the call, before it reads `X`.
 -/
 module
 
@@ -27,6 +23,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.PeerServeOk
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.PeerHandlerDefs
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvRaftHandler
 public import Perennial.Proof.ThreadPool
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ReqPoolLend
 
 @[expose] public section
 
@@ -39,47 +36,20 @@ namespace EtcdGrove
 
 open Iris Iris.BI Iris.ProofMode go_etcd_io.etcd.server.v3.etcdserver
 
-section pool
-variable [GooseExts] [GooseSemantics] [GooseInterp]
-variable [GoGlobalContext]
-variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
-
-/-- **Give a borrowed copy back from under a later** (`threadPool.giveBackL`, for `▷ R`: the pool's invariant
-keeps its copies under the invariant's later). -/
-theorem etcdhttp.giveBackL_later (N : Namespace) (l : Nat) (γ : GName) (R : IProp GF) (E : CoPset)
-    (HN : ↑N ⊆ E) :
-    threadPool.isThreadPoolL N l γ R ∗ threadPool.ownThreadLoan γ ∗ ▷ R ⊢ |={E}=> levelTok l := by
-  iintro ⟨#Hinv, Hloan, HR⟩
-  unfold threadPool.isThreadPoolL threadPool.ownThreadLoan
-  iinv Hinv with Hi Hclose
-  unfold threadPool.poolInvL
-  icases Hi with ⟨%b, %m, >Hauth, >Htoks, HRs, >%Hle⟩
-  icombine Hauth Hloan gives %Hb
-  obtain ⟨b', rfl⟩ : ∃ b', b = b' + 1 := ⟨b - 1, by omega⟩
-  imod ownTokAuth_delete_S γ b' $$ Hauth Hloan with Hauth
-  icases (levelToks_add l b' 1).1 $$ Htoks with ⟨Htoks, Htok⟩
-  imod Hclose $$ [Hauth Htoks HR HRs] with _
-  · inext
-    iexists b', m + 1
-    simp only [List.replicate]
-    iframe
-    ipureintro; omega
-  imodintro
-  iexact Htok
-
-end pool
-
 section levels
 variable {GF : BundledGFunctors} [AllG GF] [hT : ThreadGS GF]
 
-/-- Levels 0 to 3 of a thread token, and the rest (`4 ≤ T`). -/
-theorem etcdhttp.threadTok_levels0123 (HT : 4 ≤ hT.threadBound) :
+/-- Levels 0 to 5 of a thread token, and the rest (`6 ≤ T`). -/
+theorem etcdhttp.threadTok_levels05 (HT : 6 ≤ hT.threadBound) :
     threadTok (GF := GF) ⊣⊢
-      levelTok 0 ∗ levelTok 1 ∗ levelTok 2 ∗ levelTok 3 ∗ threadTokFrom 4 := by
+      levelTok 0 ∗ levelTok 1 ∗ levelTok 2 ∗ (levelTok 3 ∗ levelTok 4) ∗ levelTok 5 ∗ threadTokFrom 6 := by
   refine (threadTokFrom_succ 0 (by omega)).trans ?_
   refine sep_congr .rfl ((threadTokFrom_succ 1 (by omega)).trans ?_)
   refine sep_congr .rfl ((threadTokFrom_succ 2 (by omega)).trans ?_)
-  exact sep_congr .rfl (threadTokFrom_succ 3 (by omega))
+  refine sep_congr .rfl ((threadTokFrom_succ 3 (by omega)).trans ?_)
+  refine (sep_congr .rfl ((threadTokFrom_succ 4 (by omega)).trans
+    (sep_congr .rfl (threadTokFrom_succ 5 (by omega))))).trans ?_
+  exact sep_assoc.symm
 
 end levels
 
@@ -116,152 +86,106 @@ theorem etcdhttp.peerLend_lease (Rs : IProp GF) :
   iapply (threadTok_level0 (GF := GF)).2
   iframe
 
-/-- **The hashKV route's need**: level 0 of the goroutine's token, and the store token of the gRPC run pool's
-item, borrowed with its level 3 (the item's two reader slots kept, under the borrow's later, until the give-back).
--/
-theorem etcdhttp.peerLend_hkv (hMR : ∀ γ n, Timeless (mvcc.api.mvccReaders (GF := GF) γ n))
-    (HT : 4 ≤ threadBound GF) (Rs : IProp GF) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
-    srvRunPool s E γr ⊢
-      http.rsLends iprop(Rs ∗ threadTok) iprop(levelTok 0 ∗ mvcc.api.mvccReaders E.γ 1) := by
-  have := hMR E.γ 1
-  iintro #Hp
-  iunfold srvRunPool at Hp
-  icases Hp with ⟨%γ, #Hp⟩
-  unfold http.rsLends
-  iintro !> ⟨HR, Ht⟩
-  icases (etcdhttp.threadTok_levels0123 (GF := GF) HT).1 $$ Ht with ⟨H0, H1, H2, H3, H4⟩
-  imod threadPool.borrowL srvRunN 3 γ _ ⊤ (fun _ _ => CoPset.mem_full) $$ [Hp H3] with ⟨HI, Hl⟩
-  · iframe; iframe #
-  icases HI with ⟨>Hrd, Hrest⟩
-  imodintro
-  iframe H0 Hrd
-  iintro ⟨H0, Hrd⟩
-  ihave HI : iprop(▷ (mvcc.api.mvccReaders E.γ 1 ∗ srvReadReader s γr ∗ srvBemuReader s)) $$ [Hrd Hrest]
-  · inext; iframe
-  imod etcdhttp.giveBackL_later srvRunN 3 γ _ ⊤ (fun _ _ => CoPset.mem_full) $$ [Hp Hl HI] with H3
-  · iframe; iframe #
-  imodintro
-  iframe HR
-  iapply (etcdhttp.threadTok_levels0123 (GF := GF) HT).2
-  iframe
+/-- **What the routes that read the server need, under a later** (#102 item 6, 2026-12-27): of the goroutine's token,
+levels 0 and 5; and, borrowed with its levels 3 and 4 from the member's pools (`srvReqPools_borrow`), the rest of what
+`attach` takes and reader slots of `bemu` and of the read loop's lock. -/
+def etcdhttp.peerLoan (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (γg : GoNames) (nv : Bool) : IProp GF :=
+  iprop(levelTok 0 ∗ srvAttachRes s γg E.γ E.γlv nv ∗ srvBemuReaderAt s E.γbe E.γlv ∗ srvReadReader s γr)
 
-/-- **The downgrade route's need, under a later**: the read loop's reader slot of the gRPC run pool's item,
-borrowed with level 3 (the borrow gives it under a later; the item is not timeless). -/
-theorem etcdhttp.peerLend_dgL (HT : 4 ≤ threadBound GF) (Rs : IProp GF) (s : Loc) (E : apply.AEnv GF)
-    (γr : ReadNames) :
-    srvRunPool s E γr ⊢ http.rsLends iprop(Rs ∗ threadTok) iprop(▷ srvReadReader s γr) := by
+theorem etcdhttp.peerLend_pools (HT : 6 ≤ threadBound GF) (Rs : IProp GF) (s : Loc) (E : apply.AEnv GF)
+    (γr : ReadNames) (nv : Bool) :
+    srvReqPools s E γr nv ⊢ ∃ γg : GoNames,
+      http.rsLends iprop(Rs ∗ threadTok) iprop(▷ etcdhttp.peerLoan s E γr γg nv) := by
   iintro #Hp
-  iunfold srvRunPool at Hp
-  icases Hp with ⟨%γ, #Hp⟩
+  ihave ⟨%γg, #HB⟩ := srvReqPools_borrow s E γr nv $$ Hp
+  iexists γg
   unfold http.rsLends
   iintro !> ⟨HR, Ht⟩
-  icases (etcdhttp.threadTok_levels0123 (GF := GF) HT).1 $$ Ht with ⟨H0, H1, H2, H3, H4⟩
-  imod threadPool.borrowL srvRunN 3 γ _ ⊤ (fun _ _ => CoPset.mem_full) $$ [Hp H3] with ⟨HI, Hl⟩
-  · iframe; iframe #
-  icases HI with ⟨Hm, Hrd, Hbe⟩
+  icases (etcdhttp.threadTok_levels05 (GF := GF) HT).1 $$ Ht with ⟨H0, H1, H2, H34, H5, H6⟩
+  imod HB $$ H34 with ⟨HL, Hback⟩
   imodintro
-  iframe Hrd
-  iintro Hrd
-  ihave HI : iprop(▷ (mvcc.api.mvccReaders E.γ 1 ∗ srvReadReader s γr ∗ srvBemuReader s)) $$ [Hm Hrd Hbe]
-  · inext; iframe
-  imod etcdhttp.giveBackL_later srvRunN 3 γ _ ⊤ (fun _ _ => CoPset.mem_full) $$ [Hp Hl HI] with H3
-  · iframe; iframe #
-  imodintro
-  iframe HR
-  iapply (etcdhttp.threadTok_levels0123 (GF := GF) HT).2
-  iframe
-
-/-- **The lease routes' need, under a later** (lease timing S5 stage B, `LeaseHandler`'s per-request resource):
-level 0 of the goroutine's token and the read loop's reader slot of the gRPC run pool's item, borrowed with level 3
-(as `peerLend_dgL`). -/
-theorem etcdhttp.peerLend_leaseL (HT : 4 ≤ threadBound GF) (Rs : IProp GF) (s : Loc) (E : apply.AEnv GF)
-    (γr : ReadNames) :
-    srvRunPool s E γr ⊢ http.rsLends iprop(Rs ∗ threadTok) iprop(▷ (levelTok 0 ∗ srvReadReader s γr)) := by
-  iintro #Hp
-  iunfold srvRunPool at Hp
-  icases Hp with ⟨%γ, #Hp⟩
-  unfold http.rsLends
-  iintro !> ⟨HR, Ht⟩
-  icases (etcdhttp.threadTok_levels0123 (GF := GF) HT).1 $$ Ht with ⟨H0, H1, H2, H3, H4⟩
-  imod threadPool.borrowL srvRunN 3 γ _ ⊤ (fun _ _ => CoPset.mem_full) $$ [Hp H3] with ⟨HI, Hl⟩
-  · iframe; iframe #
-  icases HI with ⟨Hm, Hrd, Hbe⟩
-  imodintro
-  isplitl [H0 Hrd]
-  · inext; iframe
-  iintro Hb
-  icases Hb with ⟨>H0, Hrd⟩
-  ihave HI : iprop(▷ (mvcc.api.mvccReaders E.γ 1 ∗ srvReadReader s γr ∗ srvBemuReader s)) $$ [Hm Hrd Hbe]
-  · inext; iframe
-  imod etcdhttp.giveBackL_later srvRunN 3 γ _ ⊤ (fun _ _ => CoPset.mem_full) $$ [Hp Hl HI] with H3
-  · iframe; iframe #
-  imodintro
-  iframe HR
-  iapply (etcdhttp.threadTok_levels0123 (GF := GF) HT).2
-  iframe
-
-/-- **The version route's need, under a later** (`/version` Stage C): a named `bemu` reader slot and
-a share of the server's live flag `E.γlv = false` from `srvVerPool` (borrowed at level 4), paired
-with `levelTok 0` (for `backend.rdPool`). -/
-theorem etcdhttp.peerLend_verLive (HT : 5 ≤ threadBound GF) (Rs : IProp GF) (s : Loc) (E : apply.AEnv GF) :
-    srvVerPool s E ⊢
-      http.rsLends iprop(Rs ∗ threadTok)
-        iprop(▷ (srvBemuReaderAt s E.γbe E.γlv ∗ dghostVar E.γlv (DFrac.own lvPoolShare) false ∗ levelTok 0)) := by
-  iintro #Hp
-  iunfold srvVerPool at Hp
-  icases Hp with ⟨%γ, #Hp⟩
-  unfold http.rsLends
-  iintro !> ⟨HR, Ht⟩
-  icases (etcdhttp.threadTok_levels0123 (GF := GF) (by omega)).1 $$ Ht with ⟨H0, H1, H2, H3, H4⟩
-  icases (threadTokFrom_succ 4 (by omega)).1 $$ H4 with ⟨H4, H5⟩
-  imod threadPool.borrowL srvVerN 4 γ _ ⊤ (fun _ _ => CoPset.mem_full) $$ [Hp H4] with ⟨HI, Hl⟩
-  · iframe; iframe #
-  imodintro
-  isplitl [HI H0]
+  isplitl [H0 H5 HL]
   · inext
-    icases HI with ⟨Hbe, Hlv⟩
-    iframe Hbe Hlv H0
-  iintro Hv
-  icases Hv with ⟨Hbe, Hlv, >H0⟩
-  ihave HI : iprop(▷ (srvBemuReaderAt s E.γbe E.γlv ∗ dghostVar E.γlv (DFrac.own lvPoolShare) false)) $$ [Hbe Hlv]
-  · inext; iframe Hbe Hlv
-  imod etcdhttp.giveBackL_later srvVerN 4 γ _ ⊤ (fun _ _ => CoPset.mem_full) $$ [Hp Hl HI] with H4
-  · iframe; iframe #
+    iunfold srvReqLoan at HL
+    icases HL with ⟨⟨Hwg, Hsr⟩, Hbe, Hrd⟩
+    iunfold etcdhttp.peerLoan
+    iunfold srvAttachRes
+    iframe H0 H5 Hwg Hsr Hbe Hrd
+  iintro HL
+  iunfold etcdhttp.peerLoan at HL
+  iunfold srvAttachRes at HL
+  icases HL with ⟨>H0, ⟨Hwg, Hsr, >H5⟩, Hbe, Hrd⟩
+  imod Hback $$ [Hwg Hsr Hbe Hrd] with H34
+  · inext; iunfold srvReqLoan; iframe Hwg Hsr Hbe Hrd
   imodintro
   iframe HR
-  iapply (etcdhttp.threadTok_levels0123 (GF := GF) (by omega)).2
-  iframe H0 H1 H2 H3
-  iapply (threadTokFrom_succ 4 (by omega)).2
-  iframe
+  iapply (etcdhttp.threadTok_levels05 (GF := GF) HT).2
+  iframe H0 H1 H2 H34 H5 H6
 
-/-- **The version route's need, under a later**: the `bemu` reader slot and the store token of the gRPC run
-pool's item, borrowed with level 3. -/
-theorem etcdhttp.peerLend_verL (HT : 4 ≤ threadBound GF) (Rs : IProp GF) (s : Loc) (E : apply.AEnv GF)
-    (γr : ReadNames) :
-    srvRunPool s E γr ⊢
-      http.rsLends iprop(Rs ∗ threadTok) iprop(▷ (srvBemuReader s ∗ mvcc.api.mvccReaders E.γ 1)) := by
-  iintro #Hp
-  iunfold srvRunPool at Hp
-  icases Hp with ⟨%γ, #Hp⟩
+/-- A part of what is lent under a later. -/
+theorem etcdhttp.rsLends_part (Rs X Y : IProp GF) (h : X ⊢ Y ∗ (Y -∗ X)) :
+    http.rsLends Rs iprop(▷ X) ⊢ http.rsLends Rs iprop(▷ Y) := by
   unfold http.rsLends
-  iintro !> ⟨HR, Ht⟩
-  icases (etcdhttp.threadTok_levels0123 (GF := GF) HT).1 $$ Ht with ⟨H0, H1, H2, H3, H4⟩
-  imod threadPool.borrowL srvRunN 3 γ _ ⊤ (fun _ _ => CoPset.mem_full) $$ [Hp H3] with ⟨HI, Hl⟩
-  · iframe; iframe #
-  icases HI with ⟨Hm, Hrd, Hbe⟩
-  ihave Hv : iprop(▷ (srvBemuReader s ∗ mvcc.api.mvccReaders E.γ 1)) $$ [Hm Hbe]
-  · inext; iframe
+  iintro #HL !> HR
+  imod HL $$ HR with ⟨HX, Hback⟩
+  ihave HX : iprop(▷ (Y ∗ (Y -∗ X))) $$ [HX]
+  · inext; iapply h $$ HX
+  icases HX with ⟨HY, Hc⟩
   imodintro
-  iframe Hv
-  iintro Hv
-  ihave HI : iprop(▷ (mvcc.api.mvccReaders E.γ 1 ∗ srvReadReader s γr ∗ srvBemuReader s)) $$ [Hv Hrd]
-  · inext; icases Hv with ⟨Hbe, Hm⟩; iframe
-  imod etcdhttp.giveBackL_later srvRunN 3 γ _ ⊤ (fun _ _ => CoPset.mem_full) $$ [Hp Hl HI] with H3
-  · iframe; iframe #
-  imodintro
-  iframe HR
-  iapply (etcdhttp.threadTok_levels0123 (GF := GF) HT).2
-  iframe
+  iframe HY
+  iintro HY
+  iapply Hback
+  inext
+  iapply Hc $$ HY
+
+/-- **The hashKV route's need**: level 0, and what it attaches with. -/
+theorem etcdhttp.peerLend_hkv (Rs : IProp GF) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (γg : GoNames)
+    (nv : Bool) :
+    http.rsLends Rs iprop(▷ etcdhttp.peerLoan s E γr γg nv) ⊢
+      http.rsLends Rs iprop(▷ (levelTok 0 ∗ srvAttachRes s γg E.γ E.γlv nv)) := by
+  apply etcdhttp.rsLends_part
+  unfold etcdhttp.peerLoan
+  iintro ⟨H0, HA, Hr⟩
+  iframe H0 HA
+  iintro ⟨H0, HA⟩
+  iframe H0 HA Hr
+
+/-- **The downgrade route's need**: a reader slot of the read loop's lock. -/
+theorem etcdhttp.peerLend_dgL (Rs : IProp GF) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (γg : GoNames)
+    (nv : Bool) :
+    http.rsLends Rs iprop(▷ etcdhttp.peerLoan s E γr γg nv) ⊢ http.rsLends Rs iprop(▷ srvReadReader s γr) := by
+  apply etcdhttp.rsLends_part
+  unfold etcdhttp.peerLoan
+  iintro ⟨H0, HA, Hb, Hr⟩
+  iframe Hr
+  iintro Hr
+  iframe H0 HA Hb Hr
+
+/-- **The lease routes' need** (lease timing S5 stage B, `LeaseHandler`'s per-request resource): level 0 and a reader
+slot of the read loop's lock. -/
+theorem etcdhttp.peerLend_leaseL (Rs : IProp GF) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (γg : GoNames)
+    (nv : Bool) :
+    http.rsLends Rs iprop(▷ etcdhttp.peerLoan s E γr γg nv) ⊢
+      http.rsLends Rs iprop(▷ (levelTok 0 ∗ srvReadReader s γr)) := by
+  apply etcdhttp.rsLends_part
+  unfold etcdhttp.peerLoan
+  iintro ⟨H0, HA, Hb, Hr⟩
+  iframe H0 Hr
+  iintro ⟨H0, Hr⟩
+  iframe H0 HA Hb Hr
+
+/-- **The version route's need** (`/version` Stage C): a named reader slot of `bemu`, what `StorageVersion` attaches with,
+and level 0. -/
+theorem etcdhttp.peerLend_verLive (Rs : IProp GF) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (γg : GoNames)
+    (nv : Bool) :
+    http.rsLends Rs iprop(▷ etcdhttp.peerLoan s E γr γg nv) ⊢
+      http.rsLends Rs iprop(▷ (srvBemuReaderAt s E.γbe E.γlv ∗ srvAttachRes s γg E.γ E.γlv nv ∗ levelTok 0)) := by
+  apply etcdhttp.rsLends_part
+  unfold etcdhttp.peerLoan
+  iintro ⟨H0, HA, Hb, Hr⟩
+  iframe H0 HA Hb
+  iintro ⟨Hb, HA, H0⟩
+  iframe H0 HA Hb Hr
 
 end lends
 

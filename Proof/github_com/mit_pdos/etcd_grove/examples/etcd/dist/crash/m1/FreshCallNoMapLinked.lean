@@ -30,7 +30,7 @@ attribute [local instance] etcdNetExts etcdNetExtsStallC etcdNetExtsInterpC etcd
   etcdFsSemOk
 
 /-- **`NewServer` when `bootstrap` only fails**: the error logged and returned. -/
-theorem NewServer.wp_fail [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext] {GF : BundledGFunctors}
+theorem NewServer.wp_proofFail [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext] {GF : BundledGFunctors}
     [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics] [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
     (Er : GoInterface → IProp GF) [hA : ErrAny Er] (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (P : IProp GF)
     (hB : P ⊢ ∀ Φ : val → IProp GF, (∀ (b : Loc) (err : GoInterface), threadTok ∗ Er err -∗ Φ (PairV #b #err)) -∗
@@ -164,7 +164,7 @@ theorem fresh_callNoMapE (a : Inputs) (Er : GoInterface → IProp etcdDistGF) (l
     (∀ (b : Loc) (err : GoInterface), threadTok ∗ Er err -∗ Φ (PairV #b #err)) -∗
       WP (App (Val (@! bootstrap)) (Val #cfg)) {{ Φ }})
   haveI := hA
-  iapply (NewServer.wp_fail Er cfg P (by iintro H; iexact H) zap.Logger.wp_Error zap.wp_Error) $$ [Htok Hws Hds Hbpre Hreg HLB HlwK]
+  iapply (NewServer.wp_proofFail Er cfg P (by iintro H; iexact H) zap.Logger.wp_Error zap.wp_Error) $$ [Htok Hws Hds Hbpre Hreg HLB HlwK]
   · iframe Pesrv
     isplitr
     · rw [hlg]; iExactEq Hzlg; rfl

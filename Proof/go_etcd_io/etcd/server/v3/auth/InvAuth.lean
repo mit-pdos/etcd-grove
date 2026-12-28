@@ -1131,21 +1131,45 @@ abbrev curN : Namespace := nroot.@"authCur"
 `sync.rfrac` (`beCurM`). -/
 abbrev rdDep : Qp := sync.rfrac.half.half.half
 
-/-- **The store closed off** (no-mode N3 m5a, 2026-12-06, design (c)): the admin side's half of the
-history (`authHistHalf`, so it grows no more), every recorded state disabled. No reader is let in
-then: a reader enters `lockedReadTx`'s section only after `IsAuthEnabled()` answered true
-(`enabledVerdict (.on γa) true`, a recorded enabled state: `authHistOff_verdict`). -/
-def authHistOff (γa : AuthNames) : IProp GF :=
-  iprop(∃ hs : List AuthState, authHistHalf γa hs ∗ ⌜∀ st ∈ hs, st.enabled = false⌝)
+/-- **The store is closed, for good** (persistent; #102 item 6, 2026-12-22): `authStore.Close` ran, and
+the backend may be closed: no reader enters `lockedReadTx`'s section, and there is no apply-side
+write token of the store any more (`authShut_wHeld`). -/
+def authShut (γa : AuthNames) : IProp GF := dghostVar γa.cl DFrac.discard true
 
-/-- A closed-off store has recorded no enabled state. -/
-theorem authHistOff_verdict (γa : AuthNames) :
-    authHistOff (GF := GF) γa ∗ enabledVerdict (.on γa) true ⊢ False := by
-  unfold authHistOff enabledVerdict
-  iintro ⟨⟨%hs, Hh, %Hd⟩, %i, %st, #Hs, %Hen⟩
-  ihave %Hl := authHistHalf_lookup γa hs i st $$ [$Hh $Hs]
-  have := Hd st (List.mem_of_getElem? Hl)
-  rw [this] at Hen; cases Hen
+instance authShut_persistent (γa : AuthNames) : Persistent (authShut (GF := GF) γa) := by
+  unfold authShut; infer_instance
+
+/-- It, in the mode `M`: nothing with auth off; the mode `any`, of a store whose names are not known, is
+never closed (`closeIn` is `False` there). -/
+def authShutM (M : AuthMode) : IProp GF :=
+  match M with
+  | .on γa => authShut γa
+  | .offN _ => iprop(True)
+  | .any => iprop(False)
+
+instance authShutM_persistent (M : AuthMode) : Persistent (authShutM (GF := GF) M) := by
+  unfold authShutM; cases M <;> infer_instance
+
+/-- A share of the store being open. -/
+def authOpenAt (γa : AuthNames) (q : Qp) : IProp GF := dghostVar γa.cl (DFrac.own q) false
+
+theorem authOpenAt_shut (γa : AuthNames) (q : Qp) :
+    ⊢ authOpenAt (GF := GF) γa q -∗ authShut γa -∗ False := by
+  unfold authOpenAt authShut
+  iintro H1 H2
+  ihave %h := dghostVar_agree γa.cl _ _ _ _ $$ H1 H2
+  cases h
+
+theorem authOpenAt_split (γa : AuthNames) (q1 q2 : Qp) :
+    authOpenAt (GF := GF) γa (q1 + q2) ⊣⊢ authOpenAt γa q1 ∗ authOpenAt γa q2 := by
+  unfold authOpenAt
+  constructor
+  · have h := dghostVar_split (GF := GF) γa.cl false (DFrac.own q1) (DFrac.own q2)
+    rw [DFrac.op_own] at h
+    exact wand_entails h
+  · iintro ⟨H1, H2⟩
+    icombine H1 H2 as H
+    iexact H
 
 /-- **The store's currency** (mode `on γa`; R-D2, 2026-11-04): `K` tokens in all (the tickets'
 authority, discarded: `authRdTotal`), `n` of them deposited by the readers in their section, each
@@ -1153,28 +1177,39 @@ with a piece of the backend's name (`rdDep`); the invariant's quarter of the cur
 `γc` (the apply thread holds a half, `authWHeld`, and `beP` a quarter); and either the currency
 less the readers' `curEps K` each (live), or (abandoned) the apply thread's half of the name with
 every token and no reader in. (No-mode N3 m5a, 2026-12-06, design (c):) a reader in is one an
-enabled state let in (`enabledVerdict`), and the store abandoned may hold, in place of every token,
-the store closed off (`authHistOff`): no reader enters it either. -/
+enabled state let in (`enabledVerdict`). (#102 item 6, 2026-12-22) The live store holds half of
+`cl` at `false` (`beMu`'s guard the other half), and the store abandoned may be, in place of every token,
+the store closed (`authShut`): no reader enters it either, as a reader holds a part of `cl`. (Until then
+the store whose every recorded state is disabled, `authHistOff`.) -/
 def curInv (γa : AuthNames) : IProp GF :=
   iprop(∃ (K n : Nat) (γc : AuthBkNames), ownTokAuthDfrac γa.rdt DFrac.discard K ∗
     ownToks γa.rdt n ∗ ([∗list] _x ∈ List.replicate n (), authBkCur γa rdDep γc) ∗
     (⌜n = 0⌝ ∨ enabledVerdict (.on γa) true) ∗
     authBkCur γa (1 : Qp).half.half γc ∗
-    (authCur γc (curFrac K n) ∨
-      (authBkCur γa (1 : Qp).half γc ∗ (ownToks γa.rdt K ∨ authHistOff γa) ∗ ⌜n = 0⌝)))
+    ((authCur γc (curFrac K n) ∗ authOpenAt γa (1 : Qp).half) ∨
+      (authBkCur γa (1 : Qp).half γc ∗ (ownToks γa.rdt K ∨ authShut γa) ∗ ⌜n = 0⌝)))
 
 instance enabledVerdict_on_timeless (γa : AuthNames) (b : Bool) :
     Timeless (enabledVerdict (GF := GF) (.on γa) b) := by
   simp only [enabledVerdict, authStateAt]; infer_instance
 
 instance curInv_timeless (γa : AuthNames) : Timeless (curInv (GF := GF) γa) := by
-  unfold curInv authBkCur authCur authHistOff authHistHalf; infer_instance
+  unfold curInv authBkCur authCur authOpenAt authShut; infer_instance
 
 /-- The currency's invariant (persistent). -/
 def authCurInv (γa : AuthNames) : IProp GF := inv curN (curInv γa)
 
 instance authCurInv_persistent (γa : AuthNames) : Persistent (authCurInv (GF := GF) γa) := by
   unfold authCurInv; infer_instance
+
+/-- It, in the mode `M`. -/
+def authCurInvM (M : AuthMode) : IProp GF :=
+  match M with
+  | .on γa => authCurInv γa
+  | _ => iprop(True)
+
+instance authCurInvM_persistent (M : AuthMode) : Persistent (authCurInvM (GF := GF) M) := by
+  unfold authCurInvM; cases M <;> infer_instance
 
 /-- `a + b` tokens out are at most the discarded authority's count. -/
 theorem toks_bound (γ : GName) (K a b : Nat) :
@@ -1240,7 +1275,7 @@ quarter) and the currency's invariant (`authCurInv`); nothing in the other modes
 an invariant".) -/
 def beCurM (M : AuthMode) (q : Qp) (γc : AuthBkNames) : IProp GF :=
   match M with
-  | .on γa => iprop(authBkCur γa q.half.half γc ∗ authCurInv γa)
+  | .on γa => iprop(authBkCur γa q.half.half γc ∗ authOpenAt γa q.half ∗ authCurInv γa)
   | _ => iprop(True)
 
 /-- **The currency a read transaction's `RLock()` takes, in the mode `M`** (R-D2): `authCur γc q` in
@@ -1258,14 +1293,20 @@ theorem beCurM_split (M : AuthMode) (q1 q2 : Qp) (γc : AuthBkNames) :
     have hh : (q1 + q2).half.half = q1.half.half + q2.half.half := Subtype.ext (by grind)
     rw [hh]
     constructor
-    · iintro ⟨Hb, #Hi⟩
+    · iintro ⟨Hb, Ho, #Hi⟩
       icases ((ghostVar_fractional γa.bk γc).fractional q1.half.half q2.half.half).1 $$ Hb
         with ⟨Hb1, Hb2⟩
-      isplitl [Hb1]
-      · iframe Hb1 Hi
-      · iframe Hb2 Hi
-    · iintro ⟨⟨Hb1, #Hi⟩, ⟨Hb2, -⟩⟩
+      rw [show (q1 + q2).half = q1.half + q2.half from Subtype.ext (by grind)]
+      icases (authOpenAt_split γa q1.half q2.half).1 $$ Ho with ⟨Ho1, Ho2⟩
+      isplitl [Hb1 Ho1]
+      · iframe Hb1 Ho1 Hi
+      · iframe Hb2 Ho2 Hi
+    · iintro ⟨⟨Hb1, Ho1, #Hi⟩, ⟨Hb2, Ho2, -⟩⟩
       iframe Hi
+      rw [show (q1 + q2).half = q1.half + q2.half from Subtype.ext (by grind)]
+      isplitr [Ho1 Ho2]
+      rotate_left
+      · iapply (authOpenAt_split γa q1.half q2.half).2 $$ [$Ho1 $Ho2]
       iapply ((ghostVar_fractional γa.bk γc).fractional q1.half.half q2.half.half).2 $$ [$Hb1 $Hb2]
   | offN _ =>
     simp only [beCurM]
@@ -1303,7 +1344,7 @@ theorem authReadTxOk_latest (tx : GoInterface) (R : IProp GF) (M : AuthMode) (γ
       simp only [authOwn, authWHeldM, authWHeld, beCurM]
       icases Hown with ⟨Hhh, Hcur⟩
       icases Hw with ⟨HT, Hb'⟩
-      icases Hc with ⟨Hb, #Hcu⟩
+      icases Hc with ⟨Hb, Hop, #Hcu⟩
       ihave %h : ⌜γw = γc⌝ $$ [Hb Hb']
       · unfold authBkCur
         icombine Hb' Hb gives %h
@@ -1315,7 +1356,7 @@ theorem authReadTxOk_latest (tx : GoInterface) (R : IProp GF) (M : AuthMode) (γ
       iintro ⟨%st, Hst, #Hsn, HT, Hhh, %Hl⟩
       iapply HΦ
       iexists st
-      iframe Hst Hsn Hhh Hcur Hb Hcu
+      iframe Hst Hsn Hhh Hcur Hb Hop Hcu
       isplitl [HT Hb']
       · iframe HT Hb'
       ipureintro; exact Hl
@@ -1410,10 +1451,12 @@ of `be` is the store's user's, the server's apply thread, `authBeOn`, which `Rec
 the write lock; so the user's half names the backend the store's writes go to. Until then `beMu`
 held all of it.) With the backend's names `γc` and, in `on γa`, its share of them (`beCurM`; the
 auth-on snapshot plan's Freeze, 2026-11-03; R-D2, 2026-11-04: with the currency's invariant, not the
-currency, which the invariant holds). -/
+currency, which the invariant holds). (#102 item 6, 2026-12-22) And the field `closed`: while `false`,
+the above; once `true` (`Close`), only that the store is closed (`authShutM`): the backend is not read. -/
 def beP (st : Loc) (R : IProp GF) (M : AuthMode) (q : Qp) : IProp GF :=
-  iprop(∃ (be : AuthBackend) (γc : AuthBkNames), aF go!"be" st ↦{DFrac.own q.half} be ∗
-    beOkM be R M γc ∗ beCurM M q γc)
+  iprop(∃ (be : AuthBackend) (c : Bool), aF go!"be" st ↦{DFrac.own q.half} be ∗
+    aF go!"closed" st ↦{DFrac.own q} c ∗
+    if c then iprop(authShutM M ∗ authCurInvM M) else iprop(∃ γc : AuthBkNames, beOkM be R M γc ∗ beCurM M q γc))
 
 /-- **The read contract's clauses for a reader, in any mode**: the readers' clause and the
 freshness clause, each over `authCurM M q γc` (in `on γa`, the currency `authCur γc q` they take;
@@ -2739,7 +2782,7 @@ theorem recover_swap (M : AuthMode) (γc₀ γc γ1 : AuthBkNames) :
   cases M with
   | on γa =>
     simp only [recoverIn, recoverOut, beCurM]
-    iintro ⟨HT, Hcu, Hb0⟩ ⟨Hb1, #Hci⟩
+    iintro ⟨HT, Hcu, Hb0⟩ ⟨Hb1, Hop, #Hci⟩
     ihave #Hci' := Hci
     iunfold authCurInv at Hci'
     iinv Hci' with >Hi Hclose
@@ -2753,7 +2796,7 @@ theorem recover_swap (M : AuthMode) (γc₀ γc γ1 : AuthBkNames) :
     subst h2
     ihave Hb := (authBkCur_whole γa γc₀).1 $$ [Hb0 Hb1 Hq]
     · iframe Hb0 Hb1 Hq
-    icases Hrest with (Hcu0 | ⟨Hh, -, -⟩)
+    icases Hrest with (⟨Hcu0, HoI⟩ | ⟨Hh, -, -⟩)
     · cases n with
       | succ m =>
         -- a reader's deposit beside the whole name: too much
@@ -2765,7 +2808,7 @@ theorem recover_swap (M : AuthMode) (γc₀ γc γ1 : AuthBkNames) :
         rw [curFrac_0]
         imod (authBkCur_update γa γc₀ γc) $$ Hb with Hb
         icases (authBkCur_whole γa γc).2 $$ Hb with ⟨Hb0, Hb1, Hq⟩
-        imod Hclose $$ [Htoks Hq Hcu] with -
+        imod Hclose $$ [Htoks Hq Hcu HoI] with -
         · inext
           iunfold curInv
           iexists K, 0, γc
@@ -2774,9 +2817,9 @@ theorem recover_swap (M : AuthMode) (γc₀ γc γ1 : AuthBkNames) :
           · simp only [List.replicate]; iapply BigSepL.bigSepL_nil.2; itrivial
           isplitr
           · ileft; ipureintro; rfl
-          ileft; rw [curFrac_0]; iexact Hcu
+          ileft; rw [curFrac_0]; iframe Hcu HoI
         imodintro
-        iframe HT Hb0 Hcu0 Hb1 Hci
+        iframe HT Hb0 Hcu0 Hb1 Hop Hci
     · -- abandoned: its half of the name beside the whole: too much
       iexfalso
       iapply authBkCur_excess γa _ γc₀ γc₀ $$ Hb Hh
@@ -3379,14 +3422,14 @@ theorem beCurM_lend (M : AuthMode) (γc : AuthBkNames) :
   cases M with
   | on γa =>
     simp only [beCurM, rdTicketM, authCurM]
-    iintro ⟨Hb, #Hci⟩ Ht #Hev
+    iintro ⟨Hb, Hop, #Hci⟩ Ht #Hev
     ihave #Hci' := Hci
     iunfold authCurInv at Hci'
     iinv Hci' with >Hi Hclose
     iunfold curInv at Hi
     icases Hi with ⟨%K, %n, %γ', #Hauth, Htoks, Hdeps, -, Hq, Hrest⟩
     icases toks_bound γa.rdt K 2 n $$ Hauth Ht Htoks with ⟨%hle, Ht, Htoks⟩
-    icases Hrest with (Hcu | ⟨-, (Hab | Hoff), -⟩)
+    icases Hrest with (⟨Hcu, HoI⟩ | ⟨-, (Hab | Hoff), -⟩)
     · icombine Hb Hq gives %hγ_
       obtain ⟨-, hγ⟩ := hγ_
       subst hγ
@@ -3401,7 +3444,7 @@ theorem beCurM_lend (M : AuthMode) (γc : AuthBkNames) :
       icases (authBkCur_split_half γa sync.rfrac.half.half γc).1 $$ Hb with ⟨Hbd, Hbk⟩
       ihave Htoks := ownToks_add_2 1 n γa.rdt $$ [Htoks Ht1]
       · iframe Htoks Ht1
-      imod Hclose $$ [Htoks Hdeps Hbd Hq Hcu] with -
+      imod Hclose $$ [Htoks Hdeps Hbd Hq Hcu HoI] with -
       · inext
         iunfold curInv
         iexists K, n + 1, γc
@@ -3412,7 +3455,7 @@ theorem beCurM_lend (M : AuthMode) (γc : AuthBkNames) :
           iframe Hbd Hdeps
         isplitr
         · iright; iexact Hev
-        ileft; unfold authCur; iexact Hcu
+        ileft; unfold authCur; iframe Hcu HoI
       imodintro
       iexists (curEps K)
       iframe He
@@ -3430,7 +3473,7 @@ theorem beCurM_lend (M : AuthMode) (γc : AuthBkNames) :
       icombine Hbk Hq gives %hγ_
       obtain ⟨-, hγ⟩ := hγ_
       subst hγ
-      icases Hrest with (Hcu | ⟨-, (Hab | Hoff), -⟩)
+      icases Hrest with (⟨Hcu, HoI⟩ | ⟨-, (Hab | Hoff), -⟩)
       · cases n' with
         | zero =>
           -- no deposit: the whole currency there, beside the reader's part
@@ -3449,16 +3492,16 @@ theorem beCurM_lend (M : AuthMode) (γc : AuthBkNames) :
           · rw [curFrac_S K m (by omega)]
             iapply ((ghostVar_fractional γc.2.1 ()).fractional (curEps K) (curFrac K (m + 1))).2
             iframe He Hcu
-          imod Hclose $$ [Htoks Hdeps Hq Hcu] with -
+          imod Hclose $$ [Htoks Hdeps Hq Hcu HoI] with -
           · inext
             iunfold curInv
             iexists K, m, γc
             iframe Hauth Htoks Hdeps Hq
             isplitr
             · iright; iexact Hev
-            ileft; unfold authCur; iexact Hcu
+            ileft; unfold authCur; iframe Hcu HoI
           imodintro
-          iframe Hci
+          iframe Hci Hop
           isplitl [Hbd Hbk]
           · iapply (authBkCur_split_half γa sync.rfrac.half.half γc).2 $$ [Hbd Hbk]
             iframe Hbd Hbk
@@ -3468,11 +3511,11 @@ theorem beCurM_lend (M : AuthMode) (γc : AuthBkNames) :
         exfalso; omega
       · -- closed off: no enabled state recorded, yet one let the reader in
         iexfalso
-        iapply authHistOff_verdict γa $$ [$Hoff $Hev]
+        iapply authOpenAt_shut γa _ $$ Hop Hoff
     · icases toks_bound γa.rdt K 2 K $$ Hauth Ht Hab with ⟨%hbad, -, -⟩
       exfalso; omega
     · iexfalso
-      iapply authHistOff_verdict γa $$ [$Hoff $Hev]
+      iapply authOpenAt_shut γa _ $$ Hop Hoff
   | offN _ =>
     simp only [beCurM, rdTicketM, authCurM]
     iintro - - -
@@ -3548,7 +3591,7 @@ theorem authRd_abandon (stp : Loc) (R : IProp GF) (γa : AuthNames) (N : Nat) (T
   icombine Hb Hq gives %hγ_
   obtain ⟨-, hγ⟩ := hγ_
   subst hγ
-  icases Hrest with (Hcu | ⟨Hh, -, -⟩)
+  icases Hrest with (⟨Hcu, -⟩ | ⟨Hh, -, -⟩)
   · rw [curFrac_0]
     imod Hclose $$ [Htoks Hdeps Hq Hb Ht] with -
     · inext
@@ -3578,60 +3621,169 @@ theorem authRd_abandon (stp : Loc) (R : IProp GF) (γa : AuthNames) (N : Nat) (T
       iframe Hb Hh
     iapply authBkCur_excess γa _ T T $$ Hw Hq
 
-/-- **The store closed off** (mode `on γa`; no-mode N3 m5a, 2026-12-06, design (c); the stop of a
-server whose deployment never enables auth): with the admin side's half of the history, every
-recorded state disabled (`authHistOff`), the apply thread's half of the backend `T`'s name and `T`
-retired (`authBkLife`'s retire, or `authBkLend`'s retirement keeping the observation), the
-backend's lifecycle gives the realization's share `K` back, with no reader's ticket: a reader in
-`lockedReadTx`'s section was let in by an enabled state (`curInv`'s `enabledVerdict`), which the
-history does not have, so none is in; the currency's invariant gives the whole currency and is
-left closed off (no reader enters it again, and `Recover` is impossible, the apply thread's half of
-the name kept there). Go: with auth never enabled, `CheckPassword`, `isOpPermitted` and
-`IsAdminPermitted` return at `IsAuthEnabled()` before `lockedReadTx` (`server/auth/store.go`). -/
-theorem authRd_abandon_off (γa : AuthNames) (T : AuthBkNames) (K : IProp GF) :
-    ⊢ authCurInv γa -∗ authHistOff γa -∗ authBkCur γa (1 : Qp).half T -∗ authRetired T -∗ authBkLife γa T K
-      ={⊤}=∗ K := by
-  iintro #Hci Hoff Hb Hretd #Hlife
+/-- `errors.ErrStopped` is set (a package fact of `etcdserver/errors`). -/
+theorem errStopped_get :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.errors ⊢
+      ∃ e : GoInterfaceOk,
+        globalAddr go_etcd_io.etcd.server.v3.etcdserver.errors.ErrStopped ↦□ GoInterface.ok e := by
+  iintro #Hp
+  ihave #H : (go_etcd_io.etcd.server.v3.etcdserver.errors.errorsInit : IProp GF) $$ []
+  · iapply isPkgInit_access $$ Hp
+  icases H with ⟨-, #Hv, -⟩
+  ihave #Hx := errorsNewVars_mem (X := go_etcd_io.etcd.server.v3.etcdserver.errors.ErrStopped)
+    (m := go!"etcdserver: server stopped") (by simp [go_etcd_io.etcd.server.v3.etcdserver.errors.errorsMsgs]) $$ Hv
+  iunfold errorsNewVar at Hx
+  icases Hx with ⟨%x, #Hx, -⟩
+  iexists _; iexact Hx
+
+/-- What `Close` takes besides the store's resources: in `on γa`, the apply thread's share of the
+current backend's name `γc` (the apply thread has stopped, so no `Recover` and no write follows). -/
+def closeIn (M : AuthMode) (γc : AuthBkNames) : IProp GF :=
+  match M with
+  | .on γa => authBkCur γa (1 : Qp).half γc
+  | .offN _ => iprop(True)
+  | .any => iprop(False)
+
+/-- What `Close` gives back: in `on γa`, the backend's whole currency, which with the backend retired
+releases it (`authBkLife`), for the backend's `Close`. -/
+def closeOut (M : AuthMode) (γc : AuthBkNames) : IProp GF :=
+  match M with
+  | .on _ => authCur γc 1
+  | _ => iprop(True)
+
+/-- **The store closed**: with `beMu`'s whole share (at the write lock, so no reader is in
+`lockedReadTx`'s section) and the apply thread's half of the backend's name, the backend's whole
+currency comes out, and the store is closed for good. No reader's ticket is needed. (#102 item 6,
+2026-12-22: until then `authRd_abandon_off`, for a store that never recorded an enabled state.) -/
+theorem authShut_close (M : AuthMode) (γc γ1 : AuthBkNames) :
+    ⊢ closeIn (GF := GF) M γc -∗ beCurM M 1 γ1 ={⊤}=∗ (authShutM M ∗ authCurInvM M ∗ closeOut M γc) := by
+  cases M with
+  | on γa =>
+    simp only [closeIn, closeOut, beCurM, authShutM, authCurInvM]
+    iintro Hb0 ⟨Hb1, Hop, #Hci⟩
+    ihave #Hci' := Hci
+    iunfold authCurInv at Hci'
+    iinv Hci' with >Hi Hclose
+    iunfold curInv at Hi
+    icases Hi with ⟨%K, %n, %γ', #Hauth, Htoks, Hdeps, -, Hq, Hrest⟩
+    icombine Hb0 Hb1 gives %h1_
+    obtain ⟨-, h1⟩ := h1_
+    subst h1
+    icombine Hb0 Hq gives %h2_
+    obtain ⟨-, h2⟩ := h2_
+    subst h2
+    ihave Hb := (authBkCur_whole γa γc).1 $$ [Hb0 Hb1 Hq]
+    · iframe Hb0 Hb1 Hq
+    icases Hrest with (⟨Hcu0, HoI⟩ | ⟨Hh, -, -⟩)
+    · cases n with
+      | succ m =>
+        simp only [List.replicate]
+        icases BigSepL.bigSepL_cons.1 $$ Hdeps with ⟨Hd, -⟩
+        iexfalso
+        iapply authBkCur_excess γa _ γc γc $$ Hb Hd
+      | zero =>
+        rw [curFrac_0]
+        unfold authOpenAt
+        imod (dghostVar_update_halves true γa.cl false false) $$ Hop HoI with ⟨Hop, -⟩
+        imod (dghostVar_persist γa.cl _ true) $$ Hop with #Hsh
+        icases (authBkCur_whole γa γc).2 $$ Hb with ⟨Hb0, -, Hq⟩
+        imod Hclose $$ [Htoks Hq Hb0] with -
+        · inext
+          iunfold curInv
+          iexists K, 0, γc
+          iframe Hauth Htoks Hq
+          isplitr
+          · simp only [List.replicate]; iapply BigSepL.bigSepL_nil.2; itrivial
+          isplitr
+          · ileft; ipureintro; rfl
+          iright
+          iframe Hb0
+          isplitl
+          · iright; iunfold authShut; iexact Hsh
+          ipureintro; rfl
+        imodintro
+        iframe Hcu0 Hci
+        iunfold authShut
+        iexact Hsh
+    · iexfalso
+      iapply authBkCur_excess γa _ γc γc $$ Hb Hh
+  | offN _ =>
+    simp only [closeIn, closeOut, beCurM, authShutM, authCurInvM]
+    iintro - -; imodintro; repeat' isplitl []
+    all_goals itrivial
+  | any =>
+    simp only [closeIn]
+    iintro H -; iexfalso; iexact H
+
+/-- **The apply thread's reads never find the store closed**: its write token excludes it. -/
+theorem authShut_wHeld (γa : AuthNames) (T : AuthBkNames) :
+    ⊢ authCurInv γa -∗ authWHeld (GF := GF) γa T -∗ authShut γa ={⊤}=∗ False := by
+  iintro #Hci Hw #Hsh
+  iunfold authWHeld at Hw
+  icases Hw with ⟨-, Hb⟩
   iunfold authCurInv at Hci
   iinv Hci with >Hi Hclose
   iunfold curInv at Hi
-  icases Hi with ⟨%K', %n, %γ', #Hauth, Htoks, Hdeps, #Hv, Hq, Hrest⟩
-  icases Hv with (%hn | #Hev)
-  · subst hn
-    icombine Hb Hq gives %hγ_
-    obtain ⟨-, hγ⟩ := hγ_
-    subst hγ
-    icases Hrest with (Hcu | ⟨Hh, -, -⟩)
-    · rw [curFrac_0]
-      imod Hclose $$ [Htoks Hdeps Hq Hb Hoff] with -
-      · inext
-        iunfold curInv
-        iexists K', 0, T
-        iframe Hauth Htoks Hdeps Hq
-        isplitr
-        · ileft; ipureintro; rfl
-        iright
-        iframe Hb
-        isplitl [Hoff]
-        · iright; iexact Hoff
-        ipureintro; rfl
-      iunfold authBkLife at Hlife
-      icases Hlife with ⟨-, #Hrel, -⟩
-      imod Hrel $$ [Hretd Hcu] with ⟨HK, -⟩
-      · iframe Hretd Hcu
-      imodintro
-      iexact HK
-    · -- abandoned or closed already: the apply thread's half and the invariant's make the whole,
-      -- beside its quarter
-      iexfalso
-      ihave Hw : authBkCur γa 1 T $$ [Hb Hh]
-      · unfold authBkCur
-        iapply (ghostVar_split_half γa.bk 1 T).2
-        iframe Hb Hh
-      iapply authBkCur_excess γa _ T T $$ Hw Hq
-  · -- a reader in: an enabled state recorded, which the closed-off history does not have
+  icases Hi with ⟨%K, %n, %γ', -, -, -, -, Hq, (⟨-, HoI⟩ | ⟨Hh, -, -⟩)⟩
+  · iexfalso
+    iapply authOpenAt_shut γa _ $$ HoI Hsh
+  · icombine Hb Hq gives %h_
+    obtain ⟨-, h⟩ := h_
+    subst h
     iexfalso
-    iapply authHistOff_verdict γa $$ [$Hoff $Hev]
+    ihave Hw : authBkCur γa 1 T $$ [Hb Hh]
+    · unfold authBkCur
+      iapply (ghostVar_split_half γa.bk 1 T).2
+      iframe Hb Hh
+    iapply authBkCur_excess γa _ T T $$ Hw Hq
+
+/-- The apply thread's reads never find the store closed, in any mode. -/
+theorem authShut_wHeldM (M : AuthMode) (T : AuthBkNames) (h : M.isOn = true) :
+    ⊢ authCurInvM (GF := GF) M -∗ authWHeldM M T -∗ authShutM M ={⊤}=∗ False := by
+  cases M with
+  | on γa => simp only [authCurInvM, authWHeldM, authShutM]; exact authShut_wHeld γa T
+  | offN _ => cases h
+  | any => simp only [authShutM]; iintro - - H; iexfalso; iexact H
+
+/-- **`Close`'s step on `beMu`'s guard**, at the write lock: whatever `closed` was (`true` cannot be: the
+apply thread's share is still here), the store is closed for good and the backend's currency is out. -/
+theorem beP_close (R : IProp GF) (M : AuthMode) (γc : AuthBkNames) (be : AuthBackend) (c : Bool) :
+    ⊢ closeIn (GF := GF) M γc -∗
+      (if c then iprop(authShutM M ∗ authCurInvM M)
+        else iprop(∃ γ1 : AuthBkNames, beOkM be R M γ1 ∗ beCurM M 1 γ1)) ={⊤}=∗
+      (authShutM M ∗ authCurInvM M ∗ closeOut M γc) := by
+  cases c with
+  | false =>
+    simp only [Bool.false_eq_true, ↓reduceIte]
+    iintro Hin ⟨%γ1, -, Hc⟩
+    iapply (authShut_close M γc γ1) $$ Hin Hc
+  | true =>
+    simp only [↓reduceIte]
+    cases M with
+    | on γa =>
+      simp only [closeIn, authShutM, authCurInvM]
+      iintro Hb ⟨#Hsh, #Hci⟩
+      iunfold authCurInv at Hci
+      iinv Hci with >Hi Hclose
+      iunfold curInv at Hi
+      icases Hi with ⟨%K, %n, %γ', #Hauth, Htoks, Hdeps, -, Hq, Hrest⟩
+      icases Hrest with (⟨-, HoI⟩ | ⟨Hh, -, -⟩)
+      · iexfalso
+        iapply authOpenAt_shut γa _ $$ HoI Hsh
+      · icombine Hb Hq gives %h1_
+        obtain ⟨-, h1⟩ := h1_
+        subst h1
+        iexfalso
+        ihave Hw : authBkCur γa 1 γc $$ [Hb Hh]
+        · iapply (authBkCur_split_half γa 1 γc).2 $$ [Hb Hh]
+          iframe Hb Hh
+        iapply authBkCur_excess γa _ γc γc $$ Hw Hq
+    | offN _ =>
+      simp only [closeOut]
+      iintro - ⟨#H1, #H2⟩; imodintro; iframe H1 H2
+    | any =>
+      simp only [closeIn]
+      iintro H -; iexfalso; iexact H
 
 /-- **What an `ErrAuthNotEnabled` error says** (#84 part 2, (P), coordinator-E #84 7447546812; moved here from `Reads.lean` for (a4)'s
 `authenticated`, 2026-12-06): if
@@ -3681,6 +3833,30 @@ def authErrIs (err : GoInterface) : IProp GF :=
 
 instance authErrIs_persistent (err : GoInterface) : Persistent (authErrIs (GF := GF) err) := by
   unfold authErrIs; infer_instance
+
+/-- **The store is closed, so the check read nothing** (persistent; #102 item 6, 2026-12-22): the error is
+`errors.ErrStopped`'s, and the store is closed for good; the check had read auth enabled, so in `off` it
+does not happen. With the invariant of the backend's currency (`authCurInvM`), so that a caller holding the store's
+write token refutes it (`authShut_wHeldM`). -/
+def authStopped (M : AuthMode) (err : GoInterface) : IProp GF :=
+  iprop((∃ e : GoInterfaceOk, globalAddr go_etcd_io.etcd.server.v3.etcdserver.errors.ErrStopped ↦□
+      GoInterface.ok e ∗ ⌜err = GoInterface.ok e⌝) ∗ authShutM M ∗ enabledVerdict M true ∗ authCurInvM M)
+
+instance authStopped_persistent (M : AuthMode) (err : GoInterface) :
+    Persistent (authStopped (GF := GF) M err) := by
+  unfold authStopped; infer_instance
+
+/-- **A check's answer** (#102 item 6): the check's own, one of the package's errors with its verdict `V`;
+or the store closed. -/
+def authAnswer (M : AuthMode) (V : IProp GF) (err : GoInterface) : IProp GF :=
+  iprop((authErrIs err ∗ V) ∨ authStopped M err)
+
+theorem authAnswer_mono (M : AuthMode) (V V' : IProp GF) (err : GoInterface) :
+    authAnswer M V err ⊢ (V -∗ V') -∗ authAnswer M V' err := by
+  unfold authAnswer
+  iintro (⟨H, HV⟩ | H) Hw
+  · ileft; iframe H; iapply Hw $$ HV
+  · iright; iexact H
 
 /-- The permission types the request side passes (`Permission_READ`, `Permission_WRITE`). -/
 def permTypOk (pt : go_etcd_io.etcd.api.v3.authpb.Permission_Type) : Prop :=

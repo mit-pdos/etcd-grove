@@ -105,7 +105,7 @@ noncomputable def serverVersionAdapter.GetStorageVersion.impl [GooseExts] [GoGlo
   (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.github_com.Masterminds.semver.v3.Version.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType _root_.Perennial.github_com.Masterminds.semver.v3.Version.ty)))) (Val #())))
   (Seq (App (Val exceptionDo)
   (Let "s" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType serverVersionAdapter.ty)))) (Var "s"))
-  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"StorageVersion"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef serverVersionAdapter.ty go!"EtcdServer"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType serverVersionAdapter.ty)))) (Var "s"))))) (Val #()))
+  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType EtcdServer.ty) go!"storageVersion"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (App (Val (GoInstruction (StructFieldRef serverVersionAdapter.ty go!"EtcdServer"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType serverVersionAdapter.ty)))) (Var "s"))))) (Val #()))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
   (Val #()))))
@@ -3909,7 +3909,7 @@ noncomputable def getVersion.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.net.http.Client.ty)))) (Pair (Var "cc") (Var "$r0"))))))))))))
   (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.version.Versions.ty)))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1"))))))))))
 
-/-- go: corrupt.go:64:6 -/
+/-- go: corrupt.go:65:6 -/
 noncomputable def newCorruptionChecker.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "lg"
   (Lam "s"
@@ -3931,7 +3931,7 @@ noncomputable def newCorruptionChecker.impl [GooseExts] [GoGlobalContext] : val 
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType corruptionChecker.ty)))) (Pair (Var "$res0") (Var "$r0"))))))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.PointerType corruptionChecker.ty)))) (Var "$res0")))))))
 
-/-- go: corrupt.go:76:24 -/
+/-- go: corrupt.go:77:24 -/
 noncomputable def hasherAdapter.ReqTimeout.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "h"
   (Lam BAnon
@@ -3946,7 +3946,7 @@ noncomputable def hasherAdapter.ReqTimeout.impl [GooseExts] [GoGlobalContext] : 
   (App (Val (GoInstruction (GoStore _root_.Perennial.time.Duration.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (Var "$res0"))))))
 
-/-- go: corrupt.go:80:24 -/
+/-- go: corrupt.go:81:24 -/
 noncomputable def hasherAdapter.PeerHashByRev.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "h"
   (Lam "rev"
@@ -3963,7 +3963,7 @@ noncomputable def hasherAdapter.PeerHashByRev.impl [GooseExts] [GoGlobalContext]
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType (go.GoType.PointerType peerHashKVResp.ty))))) (Pair (Var "$res0") (Var "$r0")))))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.PointerType peerHashKVResp.ty))))) (Var "$res0"))))))
 
-/-- go: corrupt.go:84:24 -/
+/-- go: corrupt.go:85:24 -/
 noncomputable def hasherAdapter.TriggerCorruptAlarm.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "h"
   (Lam "memberID"
@@ -3979,7 +3979,7 @@ noncomputable def hasherAdapter.TriggerCorruptAlarm.impl [GooseExts] [GoGlobalCo
     before serving any peer/client traffic. Only mismatch when hashes
     are different at requested revision, with same compact revision.
 
-    go: corrupt.go:91:30 -/
+    go: corrupt.go:92:30 -/
 noncomputable def corruptionChecker.InitialCheck.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "cm"
   (Lam BAnon
@@ -4227,7 +4227,7 @@ noncomputable def corruptionChecker.InitialCheck.impl [GooseExts] [GoGlobalConte
   (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty) go!"Info"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty)))) (App (Val (GoInstruction (StructFieldRef corruptionChecker.ty go!"lg"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType corruptionChecker.ty)))) (Var "cm"))))) (Var "$a0")) (Var "$a1"))))))))
   (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0"))))))
 
-/-- go: corrupt.go:180:30 -/
+/-- go: corrupt.go:181:30 -/
 noncomputable def corruptionChecker.PeriodicCheck.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "cm"
   (Lam BAnon
@@ -4508,7 +4508,7 @@ noncomputable def corruptionChecker.PeriodicCheck.impl [GooseExts] [GoGlobalCont
     ongoing on one of the members, or it was unresponsive. In such situation the
     method still passes without raising alarm.
 
-    go: corrupt.go:278:30 -/
+    go: corrupt.go:279:30 -/
 noncomputable def corruptionChecker.CompactHashCheck.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "cm"
   (Lam BAnon
@@ -4586,7 +4586,7 @@ noncomputable def corruptionChecker.CompactHashCheck.impl [GooseExts] [GoGlobalC
     	true: successfully checked hash on whole cluster or raised alarms, so no need to check next hash
     	false: skipped some members, so need to check next hash
 
-    go: corrupt.go:303:30 -/
+    go: corrupt.go:304:30 -/
 noncomputable def corruptionChecker.checkPeerHashes.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "cm"
   (Lam "leaderHash"

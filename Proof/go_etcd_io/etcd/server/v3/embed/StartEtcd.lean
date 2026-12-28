@@ -61,6 +61,8 @@ theorem embed.StartEtcd.wp_proof (Ap : List _root_.Perennial.net.url.URL → IPr
     (hAp : ∀ lus, Ap lus ⊢ ⌜lus.length = 1⌝)
     (hEr : ∀ err, Er err ⊢ ⌜err ≠ GoInterface.nil⌝)
     (hW : ∀ srv, W srv ⊢ W srv ∗ ∃ id : w64, srvMemberIDAddr srv ↦□ id)
+    -- what the started server shows to `errHandler`: its `stopping` channel (#102 item 6)
+    (hU : ∀ srv, U srv ⊢ U srv ∗ embed.serverStopping srv)
     (hStart : ∀ srv : Loc,
       {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ G srv ∗ threadTok }}
         (App (Val (srv @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.EtcdServer.ty @!! go!"Start")) (Val #()))
@@ -449,7 +451,8 @@ theorem embed.StartEtcd.wp_proof (Ap : List _root_.Perennial.net.url.URL → IPr
     ipersist Hsm
     iapply fupd_wp
     imod embed.isStopc_init stopc γs $$ [$Hsch $Hso] with ⟨#Hstopc, -⟩
-    imod embed.etcdShared_init e errc1 (embed.startedCfg d c1) γ (by omega) $$ [cfg stopc errc Hsend wg] with ⟨#Hshared, Hh⟩
+    ihave ⟨HU, #Hstg⟩ := hU srv $$ HU
+    imod embed.etcdShared_init e errc1 srv (embed.startedCfg d c1) γ (by omega) $$ [cfg stopc errc Hsend wg] with ⟨#Hshared, Hh⟩
     · rw [hγ]
       iframe cfg errc Hsend wg
       simp only [embed.startedCfg, embed.clientVersions, embed.peerVersions]

@@ -60,7 +60,9 @@ abbrev auth.authStore.lockedReadTx.specLb : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ∗ authInv st R M ∗
       beRd st R M ∗ R ∗ authPubLbM M i ∗ enabledVerdict M true }}
     (App (Val (st @!! go.GoType.PointerType authStore.ty @!! go!"lockedReadTx")) (Val #()))
-  {{ (tx : GoInterface), RET #tx; beRd st R M ∗ authReadTxLockedFrom tx R M i }}
+  {{ (tx err : GoInterface), RET (PairV #tx #err); beRd st R M ∗
+      ((⌜err = GoInterface.nil⌝ ∗ authReadTxLockedFrom tx R M i) ∨
+       (⌜tx = GoInterface.nil⌝ ∗ authStopped M err ∗ R)) }}
 
 end spec
 
@@ -87,7 +89,32 @@ theorem auth.authStore.lockedReadTx.wp_proofLb :
   (try wp_auto)
   wp_apply sync.RWMutex.wp_RLock $$ [$Hrd] as ⟨Hlk, HP⟩
   iunfold beP at HP
-  icases HP with ⟨%be, %γc, Hbe, #Hbeok, Hcu⟩
+  icases HP with ⟨%be, %c, Hbe, Hcl, HP⟩
+  ihave #Herrs : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.errors $$ []
+  · iPkgInit
+  ihave ⟨%eS, #HeS⟩ := errStopped_get $$ Herrs
+  wp_auto
+  rcases c with _ | _
+  rotate_left
+  · -- closed: no transaction
+    simp only [↓reduceIte]
+    icases HP with ⟨#Hsh, #Hsci⟩
+    (try wp_auto)
+    wp_apply sync.RWMutex.wp_RUnlock $$ [$Hlk Hbe Hcl] as Hrd
+    · inext; iunfold beP; iexists be, true; simp only [↓reduceIte]; iframe Hbe Hcl Hsh Hsci
+    (try wp_auto)
+    iapply HΦ
+    iunfold beRd
+    iframe Hrd Htk
+    iright
+    iframe HR
+    isplitr
+    · ipureintro; rfl
+    iunfold authStopped
+    iframe Hsh Hev Hsci
+    iexists eS; iframe HeS; ipureintro; rfl
+  simp only [Bool.false_eq_true, ↓reduceIte]
+  icases HP with ⟨%γc, #Hbeok, Hcu⟩
   ihave #Hbeok' := beOkM_ok _ _ _ _ HMon $$ Hbeok
   iunfold authBackendOk at Hbeok'
   icases Hbeok' with ⟨%bi, %Hbi, #HRT⟩
@@ -107,11 +134,15 @@ theorem auth.authStore.lockedReadTx.wp_proofLb :
   iintro ⟨%sta, Htok, #Hsnap, Hc⟩
   imod Hback $$ Hc with ⟨Hcu, Htk⟩
   (try wp_auto)
-  wp_apply sync.RWMutex.wp_RUnlock $$ [$Hlk Hbe Hcu] as Hrd
-  · inext; iunfold beP; iexists _, γc; iframe Hbe Hbeok Hcu
+  wp_apply sync.RWMutex.wp_RUnlock $$ [$Hlk Hbe Hcl Hcu] as Hrd
+  · inext; iunfold beP; iexists _, false; simp only [Bool.false_eq_true, ↓reduceIte]
+    iframe Hbe Hcl; iexists γc; iframe Hbeok Hcu
   iapply HΦ
   iunfold beRd
   iframe Hrd Htk
+  ileft
+  isplitr
+  · ipureintro; rfl
   iunfold authReadTxLockedFrom
   iexists ti
   isplitr

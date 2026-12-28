@@ -95,7 +95,7 @@ local macro "rs_why" : tactic => `(tactic| (
   ihave #HsW1 := rangeWhy_of_serialWhy s E.authMode n n (Nat.le_refl _) _ o e he
     (GoInterface.ok sei) (by intro h; cases h) $$ HsW0
   ihave #HsW : rangeWhyOut (GF := GF) s E.authMode n tok o (GoInterface.ok sei) mvcc.weakK.errIs $$ []
-  · unfold rangeWhyOut; ileft; iexact HsW1))
+  · iapply rangeWhyOut_of_whyStopped s E.authMode n tok o _ mvcc.weakK.errIs $$ HsW1))
 
 set_option hygiene false in
 /-- From `doSerialize`'s result on: its error, or `rangeStream`'s. -/
@@ -123,7 +123,7 @@ local macro "rs_out" : tactic => `(tactic| (
     | nil => exact absurd rfl Hs0
     | ok sei =>
       rs_why
-      ihave #HsE0 := authApplyErrIs_apply _ $$ HsE
+      ihave #HsE0 := apply.authChkErrIs_apply _ _ $$ HsE
       ihave #HsE1 := reqErrIs_apply mvcc.weakK _ $$ HsE0
       icases Hg with (⟨⟨err, Hmr, Hlr, HK, Hlim, Hrev, -, Htk⟩, -⟩ |
         ⟨%errv, err, Hmr, Hlr, Hback, Htk, -⟩)
@@ -430,7 +430,7 @@ theorem EtcdServer.RangeStream.wp_proof [_root_.Perennial.errors.Assumptions]
         rangeReadErr errv mvcc.weakK.errIs) ∨
         ∃ resp : Loc, Ξ resp errv))
     (fun info => apply.rangeClassFrom E.authMode n info o)
-    (fun info err => auth.permRefusalM E.authMode n info o.key e .read err) trc false n)
+    (fun info err => iprop(auth.permRefusalM E.authMode n info o.key e .read err ∨ auth.authStopped E.authMode err)) trc false n)
       $$ [err Hmr Hlr HK Hlim Hrev Hown0 Hard HCur Htk] as %serr Hds
   · iframe #
     isplitr
@@ -442,13 +442,17 @@ theorem EtcdServer.RangeStream.wp_proof [_root_.Perennial.errors.Assumptions]
       iapply HIRP $$ [Ha Hard]
       · iframe Ha Hks Hes Hard; ipureintro; exact Hkb
       inext
-      iintro %perr ⟨Ha, -, -, Hard, #HpE0, #Hpv, #Hpr⟩
+      iintro %perr ⟨Ha, -, -, Hard, #Hck⟩
+      ihave ⟨#HpE1, #Hn, #Hor⟩ := apply.authCheckOut_split _ _ _ $$ Hck
+      ihave #HpE0 : apply.authChkErrIs E.authMode perr $$ []
+      · rw [hM]; iexact HpE1
       wp_auto
       iapply HΦ'
       iframe Ha Hard HpE0 err Hmr Hlr HK Hlim Hrev HCur Htk
       isplitr
       · iintro %Hpn
         subst Hpn
+        ihave ⟨#Hpv, -⟩ := Hn $$ %rfl
         ihave %Hel := ownSlice_len _ _ _ $$ Hes
         unfold apply.rangeClassFrom
         iexists e
@@ -459,7 +463,9 @@ theorem EtcdServer.RangeStream.wp_proof [_root_.Perennial.errors.Assumptions]
           iexact Hpv
       · iintro %_
         rw [Ho, hM]; simp only [txn.rangeOpOf.proj_key]
-        iexact Hpr
+        icases Hor with (⟨-, #Hpr⟩ | #Hs)
+        · ileft; iexact Hpr
+        · iright; iexact Hs
     isplitr
     · iintro !> %Φ' ⟨⟨err, Hmr, Hlr, HK, Hlim, Hrev, HCur, Htk⟩, Hown0, %infoc, #Hcls, #Hib⟩ HΦ'
       ihave #HC : rangeStreamPassed ρ.kv.au s E n tok o $$ []

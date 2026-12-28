@@ -50,7 +50,7 @@ theorem etcd_dist.Serve_dist.wp_Serve_snapshot
     (hashState : GoInterfaceOk → List w8 → IProp GF)
     (hNew : hashFactory hashState digest)
     (hdigest : ∀ bs, (digest bs).length = 32)
-    (N : Namespace) (γslot : GName)
+    (γslot : EpochNames)
     (fl : Nat → IProp GF) :
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart ∗
       zapLoggerOk cfg.Logger' ∗
@@ -59,13 +59,13 @@ theorem etcd_dist.Serve_dist.wp_Serve_snapshot
       (∃ σ : NetSlotGS, grpcAddrAt (Gg := hG.goose_globalGS) (π := π) (σ := σ) a
         (withSnapshot (etcdSvcMaintW Γ wl mid (hashAnswerOk γ Γ.kv) fl) accept digest)) ∗
       srvBeRO d ∗ srvWTPool E γp ∗ observedBackend d accept ∗
-      threadPool.isThreadPoolL N 3 γslot (callResources E d dq qo) ∗
+      isEpochSlots E.γlv γslot (callResources E d dq qo) ∗
       kvWlIs ρ.kv wl ∗ isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E ρ.rd ∗ srvAuthLb s E ∗
       srvRunPool s E ρ.rd ∗ srvRevokeBuilt s E ∗ srvServeFacts s E cfg ∗ L ∗
       srvCfgFieldAddr s go!"ClientCertAuthEnabled" ↦□ false ∗
       etcdstart.memberReadSlots s ρ.rd ∗ etcdstart.srvPeerCtl γn s mid ∗
       srvWatchBuilt s E ∗ srvLgReader s ∗ srvBemuReader s ∗ srvGoRes s ∗
-      srvVerPool s E ∗ □ v3rpc.defragCallee s (defragCall s E) ∗ client.rangeFloorOk E fl }}
+      srvVerPool s E ∗ □ v3rpc.defragCallee s iprop(mvcc.api.revRd E.γ true ∗ defragCall s E) ∗ client.rangeFloorOk E fl }}
     (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Serve))
       (Val #s)) (Val #a))
   {{ (err : GoInterface), RET #err; True }} := by
@@ -84,7 +84,7 @@ theorem etcd_dist.Serve_dist.wp_Serve_snapshot
   haveI : ThreadBoundLe GF (2 ^ 29) := ⟨by
     have := ThreadBoundLe.le (GF := GF) (2 ^ 28)
     omega⟩
-  imod snapshot_served_at s E ρ wl c d dq γp qo accept digest hashState hNew.server hdigest N γslot HT
+  imod snapshot_served_at s E ρ wl c d dq γp qo accept digest hashState hNew.server hdigest γslot HT
     $$ [Hregistration] with Hsnapshot
   · iframe Hreq Hread Hregistration Hro Hwt Hreg Hrev Hv Hslots
     repeat first | isplitr | iPkgInit

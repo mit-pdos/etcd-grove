@@ -91,7 +91,7 @@ theorem srvWalVSE_linkedRd :
     wal_decEnvSupply (srvHsOwn_linked (GF := GF) (hG := hG))
 
 /-- `srv_auth_tp_onH` with the token provider's error readable. -/
-theorem srv_auth_tp_onHRd : authSrvTPBuiltHErr errReadable (GF := GF) (hG := hG) :=
+theorem srv_auth_tp_onHRd [HasExt (sha256Ext sha256NoFilter)] : authSrvTPBuiltHErr errReadable (GF := GF) (hG := hG) :=
   authSrvTPAtH_onErr errReadable auth.wp_NewTokenProviderAt zap.Logger.wp_Debug zap.String.wp_proof
     auth.tokenSimple.wp_genTokenPrefix
     zap.Logger.wp_Warn zap.Int'.wp_proof auth.authStore.wp_Revision auth.authStore.wp_commitRevision

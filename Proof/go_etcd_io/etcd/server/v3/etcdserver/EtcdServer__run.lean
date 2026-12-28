@@ -1134,6 +1134,7 @@ theorem EtcdServer.run.wp_proofLink [ExtSemantics clockExt] [ClockSemOk] [HasExt
     (be : Loc → apply.AEnv GF → GName → IProp GF := srvBeOwn)
     -- (ledger "Amendment D1 held family") the stop channels' held-lock family, by tag (default `TMt`'s)
     (TMht : Cluster → Option Nat → ApplyNames → TMFam GF := fun cl tag _ => TMt cl tag)
+    -- (#102 item 6, C0, 2026-12-22) the source of the request goroutines' store readers, `hCl`'s
     [hHkP : ∀ γ ci cl TM lw f, Persistent (HkSp γ ci cl TM lw f)] [hMP : ∀ γn rt n, Persistent (MirK γn rt n)]
     -- the batch and snapshot jobs' specs at every generation (until D1 run.spec `hAB`/`hAS` at the defaults,
     -- positional: the default callers' own, found by `assumption`)
@@ -1145,6 +1146,8 @@ theorem EtcdServer.run.wp_proofLink [ExtSemantics clockExt] [ClockSemOk] [HasExt
     -- (ledger "Amendment D1 stop path") the stop's cleanup at the families (until then positional, at the defaults
     -- through `runStopLaw`; callers pass it by name)
     (hCl : stopCleanupImage.spec (GF := GF) (hG := hG) lent IL links prs qo CIPc HkSp TMt Chan be TMht := by assumption)
+    -- (#102 item 6, 2026-12-27) the store's reader tokens join: what was lent is collected after `s.wg.Wait()`
+    (hRdS : mvcc.api.mvccReaders_split.law (GF := GF) := by assumption)
     -- the laws (`RunResL.lean`)
     (hKit : runKitLaw MirK Tripc CIPc := by exact runKitLaw_default)
     (hNext : runNextLaw MirK := by exact runNextLaw_default)
@@ -1169,7 +1172,8 @@ theorem EtcdServer.run.wp_proofLink [ExtSemantics clockExt] [ClockSemOk] [HasExt
   icases (hSeed γ γn P (by rw [Ha0]; exact HPA)) $$ [Hloop Hmirs] with ⟨Hloop, #HmirK⟩
   · iframe Hloop Hmirs
   -- (P10) the member's guarantee at the mode, off the stop's slot (`srvStop.slotL_mem`)
-  icases srvStop.slotL_mem lent s E γn Er $$ Hskeep with ⟨%hmemE, Hskeep⟩
+  iunfold srvStop.slotOwedL at Hskeep
+  icases Hskeep with ⟨%hmemE, Hskeep⟩
   have hmem : SrvLent.memAt lent s γr γn.id γn.commit0 := by rw [← HEγr]; exact hmemE
   -- the member id, the raft node's (for the stop's cleanup; `Hmid` is shadowed below)
   ihave #HmidN0 : srvMemberIDAddr s ↦□ γn.id $$ []
@@ -1861,11 +1865,10 @@ theorem EtcdServer.run.wp_proofLink [ExtSemantics clockExt] [ClockSemOk] [HasExt
     · iapply is_bag_is_chan $$ Hstb
     iapply bag_recv_au γst v.stop _ _ $$ [$Hlc1 $Hlc2] Hstb
     inext
-    iintro %u HSP
+    iintro %u ⟨Hhold, HSP⟩
     -- (R2b-3d stage 5d) a stop request: `run` returns, and its deferred shutdown runs, with the
     -- stop's slot (R2c-4: `isServerRunCL lent`'s) and the request's readers (R2c-4: until then
     -- `srvShutdownPre`'s)
-    iunfold srvStop.slotL at Hskeep
     icases Hskeep with ⟨%cfg, %γk, Hkeep, %hST⟩
     -- (G2 keep mode) the stop's claim: kept since `r.start` or, in keep mode, the request's
     -- (#102 item 6, 2026-12-22) at a lent start neither: `r.stop` takes none (`Er.keep`)
@@ -1882,9 +1885,7 @@ theorem EtcdServer.run.wp_proofLink [ExtSemantics clockExt] [ClockSemOk] [HasExt
           cond_true]
         iframe HSP
     iunfold srvStopReq at HSP
-    icases HSP with ⟨#HSP, #Hsc, #Hdd, Hrds⟩
-    iunfold srvStop.scope at Hsc
-    icases Hsc with %hoff
+    icases HSP with ⟨#HSP, #Hdd⟩
     (try wp_auto)
     wp_for_post
     -- the deferred shutdown: `wgMu.Lock(); close(s.stopping); wgMu.Unlock()`
@@ -1895,17 +1896,15 @@ theorem EtcdServer.run.wp_proofLink [ExtSemantics clockExt] [ClockSemOk] [HasExt
       as ⟨Hlk, HwP⟩
     iunfold wgMuP at HwP
     icases HwP with ⟨%bo, Hbo, Hsp⟩
-    imod goAttach_close γg bo $$ [$Hinv $Hclose $Hbo] with ⟨%hbo, Hbo, Hwz, Hwwt⟩
-    subst hbo
-    iunfold stopPart at Hsp
-    simp only [↓reduceIte]
+    -- (#102 item 6, 2026-12-27) the close takes the stop's hold, which came with the request
+    imod goAttach_close γg bo $$ [$Hinv $Hclose $Hhold $Hbo $Hsp] with ⟨Hbo, Hsp, Hwz, Hwwt, #Hstp⟩
     (try wp_auto)
     wp_apply wp_stop_chan_close_at chs γg.ch γg.chi iprop(True) $$ [$Hint $Hsp] as #Hsd
     · imodintro; itrivial
     (try wp_auto)
     wp_apply sync.RWMutex.wp_Unlock_guard (srvWgMuAddr s) (wgMuP γg) $$ [$Hsync $Hlk Hbo]
     · iunfold wgMuP; iexists false; iframe Hbo; iunfold stopPart
-      simp only [Bool.false_eq_true, ↓reduceIte]; iexact Hsd
+      simp only [Bool.false_eq_true, ↓reduceIte]; iframe Hsd Hstp
     -- `s.cancel()`
     (try wp_auto)
     wp_bind (App (Val #v.cancel) (Val #()))
@@ -1916,7 +1915,7 @@ theorem EtcdServer.run.wp_proofLink [ExtSemantics clockExt] [ClockSemOk] [HasExt
     inext
     iintro -
     -- `sched.Stop()`: the last job's post, `Q`, and with the loop's `R` the apply thread's resources
-    wp_auto_lc 3
+    wp_auto_lc 4
     wp_apply +noauto hSStop sci γs (Ps ++ [pl]) $$ [Hstoptok Hq] as ⟨HlastP, -⟩
     · iframe Hstoptok Hq; iframe #; iapply schedule.schedPay_true $$ Hpay
     rw [List.getLast?_concat]
@@ -1933,7 +1932,14 @@ theorem EtcdServer.run.wp_proofLink [ExtSemantics clockExt] [ClockSemOk] [HasExt
     · iframe HQ HR
     -- `s.wg.Wait()`
     (try wp_auto)
-    wp_apply wp_goAttach_Wait s γg $$ [$Hsync $Hwg $Hinv $Hwz $Hwwt] as Hgw
+    wp_apply wp_goAttach_Wait s γg $$ [$Hsync $Hwg $Hinv $Hwz $Hwwt] as ⟨Hgw, #Hnop⟩
+    -- (#102 item 6, C0, 2026-12-22) the hash monitors have ended: their two store readers back into the stop's slot;
+    -- (2026-12-27) and the requests' readers: every attached handler is done
+    iapply fupd_wp
+    imod srvLent_collect hRdS E γg $$ [$Hrown $Hmown $Hnop] with Hmr
+    imod (lc_fupd_elim_later (E := ⊤)) $$ Hlc4 Hmr with Hmr
+    imodintro
+    ihave Hkeep := Hkeep $$ Hmr
     -- (R2d'a A10 item 3; swap batch 4) the stop in restart form (`stopCleanupImage.spec` over the
     -- ghost log, inside the replay window and past it)
     -- `s.r.stop()`: the WAL's apply half, the transport's stop right (`Er.ST`), the stop claim
@@ -1984,8 +1990,8 @@ theorem EtcdServer.run.wp_proofLink [ExtSemantics clockExt] [ClockSemOk] [HasExt
     (try wp_auto)
     wp_apply hCl C
         (⟨s, ep_ptr, γ, ci, b, E, γr, ai₀, c₀, x₀, ρ.wait, γn.ms, γn.γs, γp, ρ, γn⟩ : ApplyCtx GF) k0
-        ⟨P.length, A₀⟩ A Er γg γcx v _ TM cfg dd tag0 hM hoff ⟨HEC, HEγr, Hc0a⟩ Hdisk
-      $$ [$Hpkg $Hsrv $Hrn $HmidN $Hrf $Hres $Hrest $Hdd $Hrds $HSP $Hvac $Hrst $HWB $Hsa
+        ⟨P.length, A₀⟩ A Er γg γcx v _ TM cfg dd tag0 hM ⟨HEC, HEγr, Hc0a⟩ Hdisk
+      $$ [$Hpkg $Hsrv $Hrn $HmidN $Hrf $Hres $Hrest $Hdd $HSP $Hvac $Hrst $HWB $Hsa
         Hlc2 Hlc3 $HWreg $Hgw] as Himg
     · iapply (lc_split (n := 1) (m := 1)).2; iframe Hlc2 Hlc3
     -- `close(s.done)`, the image escrowed (`srvDoneInv`)
@@ -2027,10 +2033,11 @@ theorem EtcdServer.run.wp_proofG [ExtSemantics clockExt] [ClockSemOk] [HasExt cl
     (hRS : raftNode.start.spec (GF := GF) (hG := hG))
     (hRA : raftNode.apply.spec (GF := GF) (hG := hG))
     (hNJ : schedule.NewJob.spec (GF := GF) (hG := hG))
-    (hSch : schedule.Scheduler.Schedule.spec (GF := GF) (hG := hG)) :
+    (hSch : schedule.Scheduler.Schedule.spec (GF := GF) (hG := hG))
+    (hRdS : mvcc.api.mvccReaders_split.law (GF := GF)) :
     EtcdServer.run.spec (GF := GF) (hG := hG) lent IL :=
   EtcdServer.run.wp_proofLink (fun γr _ lw => srvLink γr.raft.raft lw) (fun _ _ _ _ => iprop(True)) none lent IL hSStop hRStop
-    hLg hGI hGT hFifo hGL hSL hIL hN hBL hLD hKL hGCI hSCI hRS hRA hNJ hSch (hCl := hCl)
+    hLg hGI hGT hFifo hGL hSL hIL hN hBL hLD hKL hGCI hSCI hRS hRA hNJ hSch (hCl := hCl) (hRdS := hRdS)
     -- (ledger "Amendment D1 held family, layer 2") the lent mode's held family at the lock's is the lock's
     (hAB := fun _ => by cases lent <;> exact hAB)
 
@@ -2081,7 +2088,7 @@ theorem EtcdServer.run.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
     (stop_cleanup_image hCl hOn hSave hPut hUR hID hName hSafe hRdS hCR hStop hj Hp Hr hTP hAC) hAA.1
     hAA.2
     hLg hGI hGT hFifo
-    hGL hSL hIL hN hBL hLD hKL hGCI hSCI hRS hRA hNJ hSch
+    hGL hSL hIL hN hBL hLD hKL hGCI hSCI hRS hRA hNJ hSch hRdS
 
 end proof
 
