@@ -59,7 +59,7 @@ axiom reflect.DeepEqual.implOk_pgidSet 3117627323415534057
 axiom traceutil.Tracer.Start.implOk 10906019742704280378
 axiom txnRequestStringer.String.implOk 17183722847840100639
 axiom v3rpc.codec_proto 131079199783827209
-axiom v3rpc.logUnaryRequestStats.implOk 1242127168078854150
+axiom v3rpc.logUnaryRequestStats.implOk 17445703433322431385
 axiom v3rpc.pbRangeRequestST_reg 13860007225111897965
 axiom v3rpc.pbRangeStreamResponseT_reg 2583286013853312754
 axiom v3rpc.pbWatchRequestT_reg 7821844088790585844

@@ -92,7 +92,7 @@ axiom io.Pipe.wp_proof 8625276813662358691
 axiom io.PipeWriter.CloseWithError.wp_proof 2597053053231332084
 axiom leasehttp.ClientDo.implOk 15568872658957092270
 axiom leasehttp.transportErr_notLeaseNotFoundP 11571586966731620609
-axiom membership.RaftCluster.String.implOk 15834380647081097296
+axiom membership.RaftCluster.String.implOk 6527843088171495979
 axiom netutil.GetDefaultHost.implOk 17624275456524619544
 axiom os.Getpagesize.implOk 5786832145342143509
 axiom otelgrpc.NewServerHandler.implOk 3313885118336456544
@@ -182,7 +182,7 @@ axiom transport.NewTimeoutTransport.implOk 15407640525022069911
 axiom transportErrEtcdTree_okP 4127664726076862578
 axiom txnRequestStringer.String.implOk 17183722847840100639
 axiom v3rpc.codec_proto 131079199783827209
-axiom v3rpc.logUnaryRequestStats.implOk 1242127168078854150
+axiom v3rpc.logUnaryRequestStats.implOk 17445703433322431385
 axiom v3rpc.pbRangeRequestST_reg 13860007225111897965
 axiom v3rpc.pbRangeStreamResponseT_reg 2583286013853312754
 axiom v3rpc.pbWatchRequestT_reg 7821844088790585844
