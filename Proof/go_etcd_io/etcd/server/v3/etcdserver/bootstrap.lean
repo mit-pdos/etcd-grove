@@ -52,11 +52,12 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 variable [MemStorReg GF]
 variable [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [backend.FsNoErrAll]
 
-theorem bootstrap.wp_proof
+/-- The first start, with the members given or discovered. -/
+theorem bootstrap.wp_proofSrc (D : Prop)
     [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [backend.FsNoErrAll]
     (hSnap : bootstrapSnapshot.specPre (GF := GF) (hG := hG))
     (hBack : bootstrapBackend.specFresh (GF := GF) (hG := hG))
-    (hClus : bootstrapCluster.spec (GF := GF) (hG := hG))
+    (hClus : bootstrapCluster.specFreshSrcErr errNe D (GF := GF) (hG := hG))
     (hStor : bootstrapStorage.spec (GF := GF) (hG := hG))
     (hFin : bootstrappedCluster.Finalize.spec (GF := GF) (hG := hG))
     (hRaft : bootstrapRaft.spec (GF := GF) (hG := hG))
@@ -75,14 +76,13 @@ theorem bootstrap.wp_proof
     (hStr : zap.String.spec (GF := GF) (hG := hG))
     (hInt : zap.Int'.spec (GF := GF) (hG := hG))
     (hWrap : fmt.ErrorfWrap.spec (GF := GF) (hG := hG)) :
-    bootstrap.spec (GF := GF) (hG := hG) := by
+    bootstrap.specSrcRd D true (GF := GF) (hG := hG) := by
   -- (bootstrap restart S4-B) the first start's cases of the four callees' specs
-  have hClus := bootstrapCluster.spec_fresh hClus
   have hStor := bootstrapStorage.spec_fresh hStor
   have hFin := bootstrappedCluster.Finalize.spec_fresh hFin
   have hRaft := bootstrapRaft.spec_fresh hRaft
-  intro _ _ cfg U γ N Lk Ir Hnf Hidr Hune HU Hfips HiOk Hvs Hlog Hmem
-  wp_start as ⟨%Hpure, #Hzlg, Hfg, Hvoff, #Hro, Hrauth, Hres, #Htp, HLB, HIr, #Hnet⟩
+  intro _ _ cfg U0 U γ N Lk Ir Hnf Hidr Hune HD HU Hfips HiOk0 HiOk Hvs Hlog Hmem
+  wp_start as ⟨%Hpure, #Hzlg, Hfg, Hvoff, #Hro, Hrauth, Hres, #Htp, HLB, HIr, #Hnet, Hsrc⟩
   icases Hnet with ⟨%Hn, #Hnet⟩
   obtain ⟨Hcok, Hfresh, Hwb, Hdb⟩ := Hpure
   wp_auto
@@ -141,9 +141,10 @@ theorem bootstrap.wp_proof
     wp_apply (hWrap go!"cannot access data directory: " _ ti (DFrac.own 1) (by decide))
       $$ [$Hasl $Hte] as %e0 -
     iapply HΦ
+    iframe Hsrc
     ileft; ipureintro; exact fun h => nomatch h
   subst Heq
-  have Hfits : Fs.DirFits cfg.DataDir' := Hfresh.2.2.2
+  have Hfits : Fs.DirFits cfg.DataDir' := Hfresh.2.2
   have Hlen : cfg.DataDir'.length < 2 ^ 60 := by have := Hfits.1; omega
   wp_auto
   -- `TouchDirAll(cfg.MemberDir())`
@@ -167,6 +168,7 @@ theorem bootstrap.wp_proof
     wp_apply (hWrap go!"cannot access member directory: " _ ti (DFrac.own 1) (by decide))
       $$ [$Hasl $Hte] as %e0 -
     iapply HΦ
+    iframe Hsrc
     ileft; ipureintro; exact fun h => nomatch h
   subst Heq
   wp_auto
@@ -189,7 +191,7 @@ theorem bootstrap.wp_proof
       | nil => exact absurd rfl Hne
       | ok pi => exact ⟨pi, rfl⟩
     wp_auto
-    iapply HΦ; ileft; ipureintro; exact Hne
+    iapply HΦ; iframe Hsrc; ileft; ipureintro; exact Hne
   subst Heq
   wp_auto
   -- `wal.Exist(cfg.WALDir())`: `false`
@@ -215,8 +217,8 @@ theorem bootstrap.wp_proof
   -- `bootstrapCluster(cfg, nil, prt)`
   wp_apply hInfo
   · iexact Hzlg
-  wp_apply (hClus cfg U Hn prt Hfresh HU Hfips HiOk) as %c %cerr Hc
-  · iframe #
+  wp_apply (hClus cfg U0 U Hn prt Hfresh HD HU Hfips HiOk0 HiOk) $$ [Hsrc] as %c %cerr ⟨Hsrc, Hc⟩
+  · iframe #; iframe Hsrc
   icases Hc with (%Hne | ⟨%Heq, %bc, Hc, %Hbc, Hcb⟩)
   · obtain ⟨ci, rfl⟩ : ∃ ci, cerr = GoInterface.ok ci := by
       cases cerr with
@@ -235,7 +237,7 @@ theorem bootstrap.wp_proof
     wp_apply (hClose bkl bk d.γB d.P (mvcc.api.mvccW d.gx) (batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P (Ir d.γB))) (fun _ => iprop(True))
       d.be none) $$ [Hopen]
     · iframe Hopen; iframe Hbk HB HSC; ipureintro; exact Hbe.1
-    iapply HΦ; ileft; ipureintro; exact Hne
+    iapply HΦ; iframe Hsrc; ileft; ipureintro; exact Hne
   subst Heq
   wp_auto
   -- `bootstrapStorage(cfg, backend, nil, cluster)`
@@ -283,7 +285,7 @@ theorem bootstrap.wp_proof
     wp_apply (hClose bkl bk d.γB d.P (mvcc.api.mvccW d.gx) (batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P (Ir d.γB))) (fun _ => iprop(True))
       d.be none) $$ [Hopen]
     · iframe Hopen; iframe Hbk HB HSC; ipureintro; exact Hbe.1
-    iapply HΦ; ileft; ipureintro; exact Hne
+    iapply HΦ; iframe Hsrc; ileft; ipureintro; exact Hne
   subst Heq
   wp_auto
   -- `bootstrapRaft(cfg, cluster, s.wal)`
@@ -298,6 +300,7 @@ theorem bootstrap.wp_proof
   icombine Hmem Hvt as Hmem
   -- the record, and `bootOk` from its parts
   iapply HΦ
+  iframe Hsrc
   iright
   isplitr
   · ipureintro; rfl
@@ -350,6 +353,44 @@ theorem bootstrap.wp_proof
   -- (AR-10 graceful rows, 2026-12-03) the data and member directories (`bootstrapSnapshot`'s, of
   -- `bootFs.touchMember.law`'s data directory's leftover)
   iexact HrDirs
+
+theorem bootstrap.wp_proof
+    [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [backend.FsNoErrAll]
+    (hSnap : bootstrapSnapshot.specPre (GF := GF) (hG := hG))
+    (hBack : bootstrapBackend.specFresh (GF := GF) (hG := hG))
+    (hClus : bootstrapCluster.spec (GF := GF) (hG := hG))
+    (hStor : bootstrapStorage.spec (GF := GF) (hG := hG))
+    (hFin : bootstrappedCluster.Finalize.spec (GF := GF) (hG := hG))
+    (hRaft : bootstrapRaft.spec (GF := GF) (hG := hG))
+    (hClose : bootstrappedBackend.Close.spec (GF := GF) (hG := hG))
+    (hTouchD : bootFs.touchData.law (GF := GF) (hG := hG))
+    (hTouchM : bootFs.touchMember.law (GF := GF) (hG := hG))
+    (hExist : bootFs.walExist.law (GF := GF) (hG := hG))
+    (hMemberDir : config.ServerConfig.MemberDir.spec (GF := GF) (hG := hG))
+    (hWALDir : config.ServerConfig.WALDir.spec (GF := GF) (hG := hG))
+    (hPDT : config.ServerConfig.PeerDialTimeout.spec (GF := GF) (hG := hG))
+    (hNRT : rafthttp.NewRoundTripper.spec (GF := GF) (hG := hG))
+    (hBytes : go_humanize.Bytes.spec (GF := GF) (hG := hG))
+    (hWarn : zap.Logger.Warn.spec (GF := GF) (hG := hG))
+    (hInfo : zap.Logger.Info.spec (GF := GF) (hG := hG))
+    (hUint : zap.Uint.spec (GF := GF) (hG := hG))
+    (hStr : zap.String.spec (GF := GF) (hG := hG))
+    (hInt : zap.Int'.spec (GF := GF) (hG := hG))
+    (hWrap : fmt.ErrorfWrap.spec (GF := GF) (hG := hG)) :
+    bootstrap.spec (GF := GF) (hG := hG) := by
+  intro _ _ cfg U γ N Lk Ir Hnf Hidr Hune HU Hfips HiOk Hvs Hlog Hmem
+  iintro %Φ ⟨#Hpkg, %Hpure, #Hzlg, Hfg, #Hvoff, #Hro, Hrauth, Hres, #Htp, HLB, HIr, #Hnet⟩ HΦ
+  iapply (bootstrap.wp_proofSrc False hSnap hBack (bootstrapCluster.specFreshSrcErr_of hClus) hStor hFin hRaft hClose hTouchD hTouchM hExist hMemberDir hWALDir hPDT hNRT hBytes hWarn hInfo hUint hStr hInt hWrap
+    cfg U U γ N Lk Ir Hnf Hidr Hune (fun h => h Hpure.2.1.2.1) HU Hfips HiOk HiOk Hvs Hlog Hmem)
+    $$ [Hfg Hrauth Hres HLB HIr]
+  · iframe Hpkg Hzlg Hfg Hvoff Hro Hrauth Hres Htp HLB HIr Hnet
+    isplitl []
+    · ipureintro; exact ⟨Hpure.1, Hpure.2.1.new, Hpure.2.2⟩
+    iapply bootSrc_own cfg U Hpure.2.1.2.1
+  inext
+  iintro %b %err ⟨-, Hb⟩
+  iapply HΦ
+  iexact Hb
 
 end proof
 

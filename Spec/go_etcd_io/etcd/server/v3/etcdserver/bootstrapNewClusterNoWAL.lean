@@ -5,6 +5,7 @@
 -/
 module
 
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootSrc
 public import Spec.errors.ErrOf
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootNet
 
@@ -61,6 +62,26 @@ abbrev bootstrapNewClusterNoWAL.specErr (Er : GoInterface → IProp GF) : Prop :
       ∃ bc : bootstrappedCluster, c ↦ bc ∗
         ⌜bc.nodeID' = bootGo.id cfg U ∧ bc.remotes' = slice.nil ∧ bootGo.membersOk cfg U⌝ ∗
         clusterBuilt bc.cl' U cfg }}
+
+/-- **`bootstrapNewClusterNoWAL(cfg, prt)` with the members given or discovered**: at the configuration's own initial cluster
+`U0`, and the cluster `U` of `bootSrc cfg U0 U`, which is lent. The checks and the question to the other members are at
+`U0` (with discovery, this member alone: no question); the cluster it makes is `U`'s. `specErr` is the case `U0 = U` with no
+endpoints. `Er` is of the error; `D` says whether discovery is covered (`Er` of a discovery error is not proved for every
+`Er`). -/
+abbrev bootstrapNewClusterNoWAL.specSrcErr (Er : GoInterface → IProp GF) (D : Prop) : Prop :=
+  ∀ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U0 U : BootURLs) (H : http.HttpNet GF)
+    (prt : GoInterface),
+  bootCfgNew cfg U0 → (cfg.DiscoveryCfg'.ConfigSpec'.Endpoints'.len ≠ W64 0 → D) → bootGo.bootURLsPlain U0 →
+  crypto.fips140.GodebugFips140Off → bootGo.initMapOk U0 cfg.InitialClusterToken' →
+  bootGo.initMapOk U cfg.InitialClusterToken' →
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
+      zapLoggerOk cfg.Logger' ∗ bootCfgRO cfg U0 ∗ transport.peerRtOk prt ∗ bootNetOk H cfg U0 ∗ bootSrc cfg U0 U }}
+    (App (App (Val (@! bootstrapNewClusterNoWAL)) (Val #cfg)) (Val #prt))
+  {{ (c : Loc) (err : GoInterface), RET (PairV #c #err); bootSrc cfg U0 U ∗
+      (Er err ∨ ⌜err = GoInterface.nil⌝ ∗
+      ∃ bc : bootstrappedCluster, c ↦ bc ∗
+        ⌜bc.nodeID' = bootGo.id cfg U ∧ bc.remotes' = slice.nil ∧ bootGo.membersOk cfg U⌝ ∗
+        clusterBuilt bc.cl' U cfg) }}
 
 end spec
 

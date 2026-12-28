@@ -31,7 +31,8 @@ abbrev config.ServerConfig.ShouldDiscover.spec : Prop :=
   ∀ (p : Loc) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.config ∗ structFieldRef go_etcd_io.etcd.server.v3.config.ServerConfig go!"DiscoveryCfg" p ↦□ cfg.DiscoveryCfg' }}
     (App (Val (p @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.config.ServerConfig.ty @!! go!"ShouldDiscover")) (Val #()))
-  {{ (b : Bool), RET #b; ⌜b = true → cfg.DiscoveryCfg'.ConfigSpec'.Endpoints'.len ≠ W64 0⌝ }}
+  {{ (b : Bool), RET #b; ⌜(b = true → cfg.DiscoveryCfg'.ConfigSpec'.Endpoints'.len ≠ W64 0) ∧
+      (0 < sint.Z cfg.DiscoveryCfg'.ConfigSpec'.Endpoints'.len → b = true)⌝ }}
 
 end spec
 

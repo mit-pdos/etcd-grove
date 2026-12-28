@@ -32,10 +32,12 @@ theorem config.ServerConfig.ShouldDiscover.wp_proof :
   wp_auto
   iapply HΦ
   ipureintro
-  intro h heq
-  rw [heq] at h
-  revert h
-  decide
+  refine ⟨fun h heq => ?_, fun h => ?_⟩
+  · rw [heq] at h
+    revert h
+    decide
+  · simp only [decide_eq_true_eq]
+    word
 
 end proof
 

@@ -9,6 +9,7 @@ methods) and the laws of `BootParts.lean`.
 -/
 module
 
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootSrc
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootParts
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootNet
 
@@ -98,6 +99,36 @@ abbrev bootstrap.specRd (rd : Bool) : Prop :=
       ⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗
         bootOk cfg γ (bootGo.id cfg U) (bootGo.ctxs U cfg.InitialClusterToken') N
           (bootGo.dir U cfg.InitialClusterToken') b (Lk := Lk) (rd := rd) (Ir := Ir) }}
+
+/-- **`bootstrap(cfg)` at a first start, with the members given or discovered**: the configuration's own initial cluster is
+`U0` (what is read, checked, and asked over the network), and the cluster, hence this member's id, the peers, the
+boot log and the directory, are `U`'s, which `bootSrc cfg U0 U` (lent) gives. `specRd` is the case `U0 = U` with no
+endpoints. `D` says whether discovery is covered. -/
+abbrev bootstrap.specSrcRd (D : Prop) (rd : Bool) : Prop :=
+  ∀ [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)] (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U0 U : BootURLs) (γ : SrvRaft) (N : Nat)
+    (Lk : TLink GF) (Ir : backend.BNames → IProp GF),
+  cfg.UnsafeNoFsync' = false → bootGo.idRaftOk cfg U → bootGo.urlsNe U →
+  (cfg.DiscoveryCfg'.ConfigSpec'.Endpoints'.len ≠ W64 0 → D) → bootGo.bootURLsPlain U0 →
+  crypto.fips140.GodebugFips140Off → bootGo.initMapOk U0 cfg.InitialClusterToken' →
+  bootGo.initMapOk U cfg.InitialClusterToken' →
+  γ.vs = bootGo.ps U cfg.InitialClusterToken' →
+  (∃ bl : List LogEntry, BootLog (bootGo.ps U cfg.InitialClusterToken')
+    (bootGo.ctxs U cfg.InitialClusterToken') bl ∧ γ.boot = LogEntry.toEntries bl 0) →
+  memBoot γ.boot = bootGo.memMap U cfg.InitialClusterToken' →
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
+      ⌜bootCfgOk cfg ∧ bootCfgNew cfg U0 ∧ N + 7 + bootWB ≤ backend.wbInit ∧ storage.dbOpensOk⌝ ∗
+      zapLoggerOk cfg.Logger' ∗
+      (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
+      ⌜EtcdVerifyOff (GF := GF)⌝ ∗ bootCfgRO cfg U0 ∗ memStorRegAuth (∅ : GMap Loc MemStorNamesRec) ∗
+      wal.bootRes cfg ∗
+      srvTermPos γ.cl ∗
+      Lk.B ∗ (∀ γB : backend.BNames, Ir γB) ∗
+      (∃ H : http.HttpNet GF, bootNetOk H cfg U0) ∗ bootSrc cfg U0 U }}
+    (App (Val (@! bootstrap)) (Val #cfg))
+  {{ (b : Loc) (err : GoInterface), RET (PairV #b #err); bootSrc cfg U0 U ∗
+      (⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗
+        bootOk cfg γ (bootGo.id cfg U) (bootGo.ctxs U cfg.InitialClusterToken') N
+          (bootGo.dir U cfg.InitialClusterToken') b (Lk := Lk) (rd := rd) (Ir := Ir)) }}
 
 /-- **`bootstrap(cfg)` at a first start** (`bootstrap.specRd`), at the read mode of a server with auth off. -/
 abbrev bootstrap.spec : Prop := bootstrap.specRd (GF := GF) (hG := hG) true

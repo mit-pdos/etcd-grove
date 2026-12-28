@@ -82,17 +82,6 @@ private theorem wp_slice_for_range_ro {V : Type} [ZeroVal V] [TypedPointsto (GF 
 
 end loop
 
-/-- A string joined by `sep` is at most its pieces, each with one `sep`. -/
-private theorem intercalate_length_le (sep : GoString) :
-    ∀ (l : List GoString), (sep.intercalate l).length ≤ (l.map (fun x => x.length + sep.length)).sum
-  | [] => by simp
-  | [a] => by simp
-  | a :: b :: l => by
-    have ih := intercalate_length_le sep (b :: l)
-    rw [List.intercalate_cons_cons]
-    simp only [List.length_append, List.map_cons, List.sum_cons] at ih ⊢
-    omega
-
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
@@ -113,7 +102,8 @@ theorem types.URLsMap.String.wp_proofOne
     (App (Val (mp @!! go_etcd_io.etcd.client.pkg.v3.types.URLsMap.ty @!! go!"String")) (Val #()))
   {{ (s : GoString), RET #s;
       ⌜(m.domList.map (fun k => (urls k).length)).sum = 1 →
-        1 < types.urlsMapStrLen m urls → s ≠ []⌝ }} := by
+        1 < types.urlsMapStrLen m urls → s ≠ []⌝ ∗
+      ⌜∀ k u, m.domList = [k] → urls k = [u] → s = types.entryStr (k, go!"http://" ++ u.Host')⌝ }} := by
   intro mp m urls Hsum Hplain Hbytes
   wp_start as ⟨#Hm, #Hurls⟩
   ihave #Hfmt : isPkgInit (PROP := IProp GF) pkg_id.fmt $$ []
@@ -125,7 +115,8 @@ theorem types.URLsMap.String.wp_proofOne
       ∃ (ps : GoSlice) (xs : List GoString) (nm : GoString) (us : GoSlice),
       "%Hi" ∷ ⌜0 ≤ i ∧ xs.length = ((keys.take i.toNat).map (fun k => (urls k).length)).sum ∧
         (xs.map (fun x => x.length + 1)).sum =
-          ((keys.take i.toNat).map (fun k => ((urls k).map (types.urlPieceLen k)).sum)).sum⌝ ∗
+          ((keys.take i.toNat).map (fun k => ((urls k).map (types.urlPieceLen k)).sum)).sum ∧
+        xs = ((keys.take i.toNat).map (fun k => (urls k).map (types.urlPiece k))).flatten⌝ ∗
       "pairs" ∷ pairs_ptr ↦ ps ∗ "Hps" ∷ ps ↦* xs ∗ "Hcap" ∷ ownSliceCap GoString ps (DFrac.own 1) ∗
       "name" ∷ name_ptr ↦ nm ∗ "urls" ∷ urls_ptr ↦ us)) _ _ _ mp m DFrac.discard) $$ Hm
   iintro %keys ⟨%Hkset, %Hklen, %Hknodup⟩
@@ -141,7 +132,7 @@ theorem types.URLsMap.String.wp_proofOne
   · imodintro
     iintro %i %key %vv ⟨%Hkey, %Hvv⟩ HP
     iNamed HP
-    obtain ⟨Hi0, Hxs, Hxb⟩ := Hi
+    obtain ⟨Hi0, Hxs, Hxb, Hxe⟩ := Hi
     have hplk : ∀ u ∈ urls key, http.urlRootPlain u := Hplain key (by rw [Hvv]; rfl)
     ihave #Hvu : (vv ↦*□ urls key : IProp GF) $$ [Hurls]
     · iapply (BigSepM.bigSepM_lookup (Φ := fun k sl => (sl ↦*□ urls k : IProp GF)) Hvv) $$ Hurls
@@ -150,7 +141,8 @@ theorem types.URLsMap.String.wp_proofOne
     wp_apply (wp_slice_for_range_ro (V := _root_.Perennial.net.url.URL) _ vv (urls key) DFrac.discard _
       (fun j => iprop(∃ (ps : GoSlice) (xs' : List GoString),
         ⌜xs'.length = xs.length + j ∧ (xs'.map (fun x => x.length + 1)).sum =
-          (xs.map (fun x => x.length + 1)).sum + (((urls key).take j).map (types.urlPieceLen key)).sum⌝ ∗
+          (xs.map (fun x => x.length + 1)).sum + (((urls key).take j).map (types.urlPieceLen key)).sum ∧
+          xs' = xs ++ ((urls key).take j).map (types.urlPiece key)⌝ ∗
         pairs_ptr ↦ ps ∗ ps ↦* xs' ∗
         ownSliceCap GoString ps (DFrac.own 1) ∗ name_ptr ↦ key))) $$ Hvu [pairs Hps Hcap name]
     · iexists ps, xs
@@ -158,7 +150,7 @@ theorem types.URLsMap.String.wp_proofOne
       ipureintro; simp
     · imodintro
       iintro %j %x %hx ⟨%ps2, %xs2, %Hlb, pairs, Hps, Hcap, name⟩ -
-      obtain ⟨Hl2, Hb2⟩ := Hlb
+      obtain ⟨Hl2, Hb2, He2⟩ := Hlb
       (try wp_auto)
       wp_apply (hURL url_ptr (DFrac.own 1) x) $$ [url] as %s ⟨url, %Hs⟩
       · iexact url
@@ -174,6 +166,11 @@ theorem types.URLsMap.String.wp_proofOne
           [.dir none _root_.Perennial.fmt.verb_s, .lit go!"=", .dir none _root_.Perennial.fmt.verb_s] _ _ _ _
           (by fmt_encode) (by fmt_fits) (.str _ _ _ (.str _ _ _ .nil)))
         $$ [$Hasl] as %str ⟨-, %Hout⟩
+      have hstrE : str = types.urlPiece key x := by
+        rw [Hout]
+        unfold types.urlPiece types.entryStr
+        simp (config := { decide := true }) only [_root_.Perennial.fmt.dirOutFn,
+          _root_.Perennial.fmt.render, List.append_nil, ↓reduceIte, List.append_assoc]
       have hstr : str.length = key.length + 1 + (go!"http://" ++ x.Host').length := by
         rw [Hout]
         simp (config := { decide := true }) only [_root_.Perennial.fmt.dirOutFn,
@@ -193,14 +190,16 @@ theorem types.URLsMap.String.wp_proofOne
       · iexists ps3, xs2 ++ [str]
         iframe
         ipureintro
-        refine ⟨by simp only [List.length_append, List.length_cons, List.length_nil, Hl2]; omega, ?_⟩
+        refine ⟨by simp only [List.length_append, List.length_cons, List.length_nil, Hl2]; omega, ?_, ?_⟩
+        rotate_left
+        · rw [List.take_add_one, hx, Option.toList_some, List.map_append, He2, hstrE, List.append_assoc]; rfl
         rw [List.take_add_one, hx, Option.toList_some, List.map_append, List.sum_append, List.map_append,
           List.sum_append, Hb2]
         simp only [List.map_cons, List.map_nil, List.sum_cons, List.sum_nil, hstr, types.urlPieceLen]
         omega
       iexact Hvu
     iintro ⟨%ps2, %xs2, %Hlb, pairs, Hps, Hcap, name⟩ -
-    obtain ⟨Hl2, Hb2⟩ := Hlb
+    obtain ⟨Hl2, Hb2, He2⟩ := Hlb
     (try wp_auto)
     unfold forMapPostcondition
     iright; ileft
@@ -210,17 +209,20 @@ theorem types.URLsMap.String.wp_proofOne
     iframe
     ipureintro
     have hi1 : (i + 1).toNat = i.toNat + 1 := by omega
-    refine ⟨by omega, ?_, ?_⟩
+    refine ⟨by omega, ?_, ?_, ?_⟩
+    rotate_left 2
+    · rw [hi1, List.take_add_one, Hkey, He2, Hxe, List.take_length]
+      simp
     · rw [hi1, List.take_add_one, Hkey, Hl2, Hxs]
       simp
     · rw [hi1, List.take_add_one, Hkey, Hb2, Hxb, List.take_length]
       simp
   iintro HP -
   iNamed HP
-  obtain ⟨Hi0, Hxs, Hxb⟩ := Hi
+  obtain ⟨Hi0, Hxs, Hxb, Hxe⟩ := Hi
   have htake : keys.take (GMap.size m : Int).toNat = keys := by
     rw [List.take_of_length_le]; omega
-  rw [htake] at Hxs Hxb
+  rw [htake] at Hxs Hxb Hxe
   have hperm : keys.Perm m.domList :=
     (List.perm_ext_iff_of_nodup Hknodup (GMap.nodup_dom_list m)).2
       (fun k => (Hkset k).trans (GMap.mem_dom_list m k).symm)
@@ -240,11 +242,21 @@ theorem types.URLsMap.String.wp_proofOne
   · iframe #; iframe
     ipureintro
     have hsep : (go!"," : GoString).length = 1 := rfl
-    have h1 := intercalate_length_le go!"," xs'
+    have h1 := types.intercalate_length_le go!"," xs'
     rw [hsep, ← (Hperm2.map _).sum_nat] at h1
     omega
   (try wp_auto)
   iapply HΦ
+  isplitr
+  rotate_left
+  · ipureintro
+    intro k u hd hu
+    rw [hd] at hperm
+    rw [List.perm_singleton.1 hperm] at Hxe
+    simp only [List.map_cons, List.map_nil, List.flatten_cons, List.flatten_nil, List.append_nil, hu] at Hxe
+    rw [Hxe] at Hperm2
+    rw [List.perm_singleton.1 Hperm2.symm]
+    simp [types.urlPiece, List.intercalate]
   ipureintro
   intro hone hpos
   have hl : xs'.length = 1 := by rw [← Hperm2.length_eq, Hxs, (hperm.map _).sum_nat, hone]
@@ -255,6 +267,21 @@ theorem types.URLsMap.String.wp_proofOne
   rw [hs] at hb ⊢
   simp at hb ⊢
   exact List.ne_nil_of_length_pos hb
+
+/-- The text of a map of one name with one URL. -/
+theorem types.URLsMap.String.wp_proofText
+    (hURL : http.URLStringAny_spec (GF := GF))
+    (hSprintf : _root_.Perennial.fmt.Sprintf.spec (GF := GF) (hG := hG))
+    (hSort : sort.Strings.spec (GF := GF) (hG := hG))
+    (hJoin : strings.Join.spec (GF := GF) (hG := hG)) :
+    types.URLsMap.String.specText (GF := GF) (hG := hG) := by
+  intro mp m urls k u hd hu Hplain Hbytes
+  iintro %Φ H HΦ
+  wp_apply (types.URLsMap.String.wp_proofOne hURL hSprintf hSort hJoin
+    mp m urls (by simp [hd, hu]) Hplain Hbytes) $$ H as %s ⟨-, %h⟩
+  rw [show s = types.urlPiece k u from h k u hd hu]
+  iapply HΦ
+  itrivial
 
 theorem types.URLsMap.String.wp_proof
     (hURL : http.URLStringAny_spec (GF := GF))

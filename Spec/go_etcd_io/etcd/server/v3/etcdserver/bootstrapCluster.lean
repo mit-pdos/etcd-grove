@@ -10,6 +10,7 @@ the first.
 -/
 module
 
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootSrc
 public import Spec.errors.ErrOf
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootRestartParts
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootNet
@@ -126,6 +127,47 @@ abbrev bootstrapCluster.specFreshErr (Er : GoInterface → IProp GF) : Prop :=
         ∃ bc : bootstrappedCluster, c ↦ bc ∗
           ⌜bc.nodeID' = bootGo.id cfg U ∧ bc.remotes' = slice.nil ∧ bootGo.membersOk cfg U⌝ ∗
           clusterBuilt bc.cl' U cfg }}
+
+/-- **The first start with the members given or discovered** (`bootstrapNewClusterNoWAL.specSrcErr`): `specFreshErr` is the
+case `U0 = U` with no discovery endpoints. -/
+abbrev bootstrapCluster.specFreshSrcErr (Er : GoInterface → IProp GF) (D : Prop) : Prop :=
+  ∀ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U0 U : BootURLs) (H : http.HttpNet GF)
+    (prt : GoInterface),
+  bootCfgNew cfg U0 → (cfg.DiscoveryCfg'.ConfigSpec'.Endpoints'.len ≠ W64 0 → D) → bootGo.bootURLsPlain U0 →
+  crypto.fips140.GodebugFips140Off → bootGo.initMapOk U0 cfg.InitialClusterToken' →
+  bootGo.initMapOk U cfg.InitialClusterToken' →
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
+      zapLoggerOk cfg.Logger' ∗ bootCfgRO cfg U0 ∗ transport.peerRtOk prt ∗ bootNetOk H cfg U0 ∗ bootSrc cfg U0 U }}
+    (App (App (App (Val (@! bootstrapCluster)) (Val #cfg)) (Val #(null : Loc))) (Val #prt))
+  {{ (c : Loc) (err : GoInterface), RET (PairV #c #err); bootSrc cfg U0 U ∗
+      (Er err ∨ ⌜err = GoInterface.nil⌝ ∗
+      ∃ bc : bootstrappedCluster, c ↦ bc ∗
+        ⌜bc.nodeID' = bootGo.id cfg U ∧ bc.remotes' = slice.nil ∧ bootGo.membersOk cfg U⌝ ∗
+        clusterBuilt bc.cl' U cfg) }}
+
+/-- Without discovery, `specFreshSrcErr` is `spec`'s first start. -/
+theorem bootstrapCluster.specFreshSrcErr_of (h : bootstrapCluster.spec (GF := GF) (hG := hG)) :
+    bootstrapCluster.specFreshSrcErr errNe False (GF := GF) (hG := hG) := by
+  intro cfg U0 U H prt Hnew HD HU Hfips HiOk -
+  have hend : cfg.DiscoveryCfg'.ConfigSpec'.Endpoints'.len = W64 0 := Classical.byContradiction HD
+  iintro %Φ ⟨#Hpkg, #H1, #H2, #H3, #H4, Hsrc⟩ HΦ
+  iunfold bootSrc at Hsrc
+  icases Hsrc with (%Hown | Hdisc)
+  rotate_left
+  · iunfold bootDisc at Hdisc
+    icases Hdisc with ⟨%srv, %u, %au, %eps, %V, %P, %dqs, %dqa, %γ, %dup, %size, %Hok, -⟩
+    have := Hok.eps
+    rw [hend] at this
+    exact absurd this (by decide)
+  obtain ⟨-, rfl⟩ := Hown
+  iapply (bootstrapCluster.spec_fresh h cfg U0 H prt ⟨Hnew.1, hend, Hnew.2.1, Hnew.2.2⟩ HU Hfips HiOk) $$ []
+  · iframe #
+  inext
+  iintro %c %err Hres
+  iapply HΦ
+  isplitl []
+  · iapply bootSrc_own cfg U0 hend
+  iexact Hres
 
 /-- I-B. Restart mode of `bootstrapCluster`, carrying the same handle as its WAL callee. -/
 abbrev clusterRun (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (Q : IProp GF) : Prop :=

@@ -4,6 +4,7 @@ body, `VerifyBootstrap`'s). Lean-first.
 -/
 module
 
+public import Proof.go_etcd_io.etcd.client.pkg.v3.types.ClusterStr
 public import Proof.go_etcd_io.etcd.client.pkg.v3.types.URLs
 public import GeneratedProof.go_etcd_io.etcd.client.pkg.v3.types
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.Base
@@ -29,6 +30,10 @@ def types.urlsMapStrLen [GooseExts] (m : GMap GoString GoSlice)
     (urls : GoString → List _root_.Perennial.net.url.URL) : Nat :=
   (m.domList.map (fun k => ((urls k).map (types.urlPieceLen k)).sum)).sum
 
+/-- The piece `name=url` of the entry `k`'s plain URL `u`. -/
+def types.urlPiece [GooseExts] (k : GoString) (u : _root_.Perennial.net.url.URL) : GoString :=
+  types.entryStr (k, go!"http://" ++ u.Host')
+
 section spec
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
@@ -47,6 +52,17 @@ abbrev types.URLsMap.String.spec : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.types ∗ mp ↦$□ m ∗ [∗map] k ↦ sl ∈ m, sl ↦*□ urls k }}
     (App (Val (mp @!! go_etcd_io.etcd.client.pkg.v3.types.URLsMap.ty @!! go!"String")) (Val #()))
   {{ (s : GoString), RET #s; True }}
+
+/-- **`m.String()` of a map of one name with one plain URL**: `name=url` (what a member registers with the discovery
+service). -/
+abbrev types.URLsMap.String.specText : Prop :=
+  ∀ (mp : Loc) (m : GMap GoString GoSlice) (urls : GoString → List _root_.Perennial.net.url.URL) (k : GoString)
+    (u : _root_.Perennial.net.url.URL), m.domList = [k] → urls k = [u] →
+  (∀ k, (m.lookup k).isSome → ∀ u ∈ urls k, http.urlRootPlain u) →
+  types.urlsMapStrLen m urls < 2 ^ 61 →
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.types ∗ mp ↦$□ m ∗ [∗map] k ↦ sl ∈ m, sl ↦*□ urls k }}
+    (App (Val (mp @!! go_etcd_io.etcd.client.pkg.v3.types.URLsMap.ty @!! go!"String")) (Val #()))
+  {{ RET #(types.urlPiece k u); True }}
 
 end spec
 

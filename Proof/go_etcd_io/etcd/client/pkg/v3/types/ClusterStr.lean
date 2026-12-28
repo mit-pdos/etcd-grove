@@ -28,6 +28,17 @@ def types.urlsAt (es : List (GoString × GoString)) (n : GoString) : List GoStri
 /-- An entry the text can carry: no `,` in it, no `=` in its name. -/
 def types.entryOk (e : GoString × GoString) : Prop := W8 44 ∉ e.1 ∧ W8 61 ∉ e.1 ∧ W8 44 ∉ e.2
 
+/-- A string joined by `sep` is at most its pieces, each with one `sep`. -/
+theorem types.intercalate_length_le (sep : GoString) :
+    ∀ (l : List GoString), (sep.intercalate l).length ≤ (l.map (fun x => x.length + sep.length)).sum
+  | [] => by simp
+  | [a] => by simp
+  | a :: b :: l => by
+    have ih := types.intercalate_length_le sep (b :: l)
+    rw [List.intercalate_cons_cons]
+    simp only [List.length_append, List.map_cons, List.sum_cons] at ih ⊢
+    omega
+
 theorem types.clusterStr_nil : types.clusterStr [] = [] := rfl
 
 theorem types.clusterStr_single (e : GoString × GoString) : types.clusterStr [e] = types.entryStr e := by

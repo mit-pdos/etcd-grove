@@ -147,6 +147,40 @@ theorem bootstrapCluster.wp_proofFreshErr (Er : GoInterface → IProp GF) [hA : 
   · ipureintro; rfl
   iexact Hok
 
+/-- The first start, with the members given or discovered. -/
+theorem bootstrapCluster.wp_proofFreshSrcErr (Er : GoInterface → IProp GF) [hA : ErrAny Er] (D : Prop)
+    (hNew : bootstrapNewClusterNoWAL.specSrcErr Er D (GF := GF) (hG := hG)) :
+    bootstrapCluster.specFreshSrcErr Er D (GF := GF) (hG := hG) := by
+  intro cfg U0 U H prt Hfresh HD HU Hfips HiOk HiOk1
+  have hnc : cfg.NewCluster' = true := Hfresh.1
+  wp_start as ⟨#Hzlg, #Hro, #Hrt, #Hnet, Hsrc⟩
+  wp_auto
+  rw [show decide (true = !cfg.NewCluster') = false by simp [hnc]]
+  try wp_auto
+  rw [show decide (true = cfg.NewCluster') = true by simp [hnc]]
+  try wp_auto
+  wp_apply (hNew cfg U0 U H prt Hfresh HD HU Hfips HiOk HiOk1) $$ [Hsrc] as %c %err ⟨Hsrc, Hres⟩
+  · iframe #; iframe Hsrc
+  try wp_auto
+  icases Hres with (He | ⟨%Heq, Hok⟩)
+  · ihave %Hne := hA.ne _ $$ He
+    obtain ⟨ei, rfl⟩ : ∃ ei, err = GoInterface.ok ei := by
+      cases err with
+      | nil => exact absurd rfl Hne
+      | ok ei => exact ⟨ei, rfl⟩
+    try wp_auto
+    iapply HΦ
+    iframe Hsrc
+    ileft; iexact He
+  subst Heq
+  try wp_auto
+  iapply HΦ
+  iframe Hsrc
+  iright
+  isplitr
+  · ipureintro; rfl
+  iexact Hok
+
 end proof
 
 end EtcdGrove
