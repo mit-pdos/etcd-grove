@@ -48,9 +48,10 @@ theorem discovery.joinCluster.wp_proof
   wp_apply wp_check d dc dq t tok id γ dup size σ0 htok $$ [Hlt Hd] as %cls0 %n0 %rev0 %err ⟨Hlt, Hd, Hc⟩
   · iframe Hlt Hd
     iframe #
-  icases Hc with (⟨%H, -⟩ | %Hne)
+  icases Hc with (⟨%H, -⟩ | He)
   rotate_left
-  · cases err with
+  · ihave %Hne := checkErr_ne _ _ _ _ _ _ _ $$ He
+    cases err with
     | nil => exact absurd rfl Hne
     | ok ei =>
     try wp_auto
@@ -76,9 +77,10 @@ theorem discovery.joinCluster.wp_proof
   wp_apply wp_check d dc dq t tok id γ dup n0 σ1 htok $$ [Hlt Hd] as %cls %n1 %rev %err ⟨Hlt, Hd, Hc⟩
   · iframe Hlt Hd
     iframe #
-  icases Hc with (⟨%H, %c, %ms, Hcls, #Hregs, %Hms⟩ | %Hne)
+  icases Hc with (⟨%H, %c, %ms, Hcls, #Hregs, %Hms⟩ | He)
   rotate_left
-  · cases err with
+  · ihave %Hne := checkErr_ne _ _ _ _ _ _ _ $$ He
+    cases err with
     | nil => exact absurd rfl Hne
     | ok ei =>
     try wp_auto

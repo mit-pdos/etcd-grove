@@ -158,6 +158,24 @@ instance joined_persistent (γ : KVNames) (tok : GoString) (size : w64) (key con
     Persistent (joined (GF := GF) γ tok size key config s) := by
   unfold joined; infer_instance
 
+/-- **What a successful `GetCluster` returned**: the text of the first `size` registrations, in creation order, of a state of
+the KV with at least `size`. -/
+def clusterGot (γ : KVNames) (tok : GoString) (size : w64) (s : GoString) : IProp GF :=
+  iprop(∃ (c : Nat) (ms : List memberInfo), regsAt γ tok size c ms ∗
+    ⌜sint.nat size ≤ ms.length ∧ s = clusterText size ms⌝)
+
+instance clusterGot_persistent (γ : KVNames) (tok : GoString) (size : w64) (s : GoString) :
+    Persistent (clusterGot (GF := GF) γ tok size s) := by
+  unfold clusterGot; infer_instance
+
+theorem joined_got (γ : KVNames) (tok : GoString) (size : w64) (key config s : GoString) :
+    joined (GF := GF) γ tok size key config s ⊢ clusterGot γ tok size s := by
+  unfold joined clusterGot
+  iintro ⟨%c, %ms, #H, %h⟩
+  iexists c, ms
+  iframe H
+  ipureintro; exact ⟨h.1, h.2.1⟩
+
 omit [GooseSemantics] [GooseInterp] go_gctx hG sem in
 /-- Two logs, one a prefix of the other, give the same store and the same events at every revision both have. -/
 theorem kvStateOf_agree {L L' : mvcc.Log} (h : L <+: L') (lt lt' : LeaseTable) (r : Nat) (h0 : 0 < r)
@@ -203,18 +221,24 @@ theorem regsAt_prefix (γ : KVNames) (tok : GoString) (size : w64) (c c' : Nat) 
   refine IsRegs.prefix d2 h l2 ⟨r1.1, r1.2.1, fun m => ?_⟩ r2
   rw [r1.2.2, reg_agree d1 d2 ha l1 (by omega)]
 
-/-- **All the members that succeed return the same text.** -/
-theorem joined_agree (γ : KVNames) (tok : GoString) (size : w64) (key config s key' config' s' : GoString) :
-    joined (GF := GF) γ tok size key config s ∗ joined γ tok size key' config' s' ⊢ ⌜s = s'⌝ := by
-  unfold joined
+/-- **All the callers that succeed return the same text.** -/
+theorem clusterGot_agree (γ : KVNames) (tok : GoString) (size : w64) (s s' : GoString) :
+    clusterGot (GF := GF) γ tok size s ∗ clusterGot γ tok size s' ⊢ ⌜s = s'⌝ := by
+  unfold clusterGot
   iintro ⟨⟨%c1, %m1, #H1, %h1⟩, ⟨%c2, %m2, #H2, %h2⟩⟩
   rcases Nat.le_total c1 c2 with h | h
   · ihave %hp := regsAt_prefix γ tok size c1 c2 h m1 m2 $$ [$H1 $H2]
     ipureintro
-    rw [h1.2.1, h2.2.1]; exact clusterText_prefix hp h1.1
+    rw [h1.2, h2.2]; exact clusterText_prefix hp h1.1
   · ihave %hp := regsAt_prefix γ tok size c2 c1 h m2 m1 $$ [$H2 $H1]
     ipureintro
-    rw [h1.2.1, h2.2.1]; exact (clusterText_prefix hp h2.1).symm
+    rw [h1.2, h2.2]; exact (clusterText_prefix hp h2.1).symm
+
+/-- **All the members that succeed return the same text.** -/
+theorem joined_agree (γ : KVNames) (tok : GoString) (size : w64) (key config s key' config' s' : GoString) :
+    joined (GF := GF) γ tok size key config s ∗ joined γ tok size key' config' s' ⊢ ⌜s = s'⌝ :=
+  (sep_mono (joined_got γ tok size key config s) (joined_got γ tok size key' config' s')).trans
+    (clusterGot_agree γ tok size s s')
 
 /-! ## A call's options -/
 
@@ -259,20 +283,131 @@ def ownDisc (d dc : Loc) (dq : DFrac) (t : w64) (tok : GoString) (id : w64) (γ 
     "#Hclk" ∷ structFieldRef discovery go!"clock" d ↦□ clk ∗ "#Hclko" ∷ clockwork.clockOk clockwork.realClock clk ∗
     "Hret" ∷ structFieldRef discovery go!"retries" d ↦ n)
 
-/-- **The package's error variables** hold errors `errors.Is` takes. -/
+/-! ## The package's errors -/
+
+/-- **The package's error variables** hold errors `errors.Is` takes, each with its message as its description. -/
+theorem discErr_val [_root_.Perennial.errors.Assumptions] {X m : GoString} (h : (X, m) ∈ discErrMsgs) :
+    discInit (GF := GF) ⊢ ∃ x : Loc,
+      globalAddr X ↦□ interface.mkOk (go.GoType.PointerType _root_.Perennial.errors.errorString.ty) #x ∗
+      go_etcd_io.etcd.cache.v3.statusErrOk (interface.mkOk (go.GoType.PointerType _root_.Perennial.errors.errorString.ty) #x) ∗
+      go_etcd_io.etcd.cache.v3.descIs (interface.mkOk (go.GoType.PointerType _root_.Perennial.errors.errorString.ty) #x) m := by
+  unfold discInit
+  iintro ⟨#H, -⟩
+  ihave #Hx := newVars_mem h $$ H
+  iunfold _root_.Perennial.errors.newVar at Hx
+  icases Hx with ⟨%x, #Hg, -, #He⟩
+  iexists x
+  iframe Hg
+  isplitl []
+  · iapply errStr_statusErrOk x m
+    iexact He
+  · iapply (go_etcd_io.etcd.cache.v3.descIs_of_msg
+      ⟨go.GoType.PointerType _root_.Perennial.errors.errorString.ty, #x⟩ m
+      (go_etcd_io.etcd.cache.v3.ptrTy_ne_etcdError _)
+      (by rw [EtcdGrove.ErrorStringLeaf.noGRPC]; simp))
+    unfold go_etcd_io.etcd.cache.v3.errorMsgIs
+    iexact He
+
 theorem discErr_ok [_root_.Perennial.errors.Assumptions] {X m : GoString} (h : (X, m) ∈ discErrMsgs) :
     discInit (GF := GF) ⊢ ∃ x : Loc,
       globalAddr X ↦□ interface.mkOk (go.GoType.PointerType _root_.Perennial.errors.errorString.ty) #x ∗
       go_etcd_io.etcd.cache.v3.statusErrOk (interface.mkOk (go.GoType.PointerType _root_.Perennial.errors.errorString.ty) #x) := by
-  unfold discInit
-  iintro ⟨#H, -⟩
-  ihave #Hx := errorsNewVars_mem h $$ H
-  iunfold errorsNewVar at Hx
-  icases Hx with ⟨%x, #Hg, #He⟩
+  iintro #H
+  ihave ⟨%x, #Hg, #Hs, -⟩ := discErr_val h $$ H
   iexists x
-  iframe Hg
-  iapply errStr_statusErrOk x m
-  iexact He
+  iframe #
+
+/-- The message of `ErrFullCluster`. -/
+def fullMsg : GoString := go!"discovery: cluster is full"
+
+theorem fullMsg_mem : ((ErrFullCluster, fullMsg) : GoString × GoString) ∈ discErrMsgs := by
+  simp [discErrMsgs, fullMsg]
+
+/-- **An error `errors.Is` tells from `ErrFullCluster`** (persistent): not that error, nor one with its description. -/
+def notFull (err : GoInterface) : IProp GF :=
+  iprop(⌜err ≠ GoInterface.nil⌝ ∗ go_etcd_io.etcd.cache.v3.statusErrOk err ∗
+    (∃ v : GoInterface, globalAddr ErrFullCluster ↦□ v ∗ ⌜err ≠ v⌝) ∗
+    ∃ m : GoString, go_etcd_io.etcd.cache.v3.descIs err m ∗ ⌜m ≠ fullMsg⌝)
+
+instance notFull_persistent (err : GoInterface) : Persistent (notFull (GF := GF) err) := by
+  unfold notFull; infer_instance
+
+/-- The package's other errors. -/
+theorem discErr_notFull [_root_.Perennial.errors.Assumptions] {X m : GoString} (h : (X, m) ∈ discErrMsgs)
+    (hm : m ≠ fullMsg) (v : GoInterface) : discInit (GF := GF) ⊢ globalAddr X ↦□ v -∗ notFull v := by
+  iintro #H #Hv
+  ihave ⟨%x, #Hg, #Hs, #Hd⟩ := discErr_val h $$ H
+  ihave ⟨%y, #Hf, -, -⟩ := discErr_val fullMsg_mem $$ H
+  iunfold discInit at H
+  icases H with ⟨#Hl, -⟩
+  ihave #H1 := newVars_mem h $$ Hl
+  ihave #H2 := newVars_mem fullMsg_mem $$ Hl
+  ihave %hne := _root_.Perennial.errors.newVar_ne X ErrFullCluster m fullMsg hm _ _ $$ H1 H2 Hv Hf
+  icombine Hv Hg gives %he
+  subst he
+  iunfold notFull
+  isplitl []
+  · ipureintro; simp [interface.mkOk]
+  iframe Hs
+  isplitl []
+  · iexists _
+    iframe Hf
+    ipureintro; exact hne
+  · iexists m
+    iframe Hd
+    ipureintro; exact hm
+
+/-- An error's description, `ErrFullCluster`'s that of the package. -/
+theorem err_desc [_root_.Perennial.errors.Assumptions] (err : GoInterface) :
+    discInit (GF := GF) ⊢ go_etcd_io.etcd.cache.v3.statusErrOk err -∗ ∃ m v : _, go_etcd_io.etcd.cache.v3.descIs err m ∗
+      globalAddr ErrFullCluster ↦□ (v : GoInterface) ∗ ⌜err = v → m = fullMsg⌝ := by
+  iintro #H #Hs
+  ihave ⟨%y, #Hf, -, #Hd⟩ := discErr_val fullMsg_mem $$ H
+  by_cases he : err = interface.mkOk (go.GoType.PointerType _root_.Perennial.errors.errorString.ty) #y
+  · subst he
+    iexists fullMsg, _
+    iframe Hd Hf
+    ipureintro; exact fun _ => rfl
+  · ihave ⟨%m, #Hm⟩ := go_etcd_io.etcd.cache.v3.statusErrOk_descIs _ $$ Hs
+    iexists m, _
+    iframe Hm Hf
+    ipureintro; exact fun h => absurd h he
+
+/-- An error `errors.Is` takes for another of the package's errors. -/
+theorem is_notFull [_root_.Perennial.errors.Assumptions] {X msg : GoString} (h : (X, msg) ∈ discErrMsgs)
+    (hm : msg ≠ fullMsg) (err v vf : GoInterface) (m : GoString) (h0 : err ≠ GoInterface.nil)
+    (hor : err = v ∨ m = msg) (hf : err = vf → m = fullMsg) :
+    discInit (GF := GF) ⊢ go_etcd_io.etcd.cache.v3.statusErrOk err -∗ go_etcd_io.etcd.cache.v3.descIs err m -∗
+      globalAddr ErrFullCluster ↦□ vf -∗ globalAddr X ↦□ v -∗ notFull err := by
+  iintro #H #Hs #Hd #Hf #Hv
+  by_cases he : err = v
+  · subst he
+    iapply discErr_notFull h hm $$ H Hv
+  · obtain rfl : m = msg := hor.resolve_left he
+    iunfold notFull
+    iframe Hs
+    isplitl []
+    · ipureintro; exact h0
+    isplitl []
+    · iexists vf
+      iframe Hf
+      ipureintro; exact fun h => hm (hf h)
+    · iexists m
+      iframe Hd
+      ipureintro; exact hm
+
+/-- **An error of `checkCluster`** called at the revision `r₀`: `ErrFullCluster`, with the size and the registrations at a later
+revision, at least `size`; or an error `errors.Is` tells from it. -/
+def checkErr (γ : KVNames) (tok : GoString) (size : w64) (r₀ : Nat) (cls : Loc) (n : w64) (err : GoInterface) : IProp GF :=
+  iprop((globalAddr ErrFullCluster ↦□ err ∗ ⌜err ≠ GoInterface.nil ∧ n = size⌝ ∗ ∃ (c : Nat) (ms : List memberInfo),
+      ownCls cls tok ms ∗ regsAt γ tok size c ms ∗ ⌜r₀ ≤ c ∧ sint.nat size ≤ ms.length⌝) ∨ notFull err)
+
+theorem checkErr_ne (γ : KVNames) (tok : GoString) (size : w64) (r₀ : Nat) (cls : Loc) (n : w64) (err : GoInterface) :
+    checkErr (GF := GF) γ tok size r₀ cls n err ⊢ ⌜err ≠ GoInterface.nil⌝ := by
+  unfold checkErr notFull
+  iintro (⟨-, %h, -⟩ | ⟨%h, -⟩)
+  · ipureintro; exact h.1
+  · ipureintro; exact h
 
 end defs
 

@@ -52,9 +52,9 @@ theorem discovery.checkCluster.wp_proof
     (by simp [discErrMsgs]) $$ Hinit
   ihave #Pty : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.types $$ []
   · iPkgInit
-  ihave ⟨%xsn, #Hxsn, #Hxsnok⟩ := discErr_ok (X := ErrSizeNotFound) (m := go!"discovery: size key not found")
+  ihave ⟨%xsn, #Hxsn, #Hxsnok, #Hsnd⟩ := discErr_val (X := ErrSizeNotFound) (m := go!"discovery: size key not found")
     (by simp [discErrMsgs]) $$ Hinit
-  ihave ⟨%xbs, #Hxbs, #Hxbsok⟩ := discErr_ok (X := ErrBadSizeKey) (m := go!"discovery: size key is bad")
+  ihave ⟨%xbs, #Hxbs, #Hxbsok, #Hbsd⟩ := discErr_val (X := ErrBadSizeKey) (m := go!"discovery: size key is bad")
     (by simp [discErrMsgs]) $$ Hinit
   ihave ⟨%xfc, #Hxfc, #Hxfcok⟩ := discErr_ok (X := ErrFullCluster) (m := go!"discovery: cluster is full")
     (by simp [discErrMsgs]) $$ Hinit
@@ -72,25 +72,40 @@ theorem discovery.checkCluster.wp_proof
     | nil => exact absurd rfl Hne
     | ok ei =>
     try wp_auto
-    wp_apply (wp_Is _ _ none (Or.inr (Or.inl ⟨_, rfl, _root_.Perennial.errors.newVar_isPointerError xsn⟩))) $$ [] as %b1 -
+    ihave ⟨%mE, %vf, #HmE, #Hvfc, %Hvf⟩ := err_desc _ $$ Hinit Heok
+    wp_apply (wp_Is _ _ (some (mE, go!"discovery: size key not found"))
+      (Or.inr (Or.inl ⟨_, rfl, _root_.Perennial.errors.newVar_isPointerError xsn⟩))) $$ [] as %b1 ⟨%Hb, -⟩
     · iframe #
-      iapply go_etcd_io.etcd.cache.v3.isDescs_none
+      iapply go_etcd_io.etcd.cache.v3.isDescs_some $$ HmE Hsnd
+    have Hb1 := fun h => (Hb h).1
+    clear Hb
     cases b1
     case true =>
       try wp_auto
       iapply HΦ
       iframe Hlt Hd
-      iright; ipureintro; exact Hne
+      iright
+      iunfold checkErr
+      iright
+      iapply (is_notFull (X := ErrSizeNotFound) (msg := go!"discovery: size key not found") (by simp [discErrMsgs]) (by decide) _ _ vf mE Hne
+        ((Hb1 rfl) _ _ rfl) Hvf) $$ Hinit Heok HmE Hvfc Hxsn
     try wp_auto
-    wp_apply (wp_Is _ _ none (Or.inr (Or.inl ⟨_, rfl, _root_.Perennial.errors.newVar_isPointerError xbs⟩))) $$ [] as %b2 -
+    wp_apply (wp_Is _ _ (some (mE, go!"discovery: size key is bad"))
+      (Or.inr (Or.inl ⟨_, rfl, _root_.Perennial.errors.newVar_isPointerError xbs⟩))) $$ [] as %b2 ⟨%Hb, -⟩
     · iframe #
-      iapply go_etcd_io.etcd.cache.v3.isDescs_none
+      iapply go_etcd_io.etcd.cache.v3.isDescs_some $$ HmE Hbsd
+    have Hb2 := fun h => (Hb h).1
+    clear Hb
     cases b2
     case true =>
       try wp_auto
       iapply HΦ
       iframe Hlt Hd
-      iright; ipureintro; exact Hne
+      iright
+      iunfold checkErr
+      iright
+      iapply (is_notFull (X := ErrBadSizeKey) (msg := go!"discovery: size key is bad") (by simp [discErrMsgs]) (by decide) _ _ vf mE Hne
+        ((Hb2 rfl) _ _ rfl) Hvf) $$ Hinit Heok HmE Hvfc Hxbs
     try wp_auto
     wp_method_call
     wp_call
@@ -123,7 +138,10 @@ theorem discovery.checkCluster.wp_proof
         iframe
         iframe #
       iright
-      ipureintro; simp
+      iunfold checkErr
+      iright
+      iapply (discErr_notFull (X := ErrTooManyRetries) (m := go!"discovery: too many retries") (by simp [discErrMsgs])
+        (by decide) _) $$ Hinit Hxtm
   obtain ⟨rfl, rfl⟩ := Hs
   try wp_auto
   wp_apply wp_members d dc dq t tok id γ dup n σ₀ htok $$ [Hlt Hd] as %cls %rev %err ⟨Hlt, Hd, Hm⟩
@@ -166,7 +184,10 @@ theorem discovery.checkCluster.wp_proof
         iframe
         iframe #
       iright
-      ipureintro; simp
+      iunfold checkErr
+      iright
+      iapply (discErr_notFull (X := ErrTooManyRetries) (m := go!"discovery: too many retries") (by simp [discErrMsgs])
+        (by decide) _) $$ Hinit Hxtm
   subst Herr
   iunfold ownDisc at Hd
   icases Hd with ⟨%lg, %cl, %clk, %n0, Hd⟩
@@ -252,7 +273,21 @@ theorem discovery.checkCluster.wp_proof
           iframe
           iframe #
         iright
-        ipureintro; simp
+        iunfold checkErr
+        ileft
+        iframe Hxfc
+        isplitl []
+        · ipureintro; exact ⟨by simp, rfl⟩
+        iexists c, ms
+        iframe Hregs
+        isplitl [Hctok Hms Hsl Hcap]
+        · iunfold ownCls
+          iexists sl
+          iframe
+        ipureintro
+        refine ⟨Hc.1, ?_⟩
+        have := Hl.1; have := Hl.2; have := hsz.1; have := hsz.2.1
+        word
       try wp_auto
       wp_for_post
       iframe

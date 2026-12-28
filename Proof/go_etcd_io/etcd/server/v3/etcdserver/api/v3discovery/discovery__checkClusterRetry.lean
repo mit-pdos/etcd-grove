@@ -68,7 +68,10 @@ theorem discovery.checkClusterRetry.wp_proof
       iframe
       iframe #
     iright
-    ipureintro; simp
+    iunfold checkErr
+    iright
+    iapply (discErr_notFull (X := ErrTooManyRetries) (m := go!"discovery: too many retries") (by simp [discErrMsgs])
+      (by decide) _) $$ Hinit Hxtm
 
 end proof
 

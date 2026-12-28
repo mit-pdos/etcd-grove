@@ -546,6 +546,25 @@ theorem memberKey_eq (tok : GoString) (id : w64) :
 theorem memberKey_pfx (tok : GoString) (id : w64) : memberPfx tok <+: memberKey tok (types.idStr id) := by
   rw [memberKey_eq, List.append_assoc]; exact List.prefix_append _ _
 
+/-- **What `getInitClusterStr` asks of the registrations.** -/
+theorem regs_text {tok : GoString} {size : w64} {σ : KVState} (h : DiscLaw tok size σ) {c : Nat} (hc : c ≤ σ.rev)
+    {ms : List memberInfo} (hm : IsRegs tok σ c ms) : ∃ ess : List (List (GoString × GoString)),
+      ms.map (·.peerURLsMap') = ess.map types.clusterStr ∧ (∀ es ∈ ess, es ≠ []) ∧
+      (∀ es ∈ ess, ∀ e ∈ es, W8 44 ∉ e.1 ∧ W8 61 ∉ e.1 ∧ types.plainPeerURL e.2) ∧
+      ((go!"," : GoString).intercalate ((ms.take (sint.nat size)).map (·.peerURLsMap'))).length < 2 ^ 61 := by
+  obtain ⟨ess, he1, he2, he3⟩ := regs_vals h hc ms fun m hm' => (hm.2.2 m).1 hm'
+  refine ⟨ess, he1, he2, he3, ?_⟩
+  have h1 := intercalate_length_le (2 ^ 27) ((ms.take (sint.nat size)).map (·.peerURLsMap')) (by
+    intro s hs
+    obtain ⟨x, hx, rfl⟩ := List.mem_map.1 hs
+    exact reg_val_length h hc ((hm.2.2 x).1 (List.mem_of_mem_take hx)))
+  rw [List.length_map, List.length_take] at h1
+  have hz1 := h.size.2.1
+  have hz2 : sint.nat size ≤ 2 ^ 31 := by word
+  have h2 : min (sint.nat size) ms.length ≤ 2 ^ 31 := by omega
+  have h3 := Nat.mul_le_mul_right (2 ^ 27 + 1) h2
+  omega
+
 end pure
 
 end v3discovery

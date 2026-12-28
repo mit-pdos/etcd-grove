@@ -25,7 +25,7 @@ variable [sem : go.Semantics]
 
 /-- **`d.checkCluster()`**, called after the KV was in the state `σ₀`: the registrations at a revision `c`, no earlier
 than `σ₀`'s, the cluster's size and `c`. If this member is registered, it is one of the first `size`. Otherwise an error:
-no size key, the cluster is full, or too many retries of a failed call. -/
+`ErrFullCluster`, with the registrations (`checkErr`), no size key, or too many retries of a failed call. -/
 abbrev discovery.checkCluster.spec : Prop :=
   ∀ (d dc : Loc) (dq : DFrac) (t : w64) (tok : GoString) (id : w64) (γ : KVNames) (dup : Bool) (size : w64) (σ₀ : KVState),
   tok.length ≤ 2 ^ 27 →
@@ -37,7 +37,7 @@ abbrev discovery.checkCluster.spec : Prop :=
       ((⌜err = GoInterface.nil ∧ n = size⌝ ∗ ∃ (c : Nat) (ms : List memberInfo), ownCls cls tok ms ∗
           regsAt γ tok size c ms ∗
           ⌜σ₀.rev ≤ c ∧ rev = W64 (c : Int) ∧ selfOk (memberKey tok (types.idStr id)) size ms⌝) ∨
-        ⌜err ≠ GoInterface.nil⌝) }}
+        checkErr γ tok size σ₀.rev cls n err) }}
 end spec
 
 end v3discovery

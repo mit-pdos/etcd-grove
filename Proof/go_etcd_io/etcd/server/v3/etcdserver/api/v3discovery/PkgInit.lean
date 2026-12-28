@@ -43,10 +43,31 @@ def discErrMsgs [GooseExts] [GoGlobalContext] : List (GoString × GoString) :=
    (ErrFullCluster, go!"discovery: cluster is full"),
    (ErrTooManyRetries, go!"discovery: too many retries")]
 
-/-- **The package's variables, for good**: each error its `errors.New` error, `nRetries` `math.MaxUint32`,
+/-- `errors.newVar` of each `(X, msg)` of a list. -/
+def newVars : List (GoString × GoString) → IProp GF
+  | [] => iprop(True)
+  | (X, m) :: l => iprop(_root_.Perennial.errors.newVar X m ∗ newVars l)
+
+instance newVars_persistent (l : List (GoString × GoString)) : Persistent (newVars (GF := GF) l) := by
+  induction l with
+  | nil => unfold newVars; infer_instance
+  | cons p l ih => obtain ⟨X, m⟩ := p; unfold newVars; infer_instance
+
+theorem newVars_mem {l : List (GoString × GoString)} {X m : GoString} (h : (X, m) ∈ l) :
+    newVars (GF := GF) l ⊢ _root_.Perennial.errors.newVar X m := by
+  induction l with
+  | nil => cases h
+  | cons p l ih =>
+    obtain ⟨Y, n⟩ := p
+    unfold newVars
+    rcases List.mem_cons.1 h with h | h
+    · cases h; exact sep_elim_left
+    · exact sep_elim_right.trans (ih h)
+
+/-- **The package's variables, for good**: each error its `errors.New` error (a pointer of its own: `errors.newVar_ne`), `nRetries` `math.MaxUint32`,
 `maxExponentialRetries` `8`. -/
 def discInit : IProp GF :=
-  iprop(EtcdGrove.errorsNewVars discErrMsgs ∗ globalAddr nRetries ↦□ W64 4294967295 ∗
+  iprop(newVars discErrMsgs ∗ globalAddr nRetries ↦□ W64 4294967295 ∗
     globalAddr maxExponentialRetries ↦□ W64 8)
 
 instance discInit_persistent : Persistent (discInit (GF := GF)) := by
