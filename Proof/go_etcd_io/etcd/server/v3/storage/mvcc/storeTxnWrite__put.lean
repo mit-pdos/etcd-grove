@@ -161,7 +161,9 @@ local macro "tw_write" cr:term:max vr:term:max : tactic => `(tactic| (
     wp_apply (hMarshal «$r0_ptr» _
         { key := k, createRev := $cr, modRev := W64 ilog.length,
           version := $vr, value := v, lease := leaseID }
-        DFrac.discard DFrac.discard) $$ [$(frameH `«$r0») $(frameH `Hkey) $(frameH `Hval)]
+        DFrac.discard DFrac.discard
+        (by have hb := Hkvb; unfold etcdKeyMax at hb
+            refine Nat.lt_of_le_of_lt (mvcc.kvEncode_length_le _ ?_ ?_) ?_ <;> simp only <;> omega)) $$ [$(frameH `«$r0») $(frameH `Hkey) $(frameH `Hval)]
       as %d ⟨⟨%st, %sc, Hkv⟩, -, -, Hd, Hdcap, %Hdlen⟩
     · ipureintro; exact ⟨rfl, rfl, rfl, rfl, rfl⟩
     (try wp_auto)

@@ -96,7 +96,9 @@ theorem mvccpb.KeyValue.PbModelMergeFrom.wp_proof :
   -- the unknown fields
   all_goals wp_if_destruct
   all_goals first
-    | (wp_apply wp_slice_append $$ [$Hu $Hucap $HUs] as %u' ⟨Hu, Hucap, -⟩)
+    | (have hune : u ≠ [] := by
+         intro h; rw [h] at Hul; simp at Hul; word
+       wp_apply wp_slice_append $$ [$Hu $Hucap $HUs] as %u' ⟨Hu, Hucap, -⟩)
     | (have hu0 : u = [] := by
          apply List.eq_nil_of_length_eq_zero; rw [Hul.1]; word
        subst hu0)

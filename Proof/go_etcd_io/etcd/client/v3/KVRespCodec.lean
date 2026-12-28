@@ -74,7 +74,7 @@ theorem kvDecSt_keep (p : Loc) (k : KvC) (hu : ufWire kvSchema k.uf) :
   iintro ⟨%v, Hl, Hk, Hv, %Hvs, HUs, -, Hkc⟩
   icases typedPointsto_not_null_dup _ _ _ $$ Hl with ⟨Hl, %Hl0⟩
   rcases v with ⟨st, ks, a2, a3, a4, vs, a6, us, sc⟩
-  obtain ⟨h2, h3, h4, h6⟩ := Hvs
+  obtain ⟨h2, h3, h4, h6, -⟩ := Hvs
   simp only at h2 h3 h4 h6 ⊢
   subst h2 h3 h4 h6
   iStructNamed Hl
