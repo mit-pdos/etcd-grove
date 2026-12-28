@@ -276,6 +276,8 @@ was false for that request: the server applies another operation than the one na
 
 ## 8. The walk
 
+(2026-12-28: `PolReach.lean` and `walk.py` are deleted; `etc/polwalk.py` replaced them, for the axioms.)
+
 `PolReach.lean` on the full build of 0098be12131, with every definition whose text this branch changes as a target (173 names: the
 `EtcdServer` specs, the contracts and handler specs, the registrations, the client's service specs and laws, `MarshalIRR`'s specs, and the
 predicates `auth.{userOptsIs,ownPermW,ownPermS,ownUserX}` and `txn.putRequestIs`). Roots: every axiom of this repository, and every theorem

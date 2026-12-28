@@ -13,6 +13,11 @@ From each axiom's type, definitions are unfolded down to the targets. A sign is 
   opens an invariant gets its body and owes it, so the body counts at both signs, and the reviewer's question for a
   received one is: does the axiom restore it?
 
+The type of the variable of a separation-logic `∀` (Iris's `BIBase.forall (fun x : α => P x)`) is `-` like a Lean `∀`'s, and that
+of an `∃` is `+`; the type of a variable that any other lambda binds is `+` and `-` (a postcondition's value, a function given
+to a constant). Until 2026-12-28 the walk gave all three the sign of the place: it printed `+` for the hypothesis `H` of a
+claimed `iprop(∀ (_ : H), P)`.
+
 An occurrence under `=`, `↔`, `∗-∗`, `⊣⊢`, in an atomic update or in a class about a proposition (`Persistent P`, ...) is
 `+` and `-`. The four are bits of a set (`Sg`): one name can occur at several.
 
@@ -48,6 +53,14 @@ def isBoth (n : Name) : Bool :=
   (isBI n && ["iff", "wandIff", "wand_iff", "BiEntails", "Persistent", "Affine", "Absorbing", "Intuitionistic",
     "Timeless", "atomic_update", "atomic_acc"].contains (lastStr n)) ||
   lastStr n == "atomic_update" || lastStr n == "atomic_acc"
+/-- A quantifier written as a function (`Q (fun x : α => P x)`, not a `forallE`), last arguments `α` and the predicate: what
+the sign of `α` is in it. A universal receives its variable, so a hypothesis `∀ (_ : H), P` in an `iprop` is received; an
+existential gives it. -/
+def binderSg (n : Name) : Option Sg :=
+  if isBI n && lastStr n == "forall" then some 2
+  else if isBI n && lastStr n == "exists" || [``Exists, ``Sigma, ``PSigma, ``Subtype].contains n then some 1
+  else none
+def isSForall (n : Name) : Bool := isBI n && lastStr n == "sForall"
 def isInv (n : Name) : Bool := [`Iris.inv, `Iris.own_inv, `Iris.ownI].contains n
 
 structure Info where
@@ -91,7 +104,7 @@ partial def go (e : Expr) (p : Sg) (d : Nat) : StateT W (StateT S IO) Unit := do
         let j := k - 1 - (i - d)
         set { w with vars := w.vars.modify j (· ||| p) }
   | .forallE _ t b _ => go t (comp p 2) d; go b p (d+1)
-  | .lam _ t b _ => go t p d; go b p (d+1)
+  | .lam _ t b _ => go t (comp p 3) d; go b p (d+1)
   | .letE _ t v b _ => go t p d; go v (comp p 3) d; go b p (d+1)
   | .mdata _ b | .proj _ _ b => go b p d
   | .const n _ => modify fun w => { w with edges := w.edges.insert n ((w.edges.getD n 0) ||| p) }
@@ -108,12 +121,26 @@ partial def go (e : Expr) (p : Sg) (d : Nat) : StateT W (StateT S IO) Unit := do
       else if n == ``Not then for a in args do go a (comp p 2) d
       else if isBoth n then for a in args do go a (comp p 3) d
       else if isInv n && c.invRule then for a in args do go a (comp p 4) d
+      else if let some q := binderSg n then
+        -- a quantifier's domain: its `α`, and the type of the variable its predicate binds
+        for i in [0:args.size] do
+          if i + 2 == args.size then go args[i]! (comp p q) d
+          else if i + 1 == args.size then goPred args[i]! p (comp p q) d
+          else go args[i]! p d
+      else if isSForall n && args.size > 0 then     -- `sForall Ψ` is `∀ P, Ψ P → P`
+        for i in [0:args.size] do go args[i]! (if i + 1 == args.size then comp p 2 else p) d
       else
         let vi ← (info n)
         for i in [0:args.size] do
           go args[i]! (comp p (vi.vars.getD i 1)) d
     | _ => go f p d; for a in args do go a (comp p 3) d
   | _ => pure ()
+/-- The predicate of a quantifier at signs `p`, its variable's type at `q`. -/
+partial def goPred (e : Expr) (p q : Sg) (d : Nat) : StateT W (StateT S IO) Unit :=
+  match e with
+  | .lam _ t b _ => do go t q d; go b p (d+1)
+  | .mdata _ b => goPred b p q d
+  | _ => go e p d
 partial def info (n : Name) : StateT S IO Info := do
   let s ← get
   if let some r := s.memo[n]? then return r
