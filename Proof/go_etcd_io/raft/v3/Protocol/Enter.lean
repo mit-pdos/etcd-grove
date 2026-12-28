@@ -528,6 +528,7 @@ theorem cut_durPers (γ : RaftNames) (id : w64) (s : PState) (kl : Option w64) (
   · rw [Ht, ← HF]; iexact Hclink
   · iapply campSet_intro; right; rw [Ht]; exact Hset
 
+omit [LagMode] in
 /-- (2026-11-02, stage II (p)) `ConfI1` is monotone in the commit. -/
 theorem ConfI1.mono {l : List EntryM} {c c' : Nat} (H : ConfI1 l c) (h : c ≤ c') : ConfI1 l c' :=
   fun k1 k2 e1 e2 hlt h1 h2 c1 c2 => Nat.lt_of_lt_of_le (H k1 k2 e1 e2 hlt h1 h2 c1 c2) h
