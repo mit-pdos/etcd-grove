@@ -89,11 +89,23 @@ theorem pbCompactRespC_marshalFailOk_linked :
   pbMarshalFailOk_of_total _ _ pbCompactRespC_codecOk_linked
     pbCompactRespC_ownedOk_linked (fun _ => trivial)
 
+open models_lab.pbcodec in
+theorem CompactionResponse.wp_PbModelAppendExact : CompactionResponse.PbModelAppend.specExact (GF := GF) (hG := hG) :=
+  CompactionResponse.PbModelAppend.wp_proofExact AppendTag.wp AppendVarint.wp ResponseHeader.wp_PbModelSize
+    ResponseHeader.wp_PbModelAppend
+
+/-- **`etcdserverpb.CompactionResponse`'s generated marshal writes the content's encoding at every size** (`PbExactOk`), over the
+linked proofs. -/
+theorem pbCompactRespC_exactOk_linked : PbExactOk (pbCompactRespC (GF := GF)) pbCompactRespO
+    (fun c => (pbCompactRespC (GF := GF)).data.marshals ((pbCompactRespC (GF := GF)).data.modelOf c)) :=
+  pbCompactRespC_exactOk CompactionResponse.wp_PbModelSize CompactionResponse.wp_PbModelSizeOwned CompactionResponse.wp_PbModelAppendExact
+
 end linked
 
 -- the axioms of the checks: Lean's only
 #print axioms pbCompactRespC_codecOk_linked
 #print axioms pbCompactRespC_ownedOk_linked
+#print axioms pbCompactRespC_exactOk_linked
 #print axioms pbCompactRespC_marshalFailOk_linked
 
 end EtcdGrove

@@ -89,11 +89,23 @@ theorem pbAuthUserRevokeRoleRespC_marshalFailOk_linked :
   pbMarshalFailOk_of_total _ _ pbAuthUserRevokeRoleRespC_codecOk_linked
     pbAuthUserRevokeRoleRespC_ownedOk_linked (fun _ => trivial)
 
+open models_lab.pbcodec in
+theorem AuthUserRevokeRoleResponse.wp_PbModelAppendExact : AuthUserRevokeRoleResponse.PbModelAppend.specExact (GF := GF) (hG := hG) :=
+  AuthUserRevokeRoleResponse.PbModelAppend.wp_proofExact AppendTag.wp AppendVarint.wp ResponseHeader.wp_PbModelSize
+    ResponseHeader.wp_PbModelAppend
+
+/-- **`etcdserverpb.AuthUserRevokeRoleResponse`'s generated marshal writes the content's encoding at every size** (`PbExactOk`), over the
+linked proofs. -/
+theorem pbAuthUserRevokeRoleRespC_exactOk_linked : PbExactOk (pbAuthUserRevokeRoleRespC (GF := GF)) pbAuthUserRevokeRoleRespO
+    (fun c => (pbAuthUserRevokeRoleRespC (GF := GF)).data.marshals ((pbAuthUserRevokeRoleRespC (GF := GF)).data.modelOf c)) :=
+  pbAuthUserRevokeRoleRespC_exactOk AuthUserRevokeRoleResponse.wp_PbModelSize AuthUserRevokeRoleResponse.wp_PbModelSizeOwned AuthUserRevokeRoleResponse.wp_PbModelAppendExact
+
 end linked
 
 -- the axioms of the checks: Lean's only
 #print axioms pbAuthUserRevokeRoleRespC_codecOk_linked
 #print axioms pbAuthUserRevokeRoleRespC_ownedOk_linked
+#print axioms pbAuthUserRevokeRoleRespC_exactOk_linked
 #print axioms pbAuthUserRevokeRoleRespC_marshalFailOk_linked
 
 end EtcdGrove

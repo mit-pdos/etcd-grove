@@ -51,6 +51,31 @@ abbrev LeaseGrantResponse.PbModelAppend.spec : Prop :=
       l.[etcdserverpb.LeaseGrantResponse, go!"unknownFields"] ↦{dq} us ∗ us ↦*{du} c.uf ∗
       b' ↦* (bs ++ leaseGrantRespEnc c) ∗ ownSliceCap w8 b' (DFrac.own 1) ∗ sliceKeep w8 b b' }}
 
+/-- **At every size, whatever the size caches hold** (K-a2's repair, `PbExactOk`): if `nil` comes back, the encoding was
+appended and the strings are valid UTF-8. A sub-message's length prefix is compared with what follows it, so a stale or wrapped size is an error. -/
+abbrev LeaseGrantResponse.PbModelAppend.specExact : Prop :=
+  ∀ (l : Loc) (dq du : DFrac) (ph : Loc) (us : GoSlice) (c : LeaseGrantRespC) (b : GoSlice) (bs : List w8)
+    (cached : Bool),
+  l ≠ null →
+  {{ isPkgInit (PROP := IProp GF) pkg_id.sync.atomic ∗
+      l.[etcdserverpb.LeaseGrantResponse, go!"Header"] ↦{dq} ph ∗
+      l.[etcdserverpb.LeaseGrantResponse, go!"ID"] ↦{dq} c.id ∗
+      l.[etcdserverpb.LeaseGrantResponse, go!"TTL"] ↦{dq} c.ttl ∗
+      l.[etcdserverpb.LeaseGrantResponse, go!"Error"] ↦{dq} c.error ∗
+      optHdr ph c.header ∗
+      l.[etcdserverpb.LeaseGrantResponse, go!"unknownFields"] ↦{dq} us ∗ us ↦*{du} c.uf ∗
+      b ↦* bs ∗ ownSliceCap w8 b (DFrac.own 1) }}
+    (App (App (Val (l @!! go.GoType.PointerType etcdserverpb.LeaseGrantResponse.ty @!! go!"PbModelAppend"))
+      (Val #b)) (Val #cached))
+  {{ (b' : GoSlice) (err : GoInterface), RET (PairV #b' #err);
+      l.[etcdserverpb.LeaseGrantResponse, go!"Header"] ↦{dq} ph ∗
+      l.[etcdserverpb.LeaseGrantResponse, go!"ID"] ↦{dq} c.id ∗
+      l.[etcdserverpb.LeaseGrantResponse, go!"TTL"] ↦{dq} c.ttl ∗
+      l.[etcdserverpb.LeaseGrantResponse, go!"Error"] ↦{dq} c.error ∗
+      l.[etcdserverpb.LeaseGrantResponse, go!"unknownFields"] ↦{dq} us ∗ us ↦*{du} c.uf ∗
+      (⌜err = GoInterface.nil⌝ -∗ b' ↦* (bs ++ leaseGrantRespEnc c) ∗ ownSliceCap w8 b' (DFrac.own 1) ∗
+        ⌜models_lab.pbcodec.utf8Valid c.error = true⌝) }}
+
 /-- See the file header (`specFail`). -/
 abbrev LeaseGrantResponse.PbModelAppend.specFail : Prop :=
   ∀ (l : Loc) (dq du : DFrac) (ph : Loc) (us : GoSlice) (c : LeaseGrantRespC) (b : GoSlice) (bs : List w8)
