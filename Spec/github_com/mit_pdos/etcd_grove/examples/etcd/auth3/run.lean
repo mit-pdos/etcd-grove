@@ -53,7 +53,7 @@ abbrev run.spec : Prop :=
   plainEndpoint a₁ → plainEndpoint a₂ → plainEndpoint a₃ →
   threadBound GF ≤ 2 ^ 28 →
   srvLevels (GF := GF) → receiptBound GF ≤ 2 ^ 48 →
-  apply.backendUnderQuota → grpcRepliesFit → v3rpc.ServerMethodSets →
+  grpcRepliesFit → v3rpc.ServerMethodSets →
   errors.AsTarget go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty →
   ρ₁.rd.kv.c0 = W64 0 → ρ₁.rd.kv.log0 = [[], []] →
   etcdstart.sameCluster ρ₁ ρ₂ → etcdstart.sameCluster ρ₁ ρ₃ →

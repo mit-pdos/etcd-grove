@@ -46,10 +46,11 @@ theorem etcd_compactHandlerNR [ExtSemantics clockExt] [ClockSemOk] [HasExt clock
         v3rpc.kvServerAt p s (v3rpc.srvKVAnsM ρ.kv.au s E ρ γr wl (W64 0) [] .none 0 none) cid mid n ∗
         □ (|==> idCred ρ.ids 1) ⊢
       grpcHandlerOwnNRMd (p @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.kvServer.ty @!!
-      go!"Compact") (etcdRunSlot s E γr) (GrpcSpec.md (etcdCompactSpec E ρ.rd cid mid)) := by
+      go!"Compact") (etcdRunSlot s E γr) (neverNoSpace (GrpcSpec.md (etcdCompactSpec E ρ.rd cid mid))) := by
   iintro ⟨#Pv, #Ps, #Hsrv, #Hsrd, #Hlb, #Hat, #HNR⟩
   unfold grpcHandlerOwnNRMd
   iintro %o %Φ %Ψe %ci %cd %r !> %Ψ ⟨Hslot, #Hctx, #Hrc, -, Hown, Hspec⟩ HΨ
+  ihave Hspec := grpcSpecAt_never _ _ _ _ _ $$ Hspec
   ihave ⟨Hspec, #HΨe⟩ := grpcSpecAt_md_elim _ _ _ _ _ $$ Hspec
   ihave #Htr := ctxTraceIs_none_of_runCtx ci $$ Hrc
   rw [show (pbCompactionRequestU (GF := GF)).recvOwn r o = compactReqRecvOwnU r o from rfl]
@@ -248,9 +249,17 @@ theorem etcd_compactHandlerNR [ExtSemantics clockExt] [ClockSemOk] [HasExt clock
     ihave #Pc : isPkgInit (PROP := IProp GF) pkg_id.context $$ []
     · iPkgInit
     imod (v3rpc.nrL_cmpErrIs_off s E ρ γr e0 He0) $$ Pr Pa Pe Pm Pc HsrvF HsrdF HcE with #Hn
-    ihave #Hnd := v3rpc.grpcErrOut_nrL _ (fun _ h => h.2) e0 err _ Herr.2 $$ Hgo Hn
+    ihave #Hnd := v3rpc.grpcErrOut_nrL _ (fun _ h => h.2.1) e0 err _ Herr.2 $$ Hgo Hn
+    -- (#89) never the no-space text
+    ihave #Pap : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply $$ []
+    · iPkgInit
+    ihave #Hns := v3rpc.grpcErrOut_ne_noSpace _ (fun _ h => h.2.2) e0 err _ He0 $$ Hgo Hn
+    icases Hns with (#Hns | #Hbad)
+    rotate_left
+    · iexfalso
+      iapply cmpErrIs_noSpaceErr _ e0 $$ Pr Pa Pe Pap HcE Hbad
     imodintro
-    ihave Hed := handlerErrOut_allSrv (GF := GF) Ψe err $$ HΨe HSe
+    ihave Hed := handlerErrOut_butNoSpace (GF := GF) Ψe err $$ HΨe Hns
     iapply HΨ
     iframe HSe Hed
     isplitl [Hlt Hlg Hsr Hrd Hrr]
@@ -338,7 +347,7 @@ theorem etcd_compactRunNRM [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
       □ grpcRunNRMd (Req := pbCompactionRequestU) (Rep := pbCompactionResponse)
           (@! etcdserverpb._KV_Compact_Handler)
           (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaKVServer.ty) #q)
-          [il, im, iu] (GrpcSpec.md (etcdCompactSpec E ρ.rd cid mid)) := by
+          [il, im, iu] (neverNoSpace (GrpcSpec.md (etcdCompactSpec E ρ.rd cid mid))) := by
   iintro ⟨#Pv, #Ps, #Hsrv, #Hsrd, #Hlb, #Hat, #HNR, #Hq, #Hil, #Him, #Hiu, #Hb, #Hrp⟩
   ihave #Hc := etcd_compactHandlerNR p s E ρ γr wl cid mid n hρ hau $$ []
   · iframe #
@@ -348,7 +357,7 @@ theorem etcd_compactRunNRM [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
         iapply (etcdRunSlot_split s E γr).2; iframe)
     (by unfold v3rpc.quotaRd; iintro ⟨H, Hb⟩
         ihave ⟨HK, Hl⟩ := (etcdRunSlot_split s E γr).1 $$ H; iframe) $$ Hc
-  ihave #Hqc := quotaKV_promotedHandlerOwnNRMd (GrpcSpec.md (etcdCompactSpec E ρ.rd cid mid)) q s
+  ihave #Hqc := quotaKV_promotedHandlerOwnNRMd (neverNoSpace (GrpcSpec.md (etcdCompactSpec E ρ.rd cid mid))) q s
     ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.kvServer.ty, #p⟩
     iprop(etcdKVSlot s E γr ∗ v3rpc.quotaRd s) go!"Compact" inferInstance $$ [Hq Hc1]
   · iframe #
@@ -363,7 +372,7 @@ theorem etcd_compactRunNRM [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
     iframe #
   ihave #Ppb : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb $$ []
   · iPkgInit
-  ihave #Hmd := etcd_compactMethodNRMd q _ _ _ (GrpcSpec.md (etcdCompactSpec E ρ.rd cid mid))
+  ihave #Hmd := etcd_compactMethodNRMd q _ _ _ (neverNoSpace (GrpcSpec.md (etcdCompactSpec E ρ.rd cid mid)))
     $$ [Hqc' Ppb Hics]
   · iframe #
   ihave #Hmd' := etcd_runNR_of_slot (@! etcdserverpb._KV_Compact_Handler)
@@ -393,13 +402,14 @@ theorem etcd_compactRunNRV [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
       □ grpcRunNRMd (Req := pbCompactionRequestU) (Rep := pbCompactionResponse)
           (@! etcdserverpb._KV_Compact_Handler)
           (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaKVServer.ty) #q)
-          [il, im, iu] (etcdCompactSpecV (GF := GF) γk) := by
+          [il, im, iu] (neverNoSpace (etcdCompactSpecV (GF := GF) γk)) := by
   have hk' : kvSame ρ.rd.kv γk := by rw [hρ]; exact kvSame_of_kvCongr hk
   iintro H
   ihave #Hm := etcd_compactRunNRM p q s E ρ γr wl cid mid n il im iu hau hρ HL $$ H
   imodintro
   iapply (grpcRunNRMd_mono_upd (Req := pbCompactionRequestU) (Rep := pbCompactionResponse)
-    _ _ _ _ _ (etcdCompactSpecV_plain E ρ.rd cid mid γk hk'))
+    _ _ _ (neverNoSpace (GrpcSpec.md (etcdCompactSpec E ρ.rd cid mid))) (neverNoSpace (etcdCompactSpecV γk))
+    (fun md o Φ Ψe => etcdCompactSpecV_plain E ρ.rd cid mid γk hk' md o Φ (butNoSpace Ψe)))
   iexact Hm
 
 end proofs

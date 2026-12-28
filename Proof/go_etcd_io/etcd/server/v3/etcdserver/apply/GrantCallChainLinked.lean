@@ -1,6 +1,7 @@
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.GrantCall
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.WrapLemmas
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.Packaging
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.Base
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.KVLemmas
@@ -80,16 +81,16 @@ theorem apply.applierV3Capped.LeaseGrant.wp_proofGrantCallCapped (E : AEnv GF) (
     iright
     iframe HPre; ipureintro; exact ⟨_, rfl⟩
   isplitr
-  · iintro %h; cases h
+  · iapply apply.grantSide_rejected; iintro %h; cases h
   isplitr
   · ipureintro
     refine ⟨?_, ?_, ?_⟩
     · simp [apply.chainStep, Hk, apply.cappedRejects]
     · constructor
-      · rintro ⟨_, _, h⟩; cases h
+      · rintro ⟨_, h⟩; cases h
       · intro h; cases h
     · constructor
-      · intro h; cases h
+      · rintro ⟨_, _, h⟩; cases h
       · rintro ⟨h, -⟩; cases h
   rw [apply.grantIds_rejected, apply.grantIds_rejected]
   iframe HltT HU HLE
@@ -144,16 +145,16 @@ theorem apply.applierV3Corrupt.LeaseGrant.wp_proofGrantCallCorrupt (E : AEnv GF)
     iright
     iframe HPre; ipureintro; exact ⟨_, rfl⟩
   isplitr
-  · iintro %h; cases h
+  · iapply apply.grantSide_rejected; iintro %h; cases h
   isplitr
   · ipureintro
     refine ⟨?_, ?_, ?_⟩
     · simp [apply.chainStep, Hk, apply.corruptRejects]
     · constructor
-      · rintro ⟨_, _, h⟩; cases h
+      · rintro ⟨_, h⟩; cases h
       · intro h; cases h
     · constructor
-      · intro h; cases h
+      · rintro ⟨_, _, h⟩; cases h
       · rintro ⟨h, -⟩; cases h
   rw [apply.grantIds_rejected, apply.grantIds_rejected]
   iframe HltT HU HLE
@@ -190,18 +191,23 @@ theorem apply.quotaApplierV3.LeaseGrant.wp_proofGrantCallQuota (E : AEnv GF) (c 
   wp_call
   iunfold apply.grantPreClose at Hgp
   icases Hgp with ⟨%Hrq, #Hr, #Hgr, HltT, HRO, Hpre, #Hsp, HU, HUf, HLE, Hgev⟩
+  irevert Hgev
+  rw [show apply.grantGoes (.quota c) rq = apply.grantGoes c rq from rfl]
+  iintro Hgev
   iunfold apply.quotaIs at Hq
   icases Hq with ⟨#Hf, %q, #Hqf, #Hqc⟩
   iunfold apply.isQuota at Hqc
   icases Hqc with ⟨%qi, %Hqi, #HAvail, -⟩
   subst Hqi
-  isimp only [apply.grantGoes] at Hpre
   icases apply.mPreV_split_chain _ _ _ _ _ _ _ _ _ $$ Hpre with ⟨Hm, Hres⟩
+  ihave Hai : (go_etcd_io.etcd.server.v3.etcdserver.apply.applyInit : IProp GF) $$ []
+  · iapply isPkgInit_access $$ Hpkg
+  icases Hai with ⟨-, -, #Hev⟩
+  icases applyErrVars_noSpace $$ Hev with ⟨%eN, #HeN, #HeI⟩
   wp_auto
-  wp_apply HAvail $$ %_ %r [] as %ok %Hok
-  · iunfold apply.quotaReqOk
-    iright; iright; ipureintro; rfl
-  subst Hok
+  wp_apply HAvail $$ %_ %r %.leaseGrant [] as %ok %_
+  · iunfold storage.quotaReqOkM
+    ipureintro; rfl
   ihave Hres := apply.chainRes_quota_out c p (.ok bi) info $$ Hf Hres
   wp_apply HGrant $$ %r %rq %g %log %T %rs %U %cl %Pre %Q %Post %info [Htt HltT HRO Hm Hres HU HUf HLE Hgev]
     as %resp %err ⟨Htt, %o, Hpost⟩
@@ -212,25 +218,25 @@ theorem apply.quotaApplierV3.LeaseGrant.wp_proofGrantCallQuota (E : AEnv GF) (c 
     · ipureintro; exact Hrq
     iapply apply.mPreV_of_rest
     iframe
-  iunfold apply.grantPost at Hpost
-  icases Hpost with ⟨Hpm, #HeI, HlE, %Hst, Hlt, HRO, HU, Hans, HLE⟩
-  iunfold apply.mPostW at Hpm
-  icases Hpm with ⟨Hpm, Hrt⟩
-  iunfold apply.mPost at Hpm
-  icases Hpm with ⟨Hkv, Hres, HPP⟩
-  ihave Hres := apply.chainResAny_quota_in c p (.ok bi) $$ Hf Hres
-  rcases err with e | _ <;> wp_auto <;>
-  · iapply HΦ
+  have hq : apply.quotaMay rq = true := apply.quotaMay_of_kind (by rw [Hrq.2.2]; rfl)
+  rcases err with e | _
+  · -- an error: passed on
+    wp_auto
+    iapply HΦ
     iframe Htt
     iexists o
-    iunfold apply.grantPost
-    iframe HeI HlE Hlt HRO HU Hans HLE
-    isplitl [Hkv Hres HPP Hrt]
-    · iunfold apply.mPostW
-      iframe Hrt
-      iunfold apply.mPost
-      iframe
-    ipureintro; exact Hst
+    iapply apply.grantPost_quota E c p (.ok bi) rq g log T rs U cl Pre Post resp _ o $$ Hf Hpost
+  · cases ok
+    · -- applied, the quota's verdict before it no: `ErrNoSpace` after it
+      wp_auto
+      iapply HΦ
+      iframe Htt
+      iapply apply.grantPost_quota_noSpace E c p (.ok bi) rq g log T rs U cl Pre Post resp _ o hq (by nofun) $$ Hf HeI Hpost
+    · wp_auto
+      iapply HΦ
+      iframe Htt
+      iexists o
+      iapply apply.grantPost_quota E c p (.ok bi) rq g log T rs U cl Pre Post resp _ o $$ Hf Hpost
 
 theorem apply.grantCall_auth (E : AEnv GF) (on : Bool) (c : apply.Chain) (p : Loc) (inner : GoInterface) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ∗
@@ -250,7 +256,9 @@ theorem apply.grantCall_auth (E : AEnv GF) (on : Bool) (c : apply.Chain) (p : Lo
   wp_auto
   iunfold apply.grantPreClose at Hgp
   icases Hgp with ⟨%Hrq, #Hr, #Hgr, HltT, HRO, Hm, #Hsp, HU, HUf, HLE, Hgev⟩
-  isimp only [apply.grantGoes] at Hm
+  irevert Hgev
+  rw [show apply.grantGoes (.auth on c) rq = apply.grantGoes c rq from rfl]
+  iintro Hgev
   icases apply.mPreV_split_chain _ _ _ _ _ _ _ _ _ $$ Hm with ⟨Hkv, Hres⟩
   ihave ⟨Hi, Hres⟩ := apply.chainRes_auth_out c p (.ok bi) info $$ applierV3 Hres
   iunfold apply.chainResAny at Hres

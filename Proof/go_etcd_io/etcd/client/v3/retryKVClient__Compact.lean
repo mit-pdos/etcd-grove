@@ -26,12 +26,12 @@ variable [package_sem : go_etcd_io.etcd.client.v3.Assumptions]
 theorem retryKVClient.Compact.wp_proofFor (fwd : Bool)
     (wp_kVClient_Compact : kVClient.Compact.specFor (GF := GF) (hG := hG) fwd) :
     retryKVClient.Compact.specFor (GF := GF) (hG := hG) fwd := by
-  intro rkv conn addr Spec Q ctx om cd inp req opts vs
+  intro rkv conn addr Spec Q ctx om cd inp req opts vs Ψe
   wp_start as ⟨Hlt, #Hrkv, #Hconn, #Hrpc, #Hom, Hpre, #Hctx, Hin, #Hopts, #Hok, %Hsz⟩
   iunfold retryKVAt at Hrkv
   icases Hrkv with ⟨%kc, #Hkc, #Hstub⟩
   wp_auto
-  wp_apply wp_kVClient_Compact kc conn addr Spec Q ctx om cd inp req opts vs $$ [Hlt Hin Hpre] as %resp %err Hres
+  wp_apply wp_kVClient_Compact kc conn addr Spec Q ctx om cd inp req opts vs Ψe $$ [Hlt Hin Hpre] as %resp %err Hres
   · iframe #
     iframe
     try (ipureintro; exact Hsz)

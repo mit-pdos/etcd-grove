@@ -26,6 +26,7 @@ image, the restored log's tail `R`, `restoreLogOk`, the receipt `restoreRcptM` a
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvImage
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.RestAlarm
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.KVApply
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.KVModelRestore
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ApplyCmpArm
@@ -82,7 +83,7 @@ theorem restEntry_isSome [GooseExts] (c0 : w64) (m : EntryModel) (r : apply.Rest
     · exact hsv _ _ _ h'
     · split
       · exact hua _ _ _ h'
-      · exact h'
+      · exact apply.restAlarmOf_isSome _ _ _ _ h'
   have hcc : ∀ v3 cc (r' : apply.RestM), (r'.bk.lookup n).isSome →
       ((ccRest v3 cc r').bk.lookup n).isSome := by
     intro v3 cc r' h'; unfold ccRest; split
@@ -119,7 +120,8 @@ theorem restModel_bk_none [GooseExts] (c0 : w64) (bootLog : List EntryM) (L : Li
   have h1 : go!"members" ≠ n := fun e => hn (e ▸ by decide)
   have h2 : go!"cluster" ≠ n := fun e => hn (e ▸ by decide)
   have h3 : go!"members_removed" ≠ n := fun e => hn (e ▸ by decide)
-  rw [restModel_keep _ _ _ _ h1 h2 h3]
+  have h4 : go!"alarm" ≠ n := fun e => hn (e ▸ by decide)
+  rw [restModel_keep _ _ _ _ h1 h2 h3 h4]
   simp only [mvcc.restBuckets, List.mem_cons, List.not_mem_nil, or_false, not_or] at hn
   obtain ⟨e1, e2, e3, e4, e5, e6, e7, e8⟩ := hn
   simp [restBoot, restBootBk, Ne.symm e1, Ne.symm e2, Ne.symm e3, Ne.symm e4, Ne.symm e5,
@@ -129,12 +131,15 @@ theorem restModel_bk_none [GooseExts] (c0 : w64) (bootLog : List EntryM) (L : Li
 
 /-- `bkRestAt_boot` (`InvImage.lean`) without its section's instances. -/
 theorem bkRestAt_boot' [GooseExts] {c0 : w64} {bootLog : List EntryM} {L : List EntryModel}
-    {D : backend.Data} (h : bkRestAt c0 bootLog L D) :
+    {D : backend.Data} (h : bkRestAt c0 bootLog L D) (hal : kvAlarms c0 L = []) :
     D.lookup go!"lease" = some ∅ ∧ D.lookup go!"alarm" = some ∅ ∧
       D.lookup go!"auth" = some authBoot ∧ D.lookup go!"authUsers" = some ∅ ∧
       D.lookup go!"authRoles" = some ∅ := by
-  refine ⟨?_, ?_, ?_, ?_, ?_⟩ <;>
-    (rw [h _ (by decide), bkRestOf, restModel_keep _ _ _ _ (by decide) (by decide) (by decide)]
+  refine ⟨?_, ?_, ?_, ?_, ?_⟩
+  case refine_2 =>
+    rw [h _ (by decide), bkRestOf, restModel_alarm, hal]; rfl
+  all_goals
+    (rw [h _ (by decide), bkRestOf, restModel_keep _ _ _ _ (by decide) (by decide) (by decide) (by decide)]
      simp [restBoot, restBootBk])
 
 /-- **The rest model at an image's log is the image's tracked buckets** with the lessor's and the
@@ -142,10 +147,10 @@ alarm store's emptied (`specSnapM`'s `hA'`, first half): the real instance track
 buckets, which the image holds at the model's values (`bkRestAt`), the lease and alarm buckets
 empty already. -/
 theorem restModel_bk_of_bkRestAt [GooseExts] (d : mvcc.KBReal) {c0 : w64} {bootLog : List EntryM}
-    {L : List EntryModel} {D : backend.Data} (h : bkRestAt c0 bootLog L D) :
+    {L : List EntryModel} {D : backend.Data} (h : bkRestAt c0 bootLog L D) (hal : kvAlarms c0 L = []) :
     (restModel c0 bootLog L).bk =
       <[go!"alarm" := ∅]> (<[go!"lease" := ∅]> (backend.rbData d.P D)) := by
-  obtain ⟨hl, ha, -, -, -⟩ := bkRestAt_boot' h
+  obtain ⟨hl, ha, -, -, -⟩ := bkRestAt_boot' h hal
   apply GMap.ext
   intro n
   by_cases hn : n ∈ mvcc.restBuckets
@@ -167,13 +172,13 @@ theorem restModel_bk_of_bkRestAt [GooseExts] (d : mvcc.KBReal) {c0 : w64} {bootL
 /-- **An image's lease, alarm and auth buckets are the boot state's** (`specSnapM`'s `hlease`,
 `halarm`, `hauthb`). -/
 theorem image_bootBuckets [GooseExts] (d : mvcc.KBReal) {c0 : w64} {bootLog : List EntryM}
-    {L : List EntryModel} {D : backend.Data} (h : bkRestAt c0 bootLog L D) :
+    {L : List EntryModel} {D : backend.Data} (h : bkRestAt c0 bootLog L D) (hal : kvAlarms c0 L = []) :
     ((backend.rbData d.P D).lookup go!"lease").getD ∅ = ∅ ∧
     ((backend.rbData d.P D).lookup go!"alarm").getD ∅ = ∅ ∧
     (((backend.rbData d.P D).lookup go!"auth").getD ∅ = authBoot ∧
       ((backend.rbData d.P D).lookup go!"authUsers").getD ∅ = ∅ ∧
       ((backend.rbData d.P D).lookup go!"authRoles").getD ∅ = ∅) := by
-  obtain ⟨hl, ha, hau, hu, hr⟩ := bkRestAt_boot' h
+  obtain ⟨hl, ha, hau, hu, hr⟩ := bkRestAt_boot' h hal
   rw [rbData_real_lookup d D go!"lease" (by decide), rbData_real_lookup d D go!"alarm" (by decide),
     rbData_real_lookup d D go!"auth" (by decide), rbData_real_lookup d D go!"authUsers" (by decide),
     rbData_real_lookup d D go!"authRoles" (by decide), hl, ha, hau, hu, hr]
@@ -223,7 +228,8 @@ theorem bkRestAtL_other [GooseExts] {γk : KVNames} {bootLog : List EntryM} {L :
 /-- `restModel_bk_of_bkRestAt` for an image that is the model's but for its `lease` bucket. -/
 theorem restModel_bk_of_NL [GooseExts] (d : mvcc.KBReal) {c0 : w64} {bootLog : List EntryM}
     {L : List EntryModel} {D : backend.Data}
-    (h : ∀ n ∈ mvcc.restBuckets, n ≠ go!"lease" → D.lookup n = bkRestOf c0 bootLog L n) :
+    (h : ∀ n ∈ mvcc.restBuckets, n ≠ go!"lease" → D.lookup n = bkRestOf c0 bootLog L n)
+    (hal : kvAlarms c0 L = []) :
     (restModel c0 bootLog L).bk =
       <[go!"alarm" := ∅]> (<[go!"lease" := ∅]> (backend.rbData d.P D)) := by
   apply GMap.ext
@@ -233,12 +239,11 @@ theorem restModel_bk_of_NL [GooseExts] (d : mvcc.KBReal) {c0 : w64} {bootLog : L
     split
     · next he =>
       subst he
-      rw [restModel_keep _ _ _ _ (by decide) (by decide) (by decide)]
-      simp [restBoot, restBootBk]
+      rw [restModel_alarm, hal]; rfl
     · split
       · next he =>
         subst he
-        rw [restModel_keep _ _ _ _ (by decide) (by decide) (by decide)]
+        rw [restModel_keep _ _ _ _ (by decide) (by decide) (by decide) (by decide)]
         simp [restBoot, restBootBk]
       · next _ hne =>
         rw [rbData_real_lookup d D n hn, h n hn (fun e => hne e.symm), bkRestOf]
@@ -254,20 +259,23 @@ theorem restModel_bk_of_NL [GooseExts] (d : mvcc.KBReal) {c0 : w64} {bootLog : L
 `lease` bucket. -/
 theorem image_bootBucketsNL [GooseExts] (d : mvcc.KBReal) {c0 : w64} {bootLog : List EntryM}
     {L : List EntryModel} {D : backend.Data}
-    (h : ∀ n ∈ mvcc.restBuckets, n ≠ go!"lease" → D.lookup n = bkRestOf c0 bootLog L n) :
+    (h : ∀ n ∈ mvcc.restBuckets, n ≠ go!"lease" → D.lookup n = bkRestOf c0 bootLog L n)
+    (hal : kvAlarms c0 L = []) :
     ((backend.rbData d.P D).lookup go!"alarm").getD ∅ = ∅ ∧
     (((backend.rbData d.P D).lookup go!"auth").getD ∅ = authBoot ∧
       ((backend.rbData d.P D).lookup go!"authUsers").getD ∅ = ∅ ∧
       ((backend.rbData d.P D).lookup go!"authRoles").getD ∅ = ∅) := by
   have hb : ∀ n, n ∈ mvcc.restBuckets → n ≠ go!"lease" → go!"members" ≠ n → go!"cluster" ≠ n →
-      go!"members_removed" ≠ n →
+      go!"members_removed" ≠ n → go!"alarm" ≠ n →
       (backend.rbData d.P D).lookup n = (restBoot bootLog).bk.lookup n := by
-    intro n hn hne h1 h2 h3
-    rw [rbData_real_lookup d D n hn, h n hn hne, bkRestOf, restModel_keep _ _ _ _ h1 h2 h3]
-  rw [hb go!"alarm" (by decide) (by decide) (by decide) (by decide) (by decide),
-    hb go!"auth" (by decide) (by decide) (by decide) (by decide) (by decide),
-    hb go!"authUsers" (by decide) (by decide) (by decide) (by decide) (by decide),
-    hb go!"authRoles" (by decide) (by decide) (by decide) (by decide) (by decide)]
+    intro n hn hne h1 h2 h3 h4
+    rw [rbData_real_lookup d D n hn, h n hn hne, bkRestOf, restModel_keep _ _ _ _ h1 h2 h3 h4]
+  have ha : (backend.rbData d.P D).lookup go!"alarm" = some ∅ := by
+    rw [rbData_real_lookup d D _ (by decide), h _ (by decide) (by decide), bkRestOf, restModel_alarm, hal]
+    rfl
+  rw [ha, hb go!"auth" (by decide) (by decide) (by decide) (by decide) (by decide) (by decide),
+    hb go!"authUsers" (by decide) (by decide) (by decide) (by decide) (by decide) (by decide),
+    hb go!"authRoles" (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)]
   simp [restBoot, restBootBk]
 
 /-- `image_membBuckets` for an image that is the model's but for its `lease` bucket. -/
@@ -325,7 +333,8 @@ structure SnapImageFacts [GooseExts] (γr : ReadNames) (d : mvcc.KBReal) (D : ba
   /-- (the lease-expiry plan's S2–S4, 2026-11-05: until then the bucket empty) the image's lease
   bucket the records of its log's live leases -/
   hlease : imageLeasesAt γr d.P D A'
-  halarm : ((backend.rbData d.P D).lookup go!"alarm").getD ∅ = ∅
+  /-- (#89 step 3 P3, T4) the alarm bucket the log's alarm set's -/
+  halarm : (backend.rbData d.P D).lookup go!"alarm" = some (alarmBk (kvAlarms γr.kv.c0 A'))
   hauthb : ((backend.rbData d.P D).lookup go!"auth").getD ∅ = authBoot ∧
     ((backend.rbData d.P D).lookup go!"authUsers").getD ∅ = ∅ ∧
     ((backend.rbData d.P D).lookup go!"authRoles").getD ∅ = ∅
@@ -334,12 +343,12 @@ structure SnapImageFacts [GooseExts] (γr : ReadNames) (d : mvcc.KBReal) (D : ba
     ((backend.rbData d.P D).lookup go!"cluster").isSome
   himg : membership.clusterImageOk (backend.rbData d.P D) memI
   hA' : (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A')).bk =
-      <[go!"alarm" := ∅]> (<[go!"lease" := ∅]> (backend.rbData d.P D)) ∧
+      <[go!"lease" := ∅]> (backend.rbData d.P D) ∧
     (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A')).mem = memI
   /-- (claim tie step 4, A3, ledger 2026-12-08) the image's claim key's number the claim of its log
   (`dbImage`'s; the receiver has no raft prefix) -/
-  hclaim : claimNum (backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
-    go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) = kvClaim γr.kv A'
+  hclaim : (claimNum (backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
+    go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) = kvClaim γr.kv A' ∧ mvcc.svKeyOk D)
 
 section lemmas
 variable [GooseExts] [GooseSemantics] [GooseInterp]
@@ -457,10 +466,10 @@ restored store's raft witness is `E.Nx`'s, the KV model's of a committed log.) -
 theorem snapRecv_kv_jump (E : apply.AEnv GF) (γr : ReadNames) (A A' : List EntryModel)
     (x : apply.ApplyKV) (hA : A <+: A') (hlen : (kvModel γr.kv A').length < 2 ^ 63) :
     ⊢ srvKVInvsOff E γr -∗ kvApplied γr.raft γr.kv A x -∗ srvRLogLb γr.raft A' ={⊤}=∗
-      ⌜x.chain = γr.kv.ch0⌝ ∗ kvAppliedL γr.raft γr.kv A' (kvModel γr.kv A') := by
+      ⌜x.chain = kvChainAt γr.kv A⌝ ∗ kvAppliedL γr.raft γr.kv A' (kvModel γr.kv A') := by
   iintro #Hinvs Ha #Hlb
   iunfold srvKVInvsOff at Hinvs
-  icases Hinvs with ⟨-, #HcI, -⟩
+  icases Hinvs with ⟨#HkI, #HcI, #HrI, -⟩
   iunfold kvApplied at Ha
   icases Ha with ⟨Ha, %Hch⟩
   imod kv_cert_jump γr.raft γr.kv ⊤ (fun _ _ => CoPset.mem_full) A A' x.log hA hlen
@@ -489,10 +498,10 @@ theorem kvApplied_facts (γ : ServerRaftNames) (γk : KVNames) (A : List EntryMo
   · ipureintro; exact ⟨Hl, Hx.2⟩
 
 /-- **`kvApplied` at the image's log for the restored state** `x'` (its log the model's, its chain
-the start's: after `applySnapshot`, `NewUberApplier`'s chain with auth off and no alarm,
-`alarmChain false false false`, which `γk.ch0` is). -/
+the log's, `kvChainAt`, the capped one while the log's alarm set has `NOSPACE`: after `applySnapshot`, `NewUberApplier`'s chain at the
+restored alarms). -/
 theorem kvApplied_of_jump (γ : ServerRaftNames) (γk : KVNames) (A' : List EntryModel)
-    (x' : apply.ApplyKV) (hlog : x'.log = kvModel γk A') (hch : x'.chain = γk.ch0)
+    (x' : apply.ApplyKV) (hlog : x'.log = kvModel γk A') (hch : x'.chain = kvChainAt γk A')
     (hcr : x'.crev = crevOf γk A') :
     kvAppliedL (GF := GF) γ γk A' (kvModel γk A') ⊢ kvApplied γ γk A' x' := by
   iintro H

@@ -200,8 +200,8 @@ def bootFirstG.hardFh (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (cl 
   iprop((⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
     ⌜EtcdVerifyOff (GF := GF)⌝ ∗ srvTermPos cl ∗
     ⌜a.dir = cfg.DedicatedWALDir' ∧ a.dir ≠ [] ∧ WalFs.InArea a.r a.dir go!"wal" ∧ cleanAbsPath a.r ∧
-      Fs.PathFits a.dir ∧ (uint.Z m0.1 < uint.Z σ.base.index' → storage.snapOpensOk) ∧ metaIs D m0 ∧
-      ms.1 = σ.base.index' ∧ (uint.Z m0.1 < uint.Z σ.base.index' → metaIs Ds ms)⌝ ∗
+      Fs.PathFits a.dir ∧ (uint.Z m0.1 < uint.Z σ.base.index' → storage.snapOpensOk) ∧ (metaIs D m0 ∧ mvcc.svKeyOk D) ∧
+      ms.1 = σ.base.index' ∧ (uint.Z m0.1 < uint.Z σ.base.index' → metaIs Ds ms ∧ mvcc.svKeyOk Ds)⌝ ∗
     backend.fileHolds (config.backendPathOf cfg.DataDir') D ∗
     (⌜m0.1 = W64 0⌝ ∨ □ srvCIPair cl m0.1 m0.2) ∗
     walFilesRH a id cid σ Hs ∗ walAreaHeld a qp ∗
@@ -371,8 +371,8 @@ def bootFirstG.tornFh (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (cl 
   iprop((⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
     ⌜EtcdVerifyOff (GF := GF)⌝ ∗ srvTermPos cl ∗
     ⌜a.dir = cfg.DedicatedWALDir' ∧ a.dir ≠ [] ∧ WalFs.InArea a.r a.dir go!"wal" ∧ cleanAbsPath a.r ∧
-      Fs.PathFits a.dir ∧ (uint.Z m0.1 < uint.Z σ.base.index' → storage.snapOpensOk) ∧ metaIs D m0 ∧
-      ms.1 = σ.base.index' ∧ (uint.Z m0.1 < uint.Z σ.base.index' → metaIs Ds ms)⌝ ∗
+      Fs.PathFits a.dir ∧ (uint.Z m0.1 < uint.Z σ.base.index' → storage.snapOpensOk) ∧ (metaIs D m0 ∧ mvcc.svKeyOk D) ∧
+      ms.1 = σ.base.index' ∧ (uint.Z m0.1 < uint.Z σ.base.index' → metaIs Ds ms ∧ mvcc.svKeyOk Ds)⌝ ∗
     backend.fileHolds (config.backendPathOf cfg.DataDir') D ∗
     (⌜m0.1 = W64 0⌝ ∨ □ srvCIPair cl m0.1 m0.2) ∗
     walFilesTorn a id cid σ Hs ∗ walAreaHeld a qp ∗
@@ -383,7 +383,7 @@ def bootFirstG.tornFh (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (cl 
     (∀ j : w64, ⌜uint.Z m0.1 < uint.Z j ∧ uint.Z σ.base.index' < uint.Z j⌝ -∗ snapSaved γd j -∗ Rk -∗ £ 1 -∗
       |NC={⊤}=> ∃ (Dj : backend.Data) (Rj : IProp GF),
         snapHeld (snap.snapDBPath (config.snapDirOf cfg.DataDir') j) Dj Rj ∗
-        ⌜metaIs Dj (j, metaTermOf Dj)⌝ ∗ (⌜j = W64 0⌝ ∨ □ srvCIPair cl j (metaTermOf Dj))) ∗
+        ⌜metaIs Dj (j, metaTermOf Dj) ∧ mvcc.svKeyOk Dj⌝ ∗ (⌜j = W64 0⌝ ∨ □ srvCIPair cl j (metaTermOf Dj))) ∗
     Lk.B ∗ (∀ γB : backend.BNames, Ir γB))
 
 /-- (D1e) **After `bootstrapBackend` and `IsDirWriteable` at a torn WAL**: the area's share, the torn files, the record
@@ -543,7 +543,7 @@ def bootFirstG.tornFh0 (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (cl
   iprop((⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
     ⌜EtcdVerifyOff (GF := GF)⌝ ∗ srvTermPos cl ∗
     ⌜a.dir = cfg.DedicatedWALDir' ∧ a.dir ≠ [] ∧ WalFs.InArea a.r a.dir go!"wal" ∧ cleanAbsPath a.r ∧
-      Fs.PathFits a.dir ∧ metaIs D m0⌝ ∗
+      Fs.PathFits a.dir ∧ metaIs D m0 ∧ mvcc.svKeyOk D⌝ ∗
     backend.fileHolds (config.backendPathOf cfg.DataDir') D ∗
     (⌜m0.1 = W64 0⌝ ∨ □ srvCIPair cl m0.1 m0.2) ∗
     walFilesTorn a id cid walFresh [] ∗ snapNoDbs a ∗ walAreaHeld a qp ∗

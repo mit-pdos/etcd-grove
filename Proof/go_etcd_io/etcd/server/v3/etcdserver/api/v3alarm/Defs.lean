@@ -22,6 +22,7 @@ only at the empty map.
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BaseApply
+public import Proof.go_etcd_io.etcd.server.v3.storage.backend.RbUpdS
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbAlarmMemberFreeze
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3alarm.AlarmSet
 
@@ -476,6 +477,20 @@ def isAlarmStore (a : Loc) (PA : AlarmSet → Prop) : IProp GF :=
 
 instance isAlarmStore_persistent (a : Loc) (PA : AlarmSet → Prop) : Persistent (isAlarmStore (GF := GF) a PA) := by
   unfold isAlarmStore; infer_instance
+
+/-- The close to other contents that agree on the buckets written. -/
+theorem rbCloseS_congr (γ : backend.BNames) (P Q Post : IProp GF)
+    (Pr : GMap GoString backend.BktData → IProp GF) (T : GoString → Prop)
+    (bk b1 b2 : GMap GoString backend.BktData)
+    (h : ∀ n, T n → b1.lookup n = b2.lookup n) :
+    backend.rbCloseS γ P Q Post Pr T bk b1 ⊢
+      backend.rbCloseS γ P Q Post Pr T bk b2 := by
+  iintro H
+  iunfold backend.rbCloseS
+  iunfold backend.rbCloseS at H
+  iintro %v0 %v1 %h0 %h1 %hoff HQ HPr Hrb
+  iapply H $$ %v0 %v1 %h0 [] %hoff HQ HPr Hrb
+  ipureintro; exact fun n hn => (h1 n hn).trans (h n hn).symm
 
 end defs
 

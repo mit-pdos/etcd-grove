@@ -316,7 +316,7 @@ theorem newServer_law_imageSel (R : ImgR etcdDistGF) (KS : RestartSeams etcdDist
       (memberCfg { configOf d m cl with Auth' := false } lg cluster pu cu
         (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp))
       ⟨[httpURL m.peer], [httpURL m.client], M, iuOf (gmsD d)⟩ := by
-    refine ⟨?_, hid.symm, ?_, bootCfgOk_of _ rfl rfl rfl rfl ⟨rfl, rfl⟩ rfl rfl rfl, rfl, rfl, hwd, ?_⟩
+    refine ⟨?_, hid.symm, ?_, bootCfgOk_ofQ _ Hd.quota_le rfl rfl rfl ⟨rfl, rfl⟩ rfl rfl rfl, rfl, rfl, hwd, ?_⟩
     · exact hvs.trans hps.symm
     · have hId : memberIdD d i = bootGo.id
           (memberCfg { configOf d m cl with Auth' := false } lg cluster pu cu
@@ -432,7 +432,7 @@ theorem newServer_law_imageSel (R : ImgR etcdDistGF) (KS : RestartSeams etcdDist
         (etcdstart.memberLtOk_of_kvCongr hcg hlt).2) (by rw [hvsγ]; exact Hbc)
       (memberCfg_tokenOk _ _ _ _ _ _)
       (lease.bootCfg_of_run hslg)
-      (bootCfgOk_of _ rfl rfl rfl rfl ⟨rfl, rfl⟩ rfl rfl rfl) rfl hwd HwbN hbind hcbl hhnl
+      (bootCfgOk_ofQ _ Hd.quota_le rfl rfl rfl ⟨rfl, rfl⟩ rfl rfl rfl) rfl hwd HwbN hbind hcbl hhnl
       (hNS ⟨fl, lctx, nh, gs, th, cr⟩ γw γd γf r))
     $$ [Hγa' Hlh Hls Htok HRf HPb Hrauth Hfacts Hsh Hwt Hkvs Hcok' Hrev Hrdn Hlw]
   · rw [show (!ρ.rd.kv.au) = true by rw [hau']; rfl]
@@ -458,10 +458,8 @@ theorem newServer_law_imageSel (R : ImgR etcdDistGF) (KS : RestartSeams etcdDist
     isplitr
     · ipureintro; exact ⟨rfl, rfl⟩
     isplitr
-    · ipureintro; exact Henv.underQuota
-    isplitr
     · ipureintro; exact Henv.disk
-    ipureintro; exact storage.openMmapOk_of_quota_zero _ rfl rfl
+    ipureintro; exact (bootCfgOk_ofQ _ Hd.quota_le rfl rfl rfl ⟨rfl, rfl⟩ rfl rfl rfl).1
   iintro !> %srv %err ⟨-, Hres⟩
   icases Hres with (⟨%Hse, Htok⟩ | ⟨%Herr, Htok, %γA, %ci, %TM, %E, %γrn, %b, %γk, %τ, %at₀, %A', %D', %i0, %h,
     %k0, %γil, %HE, #Hil, HQo, HQs, Hstk, Hwb, Hbg, Hserve, Hsv, Hmon, Hraw, Hrc, Hnm, Htokp, Hslots, #Hli, Hcca, #Hauth, Hkeep⟩)

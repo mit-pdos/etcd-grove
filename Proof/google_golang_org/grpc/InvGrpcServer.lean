@@ -566,8 +566,7 @@ at most this long marshals; in `(2 ^ 31 - 1, 2 ^ 48]` it then fails with `Resour
 allows. Running out of memory below it is outside the model. -/
 def grpcReplyMax : Nat := 2 ^ 48
 
-/-- **The replies fit** (opaque; a named workload premise, D19a's first kind, as
-`apply.backendUnderQuota`): in every run of the theorem's program, every reply
+/-- **The replies fit** (opaque; a named workload premise, D19a's first kind): in every run of the theorem's program, every reply
 message a gRPC server marshals for sending (a unary reply after its handler returns, a stream
 handler's `SendMsg`/`Send`) has an encoded length, as a natural number, of at most `grpcReplyMax`,
 counting a submessage, or a byte slice's contents, once per reference (`notes/reply-size.md`).

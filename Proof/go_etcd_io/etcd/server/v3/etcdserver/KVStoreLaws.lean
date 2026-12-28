@@ -164,6 +164,7 @@ abbrev snapshotWith (kv : GoInterface) (γ : MvccName) (bk : mvcc.KBReal) (Pk B 
         (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.snapshot.ty) #sp);
       backend.snapOpen sp D ∗ backend.bOpen bk.γB qo ∗ backend.rdTok bk.γB bk.P bk.be ∗ R ∗
       B ∗ ⌜Q (backend.hkData bk.P D) (backend.rbData bk.P D)⌝ ∗
+      (backend.hvV bk.γB true -∗ ⌜backend.hvWfD bk.P D⌝) ∗
       ∃ (σ : MvccState) (u : Bool), Φ σ ∗ mvccImage D σ.log σ.crev u }}
 
 theorem snapImageWith (Hp : persistent.law (GF := GF)) (Hr : mvccState_reachable.law (GF := GF))
@@ -188,6 +189,7 @@ theorem snapImageWith (Hp : persistent.law (GF := GF)) (Hr : mvccState_reachable
         (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.snapshot.ty) #sp);
       backend.snapOpen sp D ∗ backend.bOpen bk.γB qo ∗ backend.rdTok bk.γB bk.P bk.be ∗ R ∗
       B ∗ wStQ γs q log c ∗ ⌜Q (backend.hkData bk.P D) (backend.rbData bk.P D)⌝ ∗
+      (backend.hvV bk.γB true -∗ ⌜backend.hvWfD bk.P D⌝) ∗
       ⌜imageStOk log c⌝ ∗ ∃ u : Bool, mvccImage D log c u }} := by
   haveI := kvStoreInvG_persistent Hp kv γ Nx Cp γs
   iintro %Ψ ⟨#Hpkg, #Hk, Hw, HB, Ho, Hwb, Htok, Hrd, HR, #HQ⟩ HΨ
@@ -202,10 +204,10 @@ theorem snapImageWith (Hp : persistent.law (GF := GF)) (Hr : mvccState_reachable
   iapply (hImg qo R Q (fun σ => iprop(⌜σ = stAt log c⌝ ∗ wStQ γs q log c)))
     $$ [HB Ho Hwb Htok Hrd HR HAU]
   · iframe #; iframe
-  iintro !> %sp %D ⟨Hsn, Ho, Hrd, HR, HB, %HQD, %σ, %u, ⟨%Hσ, Hw⟩, #Him⟩
+  iintro !> %sp %D ⟨Hsn, Ho, Hrd, HR, HB, %HQD, Hwf, %σ, %u, ⟨%Hσ, Hw⟩, #Him⟩
   subst Hσ
   iapply HΨ
-  iframe
+  iframe Hsn Ho Hrd HR HB Hw Hwf
   isplitr
   · ipureintro; exact HQD
   isplitr
@@ -240,6 +242,7 @@ theorem snapImageG (Hp : persistent.law (GF := GF)) (Hr : mvccState_reachable.la
         (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.snapshot.ty) #sp);
       backend.snapOpen sp D ∗ backend.bOpen bk.γB qo ∗ backend.rdTok bk.γB bk.P bk.be ∗ R ∗
       mvccBackend γ 1 (etcdStorage bk) Pk ∗ wStQ γs q log c ∗ ⌜Q (backend.hkData bk.P D) (backend.rbData bk.P D)⌝ ∗
+      (backend.hvV bk.γB true -∗ ⌜backend.hvWfD bk.P D⌝) ∗
       ⌜imageStOk log c⌝ ∗ ∃ u : Bool, mvccImage D log c u }} := by
   exact snapImageWith Hp Hr (mvccBackend γ 1 (etcdStorage bk) Pk) Nx Cp kv γ γs log c bk Pk
     (hImg hSnap kv γ bk Pk) qo R Q
@@ -252,14 +255,16 @@ theorem senderImage_holds (Hp : persistent.law (GF := GF))
   intro hSnap hImg _ _ kv γ γr γs i A B Pk qo R Q hQ hi
   rw [kvStoreInv_eq]
   haveI := kvStoreInvG_persistent Hp kv γ (kvNx γr) (crevOk γr) γs
-  iintro %Ψ ⟨#Hpkg, #Hk, Hw, #Hlb, HB, Ho, Hwb, Htok, Hrd, HR, #HQ⟩ HΨ
+  iintro %Ψ ⟨#Hpkg, #Hk, Hw, #Hlb, HB, #Hbit, Ho, Hwb, Htok, Hrd, HR, #HQ⟩ HΨ
   iapply (snapImageG Hp Hr hImg hSnap (kvNx γr) (crevOk γr) kv γ γs (kvModel γr.kv A)
     (crevOf γr.kv A) B Pk qo R Q) $$ [Hw HB Ho Hwb Htok Hrd HR]
   · iframe #; iframe
-  iintro !> %sp %D ⟨Hsn, Ho, Hrd, HR, HB, Hw, %HQD, %Hre, %u, #Him⟩
+  iintro !> %sp %D ⟨Hsn, Ho, Hrd, HR, HB, Hw, %HQD, Hwf, %Hre, %u, #Him⟩
+  ihave %Hsv := Hwf $$ Hbit
   iapply HΨ
-  iframe
-  iapply (dbImageA_of_send γr.raft γr.kv i D A u hi (hQ D HQD).1 Hre (hQ D HQD).2)
+  iframe Hsn Ho Hrd HR HB Hw
+  iapply (dbImageA_of_send γr.raft γr.kv i D A u hi (hQ D HQD).1 Hre
+    ⟨(hQ D HQD).2, svKeyOk_of_hvWfD B Hsv⟩)
   iframe Hlb Him
 
 /-! ## The Restore builder (§3d) -/

@@ -43,11 +43,11 @@ theorem apply.uberApplier.Apply.wp_proofGrant
       structFieldRef uberApplier go!"warningApplyDuration" p ↦□ opts.WarningApplyDuration' ∗
       structFieldRef uberApplier go!"applyV3base" p ↦□ base ∗ apply.grantCall E (apply.baseChain E.authOn) base ∗
       apply.irrWrapperFullIs r rq skip ∗ apply.uberOwn E Ch p x.chain ∗
-      apply.mPreVRest (grantGoes x.chain rq) E x.log Pre Q Post (apply.grantClV E g T rs Q Post) ∗
+      apply.mPreVRest (grantGoes x.chain rq) E x.log Pre Q Post (apply.grantClV (grantGoes x.chain rq) E g T rs Q Post) ∗
       apply.grantPermRq E rq ∗ apply.ltHalf E T ∗ apply.everOwn E U ∗ apply.grantFresh E rq U ∗
       apply.revokeOwn E rq ∗ ⌜skip = true → rq.txn.isSome = true⌝ ∗ apply.applyTok E ∗
       E.FS ∗ apply.ciSplit E Pre ∗ E.RO rs ∗ apply.cmpOwn E x.crev Ch.loan ∗
-      apply.claimHalf E cl ∗ apply.lrOwn E ∗ apply.grantPayload E rq cl T }}
+      apply.claimHalf E cl ∗ apply.lrOwn E ∗ apply.grantPayload E x.chain rq cl T }}
     (App (App (Val (p @!! go.GoType.PointerType uberApplier.ty @!! go!"Apply")) (Val #r)) (Val #true))
   {{ (ar : Loc), RET #ar; apply.claimHalf E (apply.claimNext cl rq true) ∗ apply.lrOwn E ∗ apply.applyTok E ∗ apply.bkRTOf E ∗ E.FS ∗ ∃ (x' : apply.ApplyKV) (out : apply.ApplyOut),
       apply.uberOwn E Ch p x'.chain ∗ apply.kvOwn E x'.log ∗
@@ -60,7 +60,7 @@ theorem apply.uberApplier.Apply.wp_proofGrant
       ⌜apply.grantOutOkA x.chain rq true T out⌝ ∗ apply.cmpOwn E x'.crev Ch.loan ∗
       ⌜apply.applyStepCl cl rq true x x' out ∧ (out = .rejected ∨ ∃ o, out = .dispatched o skip) ∧
         apply.applyFloorOk rq true F x.log out⌝ ∗
-      apply.resTrace ar ∗ apply.grantResA E rq out ar ∗ apply.revokeAnsRA E rq T out ar ∗
+      apply.resTrace ar ∗ apply.grantResA E rq out ar ∗ apply.opAnsRA E rq T rs out ar ∗
       apply.applyResultIs rq true x.log ar out ∗
       apply.applyAuthRes E.authMode x.chain rq true out }} := by
   wp_start as ⟨#HlgN, #Hlg, #Hwad, #Hbf, #Hbase, #Hw, Hown, Hkv, #Hgp, HLt, HEv, #HGf, Hrv, %Hskip,
@@ -88,10 +88,10 @@ theorem apply.uberApplier.Apply.wp_proofGrant
   wp_apply HApply $$ %r %rq %skip %true
       %(methods (go.GoType.PointerType uberApplier.ty) go!"dispatch" #p)
       %(iprop(structFieldRef uberApplier go!"applyV3" p ↦ (GoInterface.ok ai) ∗
-        apply.mPreVRest (grantGoes x.chain rq) E x.log Pre Q Post (apply.grantClV E g T rs Q Post) ∗ apply.applyTok E ∗ E.FS ∗
+        apply.mPreVRest (grantGoes x.chain rq) E x.log Pre Q Post (apply.grantClV (grantGoes x.chain rq) E g T rs Q Post) ∗ apply.applyTok E ∗ E.FS ∗
         apply.ciSplit E Pre ∗ E.RO rs ∗ apply.cmpOwn E x.crev Ch.loan ∗
         apply.ltHalf E T ∗ apply.everOwn E U ∗ apply.revokeOwn E rq ∗ apply.claimHalf E cl ∗ apply.lrOwn E ∗
-        apply.grantPayload E rq cl T))
+        apply.grantPayload E x.chain rq cl T))
       %(fun ar => iprop(apply.claimHalf E (apply.claimNext cl rq true) ∗ apply.lrOwn E ∗ apply.applyTok E ∗ apply.bkRTOf E ∗ E.FS ∗
         apply.cmpOwn E (apply.dispatchCrev x.chain rq true x.crev) Ch.loan ∗ ∃ (a' : GoInterface) (c' : apply.Chain) (o : apply.Outcome),
         structFieldRef uberApplier go!"applyV3" p ↦ a' ∗ apply.grantCall E c' a' ∗
@@ -105,7 +105,7 @@ theorem apply.uberApplier.Apply.wp_proofGrant
         ⌜apply.dispatchStepCl cl x.chain rq true x.log o ∧ apply.chainAfter rq true x.chain c' ∧
           apply.kvFloorOk rq true F x.log o ∧ a' = GoInterface.ok ai ∧ c' = x.chain⌝ ∗
         (∀ _ : true = true, apply.chainClass E.authMode (apply.principalOf rq) x.chain rq o) ∗
-        apply.grantRes E rq o ar ∗ apply.revokeAnsR E rq T ar ∗ apply.resTrace ar ∗ apply.dispatchResult rq true x.log skip ar o))
+        apply.grantRes E rq o ar ∗ apply.opAnsR E rq T rs ar ∗ apply.resTrace ar ∗ apply.dispatchResult rq true x.log skip ar o))
       [Ha Hkv Htt HFS HSp HRO Hco HLt HEv Hrv Hcl Hlr Hge] as %ar Hpost
   · iframe Hww Ha Hkv Htt HFS HSp HRO Hco HLt HEv Hrv Hcl Hlr Hge
     isplitr
@@ -141,7 +141,7 @@ theorem apply.uberApplier.Apply.wp_proofGrant
     iexists ⟨o.logAfter x.log, x.chain, apply.dispatchCrev x.chain rq true x.crev⟩, (.dispatched o skip)
     simp only [apply.applyResultIs, apply.restOut, apply.applyAuthRes, apply.grantIdsA,
       apply.grantRestA, apply.grantResA, apply.grantOutOkA, apply.revokeIdsA, apply.revokeRestA,
-      apply.revokeAnsRA]
+      apply.opAnsRA]
     -- (#90 pg59) the record's TTL at the dispatched outcome (`dispatch.spec`'s `grantTTLMt`)
     ihave HRO := apply.exPure_imp
       (P := fun t => apply.grantTTLOk rq t ∧ apply.grantTTLMt E.mt rq true o t)
@@ -181,10 +181,10 @@ theorem apply.Apply.wp_grant
   subst this
   ihave Hkp := apply.grantToks_pack E g T rs Pre Q Post x.log (grantGoes x.chain rq) $$ [$Hkv $Htoks $HPre]
   wp_apply (hA lg e m (interface.mkOk (go.GoType.PointerType uberApplier.ty) #p) w true rq id RD K G ot
-      iprop(apply.uberOwn E Ch p x.chain ∗ apply.mPreVRest (grantGoes x.chain rq) E x.log Pre Q Post (apply.grantClV E g T rs Q Post) ∗ apply.applyTok E ∗ E.FS ∗
+      iprop(apply.uberOwn E Ch p x.chain ∗ apply.mPreVRest (grantGoes x.chain rq) E x.log Pre Q Post (apply.grantClV (grantGoes x.chain rq) E g T rs Q Post) ∗ apply.applyTok E ∗ E.FS ∗
         apply.ciSplit E Pre ∗ E.RO rs ∗ apply.cmpOwn E x.crev Ch.loan ∗
         apply.ltHalf E T ∗ apply.everOwn E U ∗ apply.revokeOwn E rq ∗ apply.claimHalf E cl ∗ apply.lrOwn E ∗
-        apply.grantPayload E rq cl T)
+        apply.grantPayload E x.chain rq cl T)
       (fun sk ar => iprop(apply.claimHalf E (apply.claimNext cl rq true) ∗ apply.lrOwn E ∗ apply.applyTok E ∗ apply.bkRTOf E ∗ E.FS ∗ ∃ (x' : apply.ApplyKV) (out : apply.ApplyOut),
         apply.uberOwn E Ch p x'.chain ∗ apply.kvOwn E x'.log ∗
         apply.cPost true Pre Post (apply.dispatchKind rq ≠ .leasePrimary ∧ apply.applyNoEff rq true x x' T rs out) ∗
@@ -196,7 +196,7 @@ theorem apply.Apply.wp_grant
         ⌜apply.grantOutOkA x.chain rq true T out⌝ ∗ apply.cmpOwn E x'.crev Ch.loan ∗
         ⌜apply.applyStepCl cl rq true x x' out ∧ (out = .rejected ∨ ∃ o, out = .dispatched o sk) ∧
           apply.applyFloorOk rq true F x.log out⌝ ∗
-        apply.resTrace ar ∗ apply.grantResA E rq out ar ∗ apply.revokeAnsRA E rq T out ar ∗
+        apply.resTrace ar ∗ apply.grantResA E rq out ar ∗ apply.opAnsRA E rq T rs out ar ∗
         apply.applyResultIs rq true x.log ar out ∗
         apply.applyAuthRes E.authMode x.chain rq true out)))
       $$ [HRD HK Hown Hkp Htt HFS HSp HRO Hco HLt HEv Hrv Hcl Hlr Hge] as %ar %id' ⟨HRD, %Hid', Hout⟩

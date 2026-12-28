@@ -126,7 +126,7 @@ theorem writerClusterCr_closeQ (q : Qp) (γ : ApplyNames) (TM : MetaCI → IProp
       uint.Z (ciEff γ st.k) < uint.Z m.index ∧ stLoaded γ st = st)
     (rq : apply.IRRModel) (ht : m.typ = W32 0) (hd : m.data ≠ [])
     (hdec : apply.irrDecode m.data = some rq)
-    (hk : apply.dispatchKind rq = .clusterVersionSet ∨ apply.dispatchKind rq = .clusterMemberAttrSet)
+    (hk : apply.restWrRq rq)
     (hv : uint.Z γr.kv.c0 < uint.Z m.index) (d : mvcc.KBReal) (f : w64 → w64) (ids : List w64)
     (hTM : ∀ mm, TM mm ⊢ batchWrites γw γ.ph.q γ.ph.m0.1 ∗ (batchWrites γw γ.ph.q γ.ph.m0.1 -∗ TM mm))
     (W : WriterPr GF := .ordinary) :
@@ -139,7 +139,7 @@ theorem writerClusterCr_closeQ (q : Qp) (γ : ApplyNames) (TM : MetaCI → IProp
         ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendRead γw false ∗ unbumpWit γw)
       iprop(applyThreadQ γ q ⟨m.index, m.index, m.index, false⟩ ∗ ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗
         applyBackend γ ci b ∗ lendRead γw false ∗ unbumpWit γw)
-      (W.P γr k0 γ.ph.ls) membership.clusterBkts rs.bk (apply.restAfter rq true rs).bk := by
+      (W.P γr k0 γ.ph.ls) (apply.restWrBkts rq) rs.bk (apply.restAfter rq true rs).bk := by
   intro rs
   iintro ⟨#Hinv, #Hp, #Hlog, #Hlb⟩
   iunfold backend.rbCloseS
@@ -158,10 +158,10 @@ theorem writerClusterCr_closeQ (q : Qp) (γ : ApplyNames) (TM : MetaCI → IProp
     rw [ht] at this
     exact absurd this (by decide)
   -- Lease records commute with both saves and lie outside the cluster slice.
-  have hnew : ∀ n, membership.clusterBkts n →
+  have hnew : ∀ n, apply.restWrBkts rq n →
       v1.lookup n = (restModelAt γr.kv.c0 γr.raft.raft.boot k0 (γr.raft.pre ++ (A ++ [m]))).bk.lookup n := by
     intro n h
-    have hne : mvcc.leaseName ≠ n := by rcases h with ((rfl | rfl) | rfl) <;> decide
+    have hne : mvcc.leaseName ≠ n := restWrBkts_ne_lease rq h
     rw [h1 n h, ← List.append_assoc, restModelAt_append, restEntry_normal _ _ rq _ ht hd hdec, decide_eq_true hv]
     unfold rs
     rw [apply.restLeasesWith_comm _ (apply.restAfter_restGrantT rq true),
@@ -169,9 +169,9 @@ theorem writerClusterCr_closeQ (q : Qp) (γ : ApplyNames) (TM : MetaCI → IProp
   have hrev : crevOf γr.kv (A ++ [m]) = crevOf γr.kv A := by
     rw [crevOf_snoc]; unfold kvCrevEntry
     rw [ite_eq_left ht, ite_eq_right hd, hdec]
-    exact apply.dispatchCrev_nonCmp _ _ _ _ (by rcases hk with h | h <;> rw [h] <;> decide)
+    exact apply.dispatchCrev_nonCmp _ _ _ _ (by rcases hk with h | h | h <;> rw [h] <;> decide)
   have hclC : kvClaim γr.kv (A ++ [m]) = kvClaim γr.kv A :=
-    kvClaim_snoc_nonLP γr.kv A m (fun rq' hd' => by rw [hdec] at hd'; cases hd'; rcases hk with h | h <;> rw [h] <;> decide)
+    kvClaim_snoc_nonLP γr.kv A m (fun rq' hd' => by rw [hdec] at hd'; cases hd'; rcases hk with h | h | h <;> rw [h] <;> decide)
   have hw := restImg_cluster_step γr k0 A m rq ht hd hdec hk v0 v1 hnew hoff hn
   have hi : uint.Z m.index = uint.Z st.p + 1 := by
     have h1 := hpre.2.1; have h2 := hpre.2.2.1; rw [h1] at h2 ⊢; word
@@ -212,7 +212,7 @@ theorem writerClusterCr_closeOpt (qo : Option Qp) (γ : ApplyNames) (TM : MetaCI
       uint.Z (ciEff γ st.k) < uint.Z m.index ∧ stLoaded γ st = st)
     (rq : apply.IRRModel) (ht : m.typ = W32 0) (hd : m.data ≠ [])
     (hdec : apply.irrDecode m.data = some rq)
-    (hk : apply.dispatchKind rq = .clusterVersionSet ∨ apply.dispatchKind rq = .clusterMemberAttrSet)
+    (hk : apply.restWrRq rq)
     (hv : uint.Z γr.kv.c0 < uint.Z m.index) (d : mvcc.KBReal) (f : w64 → w64) (ids : List w64)
     (hTM : ∀ mm, TM mm ⊢ batchWrites γw γ.ph.q γ.ph.m0.1 ∗ (batchWrites γw γ.ph.q γ.ph.m0.1 -∗ TM mm))
     (W : WriterPr GF := .ordinary) :
@@ -225,7 +225,7 @@ theorem writerClusterCr_closeOpt (qo : Option Qp) (γ : ApplyNames) (TM : MetaCI
         ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendRead γw false ∗ unbumpWit γw)
       iprop(applyThreadOpt γ qo ⟨m.index, m.index, m.index, false⟩ ∗ ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗
         applyBackend γ ci b ∗ lendRead γw false ∗ unbumpWit γw)
-      (W.P γr k0 γ.ph.ls) membership.clusterBkts rs.bk (apply.restAfter rq true rs).bk := by
+      (W.P γr k0 γ.ph.ls) (apply.restWrBkts rq) rs.bk (apply.restAfter rq true rs).bk := by
   simp only [applyThreadOpt_eq_Q]
   exact writerClusterCr_closeQ (qo.getD (1 : Qp).half) γ TM γr γw E k0 γil A m st ci b rt hlen hpre rq ht hd hdec hk hv d f ids hTM W
 

@@ -127,7 +127,9 @@ def bootOkRKPreH (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : Srv
       (ps.take (min (uint.nat i) γ.boot.length)) dir⌝ ∗
     "%Hclnn" ∷ ⌜bc.cl' ≠ null⌝ ∗
     "HclBe" ∷ clusterBeOnU bc.cl' d.be (membership.memUrls (memBoot γ.boot)) ∗
-    "Hmem" ∷ membership.clusterMem bc.cl' (restModelAt (W64 0) γ.boot (min (uint.nat i) γ.boot.length) A).mem ∗
+    -- (2026-12-22) with the apply thread's half of the version field
+    "Hmem" ∷ (membership.clusterMem bc.cl' (restModelAt (W64 0) γ.boot (min (uint.nat i) γ.boot.length) A).mem ∗
+      membership.clusterVerTie bc.cl' (restModelAt (W64 0) γ.boot (min (uint.nat i) γ.boot.length) A).bk) ∗
     "%Hci" ∷ ⌜bk.ci' = ciIface cil⌝ ∗
     "#HisCI" ∷ isCI cil γA.ci (ciSaved gBoot γ.cl γA) ∗ "#HbtEnd" ∷ bootEnded γA ∗
     "#Hseal" ∷ bootSeal gBoot γA.m0.1 ∗ "#Hseal0" ∷ monoNatLbOwn gBoot 0 ∗
@@ -196,8 +198,8 @@ def bootContractRCQPreH (K : RestartSeam GF) (R : IProp GF)
                 imageStOk (kvModel ρo.rd.kv A) (crevOf ρo.rd.kv A) ∧
                 (∀ f, ((restModel (W64 0) γ.boot A).mem.lookup f).map apply.MemberM.peerURLs =
                   ((memBoot γ.boot).lookup f).map apply.MemberM.peerURLs) ∧
-                claimNum (dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
-                  go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) = kvClaim ρo.rd.kv A ∧
+                (claimNum (dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
+                  go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) = kvClaim ρo.rd.kv A ∧ mvcc.svKeyOk D) ∧
                 (∀ f ∈ γ.vs, ((memBoot γ.boot).lookup f).map apply.MemberM.peerURLs = some (dir f))⌝ ∗
               srvRLogLb ⟨γ, [], W64 0⟩ A ∗
               mvcc.api.mvccImage D (kvModel ρo.rd.kv A) (crevOf ρo.rd.kv A) u ∗
@@ -246,8 +248,8 @@ def bootContractRCQPreHErr (Er : GoInterface → IProp GF) (K : RestartSeam GF) 
                 imageStOk (kvModel ρo.rd.kv A) (crevOf ρo.rd.kv A) ∧
                 (∀ f, ((restModel (W64 0) γ.boot A).mem.lookup f).map apply.MemberM.peerURLs =
                   ((memBoot γ.boot).lookup f).map apply.MemberM.peerURLs) ∧
-                claimNum (dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
-                  go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) = kvClaim ρo.rd.kv A ∧
+                (claimNum (dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
+                  go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) = kvClaim ρo.rd.kv A ∧ mvcc.svKeyOk D) ∧
                 (∀ f ∈ γ.vs, ((memBoot γ.boot).lookup f).map apply.MemberM.peerURLs = some (dir f))⌝ ∗
               srvRLogLb ⟨γ, [], W64 0⟩ A ∗
               mvcc.api.mvccImage D (kvModel ρo.rd.kv A) (crevOf ρo.rd.kv A) u ∗
@@ -301,7 +303,7 @@ theorem bootContractRCQPreHErr_of (K : RestartSeam GF) (R : IProp GF)
 `Pk` / `Pkh` on `isBackendS ... Pk Pkh` and `isStopChansM ... Pk`). -/
 theorem boot_storageRMP_of_poolPreH
     (N : Nat) (hrb : receiptBound GF ≤ N + 1)
-    (bk : mvcc.KBReal) (Pk Pkh : BNames → IProp GF) (D : Data)
+    (bk : mvcc.KBReal) (hmeta : bk.P.has mvcc.metaBI) (Pk Pkh : BNames → IProp GF) (D : Data)
     (E₁ : apply.AEnv GF) (γbe : GName)
     (L : mvcc.Log) (c : Int) (u : Bool) (t : Option Fs.Ino)
     (Pr : GMap GoString BktData → IProp GF := fun _ => iprop(True))
@@ -314,7 +316,7 @@ theorem boot_storageRMP_of_poolPreH
       dghostVar γbe (DFrac.own (1 : Qp).half.half) (bkKey bk) ⊢ |={⊤}=>
     ∃ γp : WTNames,
       □ (∀ E : apply.AEnv GF, ⌜E.γbe = γbe⌝ -∗ srvWTPool E γp) ∗ srvWTAt γp.cnt (W64 0) ∗
-      dghostVar γp.reg (DFrac.own 1) (none : Option GName) ∗ srvWTStockInv γp.cnt bk ∗
+      srvWTReg γp ∗ srvWTStockInv γp.cnt bk ∗
       (mvcc.rbUpdAllFor bk.γB Pr ={⊤}=∗
         mvcc.prStamp bk.gx Pr ∗ mvcc.api.mvccStorageForPre bk (Pk bk.γB) L c u D ∗ apply.bkRT bk ∗ apply.bkRT bk) ∗
       isBackendS bk.γB bk.P (mvcc.api.mvccW bk.gx) (Pk bk.γB) (Pkh bk.γB) iprop(True) bk.be Pr Hk ∗
@@ -350,7 +352,12 @@ theorem boot_storageRMP_of_poolPreH
     iexists bk
     iframe Hq HwN
     isplitr; · ipureintro; rfl
-    iunfold apply.bkRT; iframe HrtM HoM
+    isplitl [HrtM HoM]
+    · iunfold apply.bkRT; iframe HrtM HoM
+    iunfold srvWTBk
+    isplitr
+    · iexists _, _, _; iexact HnB
+    ipureintro; exact hmeta
   have hd0 : d0 = bk := srvBkTie_inj d0 bk Hd0.symm
   subst hd0
   ihave #Hsup := wbSupply_of_stock E₂ γp d0 $$ [$HpoolW $Hstock]
@@ -453,7 +460,8 @@ theorem bootRestartG.okRKPreH [HasExt reflectExt] [go_etcd_io.etcd.server.v3.sto
       wal.restartOkL cfg id cid bw.w' h σ Hs ∗ (∃ qp, walAreaHeld h.toWalA qp) ∗
       snap.isSnapshotter bs.ss' (config.snapDirOf cfg.DataDir') ∗
       bootRaftBuiltR cfg id σ cs bv ∗ memStorRegAuth M ∗
-      bootClusterDoneR bc.cl' d.be cid (restModelAt (W64 0) γ.boot (min (uint.nat i) γ.boot.length) A).mem U ∗
+      bootClusterDoneR bc.cl' d.be cid (restModelAt (W64 0) γ.boot (min (uint.nat i) γ.boot.length) A).mem U
+        (restModelAt (W64 0) γ.boot (min (uint.nat i) γ.boot.length) A).bk ∗
       bootBackendRowsRAtXQS cfg bk gBoot TM γA q cil d γ.cl σ.hs.Term' (bootPathRow cfg d.γB.db (some i0)) Lk true ∗
       monoNatLbOwn gBoot 0 ∗
       bootPoolPreH d.γB d.P (fun _ => mvcc.api.mvccW d.gx)
@@ -479,8 +487,10 @@ theorem bootRestartG.okRKPreH [HasExt reflectExt] [go_etcd_io.etcd.server.v3.sto
     Hpool, HpreW, Hsnapshot, HgateL, %Hdirs⟩
   iunfold bootClusterDoneR at Hcl
   iNamed Hcl
+  icases Hmem with ⟨Hmem, Hvt⟩
   ihave ⟨Hmem, #Hmembers⟩ := hRows bc.cl' cid _ _ dir hsort (restModelAt_memIdsOk _ _ _ _) hdir $$ [Hmem]
   · iframe Hmem; iframe #
+  icombine Hmem Hvt as Hmem
   ihave #Hrcd : srvClusterDir (GF := GF) bc.cl' dir $$ []
   · iunfold srvClusterDir; iexists _; iframe Hrcu; ipureintro; exact hU
   iunfold bootRaftBuiltR at Hr

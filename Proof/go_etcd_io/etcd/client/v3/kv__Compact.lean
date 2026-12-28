@@ -27,13 +27,13 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
 /-- `kv.Compact` preserves the reply view chosen for the retry client's call. -/
-theorem kv.Compact.wp_proofGenericFor (fwd : Bool)
+theorem kv.Compact.wp_proofGenericEFor (fwd : Bool)
     (wp_OpCompact : OpCompact.spec (GF := GF) (hG := hG))
     (wp_toRequest : CompactOp.toRequest.spec (GF := GF) (hG := hG))
     (wp_retry_Compact : retryKVClient.Compact.specFor (GF := GF) (hG := hG) fwd)
     (wp_ContextError : ContextError.spec (GF := GF) (hG := hG)) :
-    kv.Compact.specGFor (GF := GF) (hG := hG) fwd := by
-  intro api conn addr ci om cd rev Sc Qc
+    kv.Compact.specGEFor (GF := GF) (hG := hG) fwd := by
+  intro api conn addr ci om cd rev Sc Qc Ψc
   wp_start as ⟨Hlt, #Hobj, #Hom, #Hctx, #Hce, #Hrpc, #Hpre⟩
   iunfold kvObjAtC at Hobj
   icases Hobj with ⟨%rkv, %sl, #Hremote, #Hrkv, #Hconn, #Hcopts, #Hco⟩
@@ -45,12 +45,12 @@ theorem kv.Compact.wp_proofGenericFor (fwd : Bool)
   obtain ⟨hrv, hph, hun⟩ := Hrq
   simp only at hrv hph
   ihave Hrun : reqPre conn go!"/etcdserverpb.KV/Compact" addr vs
-      (attemptPre conn om Sc ⟨req.Revision', req.Physical'⟩ Qc) $$ []
+      (attemptPre conn om Sc ⟨req.Revision', req.Physical'⟩ Qc Ψc) $$ []
   · iapply reqPre_box
     rw [hrv, hph]
     iexact Hpre
-  wp_apply wp_retry_Compact rkv conn addr Sc Qc ci om cd p req sl vs $$ [Hlt Hreq Hrun]
-    as %resp %err ⟨Hlt, -, Hres⟩
+  wp_apply wp_retry_Compact rkv conn addr Sc Qc ci om cd p req sl vs Ψc $$ [Hlt Hreq Hrun]
+    as %resp %err ⟨Hlt, -, Hres, Heo⟩
   · iframe #
     iframe
     ipureintro; exact hun
@@ -60,6 +60,8 @@ theorem kv.Compact.wp_proofGenericFor (fwd : Bool)
     wp_auto
     iapply HΦ
     iframe Hlt
+    isplitr
+    · iintro %h; exact absurd rfl h
     unfold compactCallOutFor
     ileft
     isplitr
@@ -70,17 +72,38 @@ theorem kv.Compact.wp_proofGenericFor (fwd : Bool)
     | nil => exact absurd rfl Hne
     | ok ei =>
       wp_auto
-      ihave ⟨%mC, #HmC⟩ := go_etcd_io.etcd.cache.v3.statusErrOk_descIs _ $$ Hse
-      wp_apply wp_ContextError ci cd (GoInterface.ok ei) mC $$ [$Hse $HmC] as %err' ⟨%Herr', #Hse', #Hclw, -⟩
+      ihave Heo1 := Heo $$ %(by simp)
+      iunfold ifcErrOutA at Heo1
+      icases Heo1 with ⟨%d, #Hd, Heo1⟩
+      wp_apply wp_ContextError ci cd (GoInterface.ok ei) d $$ [$Hse $Hd] as %err' ⟨%Herr', #Hse', #Hclw, #Hd', -⟩
       · iframe #; ipureintro; exact fun _ => Hce'
       ihave #Hcl' := Hclw $$ Hcl
       iapply HΦ
       iframe Hlt
+      isplitl [Heo1]
+      · iintro -
+        icases Hd' with (Hd' | #hctx)
+        · icases Hd' with (%hd | #Hd2)
+          · exact absurd hd (by simp)
+          ileft
+          iapply (ifcErrOutA_intro _ _ _ _ d) $$ Hd2 Heo1
+        · iright
+          iexact hctx
       unfold compactCallOutFor
       iright
       iframe #
       ipureintro
       exact ⟨(Herr'.2 (by simp)).1, (Herr'.2 (by simp)).2, rfl⟩
+
+/-- `kv.Compact.wp_proofGenericEFor` at no error outcome. -/
+theorem kv.Compact.wp_proofGenericFor (fwd : Bool)
+    (wp_OpCompact : OpCompact.spec (GF := GF) (hG := hG))
+    (wp_toRequest : CompactOp.toRequest.spec (GF := GF) (hG := hG))
+    (wp_retry_Compact : retryKVClient.Compact.specFor (GF := GF) (hG := hG) fwd)
+    (wp_ContextError : ContextError.spec (GF := GF) (hG := hG)) :
+    kv.Compact.specGFor (GF := GF) (hG := hG) fwd :=
+  kv.Compact.specGFor_of fwd (kv.Compact.wp_proofGenericEFor fwd wp_OpCompact wp_toRequest wp_retry_Compact
+    wp_ContextError)
 
 /-- `kv.Compact` for any spec registered for `Compact` (`kv.Compact.specG`): `OpCompact`, its
 request, the retry client's `Compact` at the spec, the error through `ContextError`. -/

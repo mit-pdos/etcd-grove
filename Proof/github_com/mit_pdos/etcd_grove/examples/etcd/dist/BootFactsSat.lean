@@ -38,7 +38,7 @@ token provider, no workload. -/
 def satD : Deployment where
   members := [⟨etcd_putget_dist.name, peerA, clientA, false, go!""⟩]
   token := etcd_putget_dist.name
-  cfg := ⟨go!"", W64 0, W64 1, W64 1, false, W64 0, W64 0, false⟩
+  cfg := ⟨go!"", W64 0, W64 1, W64 1, false, W64 0, W64 0, false, W64 0⟩
   workloads := []
   nodes := []
 
@@ -48,10 +48,10 @@ theorem satD_ids : satD.ids = [pgId] := by
 
 /-- **The deployment passes Go's check.** -/
 theorem satD_wf : satD.WellFormed := by
-  refine ⟨⟨satD.members, satD.token, ⟨.off, 1, 1, false⟩, [], []⟩, ⟨rfl, rfl, ?_, List.Forall₂.nil, rfl⟩, ?_⟩
+  refine ⟨⟨satD.members, satD.token, ⟨.off, 1, 1, false, 0⟩, [], []⟩, ⟨rfl, rfl, ?_, List.Forall₂.nil, rfl⟩, ?_⟩
   · unfold typed.ServerCfg.Encodes satD; decide
-  · have e : typed.Deployment.ids ⟨satD.members, satD.token, ⟨.off, 1, 1, false⟩, [], []⟩ = [pgId] := satD_ids
-    have ha : typed.Deployment.addrs ⟨satD.members, satD.token, ⟨.off, 1, 1, false⟩, [], []⟩ =
+  · have e : typed.Deployment.ids ⟨satD.members, satD.token, ⟨.off, 1, 1, false, 0⟩, [], []⟩ = [pgId] := satD_ids
+    have ha : typed.Deployment.addrs ⟨satD.members, satD.token, ⟨.off, 1, 1, false, 0⟩, [], []⟩ =
         [peerA, clientA] := rfl
     unfold typed.Deployment.WellFormed leaseIdsApart typed.maxMembers typed.maxLen typed.maxNameLen
     rw [e, ha]
@@ -71,7 +71,7 @@ theorem satD_wf : satD.WellFormed := by
       unfold pgId; decide +kernel
     · show satD.token ≠ []
       decide +kernel
-    · show typed.ServerCfg.Supported ⟨.off, 1, 1, false⟩
+    · show typed.ServerCfg.Supported ⟨.off, 1, 1, false, 0⟩
       decide
     · show typed.Compatible []
       decide

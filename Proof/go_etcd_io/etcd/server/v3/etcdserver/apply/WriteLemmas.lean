@@ -284,6 +284,21 @@ theorem wSt_ne_false (γs : srvApi.KVSNames) {q q' : Qp} (l l' : mvcc.Log) (c c'
   simp only [Prod.mk.injEq] at this
   exact h this.1
 
+/-- **`mPostF` at the backend with the reader token back** (#89 step 3 P2, the alarm writes'
+post: the no-lock fact `φ` on the `Pre` side), from the split's pieces. -/
+theorem mPostWF_backend (E : AEnv GF) (a : GoInterface) (log : mvcc.Log) (Pre Post : IProp GF)
+    (φ : Prop) (B : mvcc.KBReal) (cr : Int) :
+    srvApi.wStQ E.γs E.stq log cr ∗ E.BkTie B ∗ kvRest E log B ∗ (Post ∨ (Pre ∗ ⌜φ⌝)) ∗ bkRT B ⊢
+      mPostF E .backend a log Pre Post φ ∗ bkRTOf E := by
+  iintro ⟨Hw, Htie, Hr, HPP, Hrt⟩
+  icases bkRTOf_intro E B $$ [$Htie $Hrt] with ⟨Htie, Hrt⟩
+  isplitr [Hrt]
+  · iapply mPostF_backend
+    iframe HPP
+    iapply kvOwn_of_split E log B cr
+    iframe Hw Htie Hr
+  · iexact Hrt
+
 /-- **`mPostW` at the backend**, from the split's pieces, the caller's outcome and the reader
 token back. -/
 theorem mPostW_backend (E : AEnv GF) (a : GoInterface) (log : mvcc.Log) (Pre Post : IProp GF)
@@ -446,9 +461,10 @@ theorem mPreRestAt_quota (E : AEnv GF) (Ch : KChan GF) (c : Chain) (rq : IRRMode
   mPreRestAt_mono E Ch _ c rq log T Pre Q Post (fun oc h => chainStep_quota_inner c rq log oc h)
 
 theorem mPreRestAt_capped (E : AEnv GF) (Ch : KChan GF) (c : Chain) (rq : IRRModel) (log : mvcc.Log)
-    (T : List w64) {X : Outcome → Prop} (Pre Q Post : IProp GF) (hk : cappedRejects (dispatchKind rq) = false) :
+    (T : List w64) {X : Outcome → Prop} (Pre Q Post : IProp GF) (hk : cappedRejects (dispatchKind rq) = false)
+    (hq : rqTxnFits rq → cappedRejectsRq rq = false) :
     mPreRestAt E Ch (.capped c) rq log T X Pre Q Post ⊢ mPreRestAt E Ch c rq log T X Pre Q Post :=
-  mPreRestAt_mono E Ch _ c rq log T Pre Q Post (fun oc h => chainStep_capped_inner c rq log oc hk h)
+  mPreRestAt_mono E Ch _ c rq log T Pre Q Post (fun oc h => chainStep_capped_inner c rq log oc hk hq h)
 
 /-- **`mPreK` without the chain's resources** (d6 round (B) B1, 2026-12-08: `mPreRest` with the KV writer's
 contract), for `deletePre` and `revokePre`. -/
@@ -532,9 +548,10 @@ theorem mPreRestK_quota (E : AEnv GF) (Ch : KChan GF) (c : Chain) (rq : IRRModel
   mPreRestK_mono E Ch _ c rq log Pre Q Post (fun oc h => chainStep_quota_inner c rq log oc h)
 
 theorem mPreRestK_capped (E : AEnv GF) (Ch : KChan GF) (c : Chain) (rq : IRRModel) (log : mvcc.Log)
-    {X : Outcome → Prop} (Pre Q Post : IProp GF) (hk : cappedRejects (dispatchKind rq) = false) :
+    {X : Outcome → Prop} (Pre Q Post : IProp GF) (hk : cappedRejects (dispatchKind rq) = false)
+    (hq : rqTxnFits rq → cappedRejectsRq rq = false) :
     mPreRestK E Ch (.capped c) rq log X Pre Q Post ⊢ mPreRestK E Ch c rq log X Pre Q Post :=
-  mPreRestK_mono E Ch _ c rq log Pre Q Post (fun oc h => chainStep_capped_inner c rq log oc hk h)
+  mPreRestK_mono E Ch _ c rq log Pre Q Post (fun oc h => chainStep_capped_inner c rq log oc hk hq h)
 
 /-- The auth store's reader resource and the lease owner's resource of `mPreRestK`, lent out (`mPreRest_lend`). -/
 theorem mPreRestK_lend (E : AEnv GF) (Ch : KChan GF) (c : Chain) (rq : IRRModel) (log : mvcc.Log)
@@ -731,15 +748,18 @@ theorem txnPre_of_mPre (E : AEnv GF) (Ch : KChan GF) (c : Chain) (a : GoInterfac
     (log : mvcc.Log) (Pre Q Post : IProp GF) (T0 : List w64)
     (hw : E.lg = true → winTgt E.win rq log T0) (hn : E.lg = false → E.win = none) (hnd : txn.txnKeysNodup t)
     (h : rq.txn = some t ∧ dispatchKind rq = .txn ∧ txn.TxnPreA log t ∧ putOk log ∧
-      t.putsLe etcdKeyMax) :
-    certPre E c rq log ∗ txn.txnRequestIs r t ∗ mPreKL E Ch c a info rq log E.lg T0 (fun _ => True) Pre Q Post ∗ ltHalf E T0 ⊢
+      t.putsLe etcdKeyMax) (tw : txn.TxnModelW) (htw : rq.txnW = some tw) :
+    certPre E c rq log ∗ txn.txnRequestIs r t ∗ txn.txnRequestIsW r tw ∗
+      mPreKL E Ch c a info rq log E.lg T0 (fun _ => True) Pre Q Post ∗ ltHalf E T0 ⊢
       txnPre E Ch c a info r rq t log Pre Q Post ∗ ltHalf E T0 := by
-  iintro ⟨#Hcp, #Hr, Hm, HT⟩
+  iintro ⟨#Hcp, #Hr, #Hrw, Hm, HT⟩
   ihave ⟨%T, %HL, Hm, HT⟩ := mPreKL_at_ltHalf E Ch c a info rq log T0 Pre Q Post $$ [$Hm $HT]
   iframe HT
   iunfold txnPre
   isplitr; · ipureintro; exact h
   iframe Hr
+  isplitr
+  · iexists tw; iframe Hrw; ipureintro; exact htw
   iexists T
   isplitr
   · ipureintro
@@ -1172,7 +1192,7 @@ theorem kvOwnPreC_mPreV (v3 : Bool) (E : AEnv GF) (c : Chain) (a : GoInterface)
     (info : go_etcd_io.etcd.server.v3.auth.AuthInfo) (rq : IRRModel) (log : mvcc.Log) (rs : RestM)
     (Pre Q Post : IProp GF) :
     kvOwnPreC v3 E rq log rs Pre Q Post bkRd ∗ chainRes c a info ⊢
-      mPreV v3 E c a info log Pre Q Post (clusterCl E rq rs Q Post) := by
+      mPreV v3 E c a info log Pre Q Post (restWrCl E rq rs Q Post) := by
   iintro ⟨H, Hres⟩
   iunfold kvOwnPreC at H
   icases H with ⟨Hw, Hll, Hrd, %B, Hbk, Htk, Hhk, Htie, Hwt, Hrt, Hc⟩
@@ -1199,11 +1219,11 @@ theorem mPreV_CL (v3 : Bool) (E : AEnv GF) (c : Chain) (a : GoInterface)
     iintro Hc
     iapply (h rfl B) $$ Hc
 
-/-- I-L. Neither cluster field set: not a cluster save. -/
-theorem not_clusterRq (rq : IRRModel) (h1 : rq.clusterVersionSet = none) (h2 : rq.clusterMemberAttrSet = none) :
-    ¬ clusterRq rq := by
-  unfold clusterRq
-  rintro (h | h) <;> simp only [dispatchKind, ite_eq_iff', reduceCtorEq, and_false, false_or, or_false] at h <;>
+/-- I-L. Neither cluster field set, nor the alarm one: not a rest-bucket write. -/
+theorem not_restWrRq (rq : IRRModel) (h1 : rq.clusterVersionSet = none) (h2 : rq.clusterMemberAttrSet = none)
+    (h3 : rq.alarm = none) : ¬ restWrRq rq := by
+  unfold restWrRq
+  rintro (h | h | h) <;> simp only [dispatchKind, ite_eq_iff', reduceCtorEq, and_false, false_or, or_false] at h <;>
     simp_all
 
 end lemmas

@@ -22,6 +22,7 @@ public import SpecPlan.Spec.PkgInit.github_com.Masterminds.semver.v3
 public import SpecPlan.Spec.PkgInit.go_etcd_io.etcd.server.v3.etcdserver.api.membership
 public import SpecPlan.Spec.PkgInit.go_etcd_io.etcd.server.v3.etcdserver.version
 public import SpecPlan.Spec.PkgInit.go_etcd_io.etcd.api.v3.version
+public import SpecPlan.Spec.PkgInit.go_etcd_io.etcd.server.v3.storage.wal
 
 @[expose] public section
 noncomputable section

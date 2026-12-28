@@ -10,6 +10,8 @@ module
 
 public import Proof.go_etcd_io.etcd.client.v3.Results
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.KVAnsNR
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.NoSpaceDesc
+public import Proof.go_etcd_io.etcd.client.v3.NoSpaceSpecOn
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.UnaryHandlerNR
 
 @[expose] public section
@@ -67,7 +69,8 @@ theorem range_end_to_endNR [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
               (⌜ρ.kv.au = true⌝ → rangeAuthed (srvTLSId s) E γr c na tok o)) ∨
           (⌜resp = null ∧ err ≠ GoInterface.nil⌝ ∗
             srvRdCall s E γr c ∗ idCred ρ.ids 1 ∗ srvLeadTimeReader s ∗
-            rangeErrDesc E γr c F o (rangeDepQM ρ.kv.au γr.kv d) (fun _ => iprop(True)) err)) ∗
+            rangeErrDesc E γr c F o (rangeDepQM ρ.kv.au γr.kv d)
+              (fun m => iprop(⌜m ≠ go_etcd_io.etcd.cache.v3.noSpaceDesc⌝)) err)) ∗
         errNR err ∗ go_etcd_io.etcd.cache.v3.srvErrOk err }} := by
   iintro %Φ ⟨#Pv, #Ps, %Hany, #Hsrv, #Hsrd, #Hlb, #Hat, Hc, Hc0, #HF, #Hna, #Hr, #HrC, Hdep, %Hpre, #HtokC, #Hpin, #Hcca⟩ HΦ
   ihave #HKV := raftKV_of_serverNR EtcdServer.wp_Put EtcdServer.wp_DeleteRange EtcdServer.wp_Range
@@ -124,7 +127,8 @@ theorem range_end_to_endNR [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
     · iPkgInit
     iapply rangeErrDesc_mono _ _ _ _ _ _ (permDescOf e)
     isplitl []
-    · iintro !> %m -; itrivial
+    · -- (#89) never the no-space one: a read's error is not `ErrNoSpace`
+      iapply permDescOf_ne_noSpace _ _ _ _ _ _ e $$ Pm Pa Pe HrO
     iapply rangeErrDesc_of_grpcErrOut _ _ _ _ _ _ e err Hne $$ Pc Pm Pa Pe HrO Hgo'
 
 end endToEnd
@@ -156,7 +160,7 @@ theorem etcd_rangeHandlerNR [ExtSemantics clockExt] [ClockSemOk] [HasExt clockEx
         kvWlIsM ρ.kv.au ρ.kv wl ∗
         (srvCfgFieldAddr s go!"ClientCertAuthEnabled" ↦□ false : IProp GF) ⊢
       grpcHandlerNRMd (p @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.kvServer.ty @!!
-      go!"Range") (etcdRunSlot s E γr) (etcdRangeSpecM ρ.kv.au (srvTLSId s) E γr cid mid) := by
+      go!"Range") (etcdRunSlot s E γr) (neverNoSpace (etcdRangeSpecM ρ.kv.au (srvTLSId s) E γr cid mid)) := by
   iintro ⟨#Pv, #Ps, %Hany, #Hsrv, #Hsrd, #Hlb, #Hat, #HNR, #Hpin, #Hcca⟩
   ihave %hEon := isServerReqM_authOn _ s E ρ $$ Hsrv
   unfold grpcHandlerNRMd
@@ -170,7 +174,7 @@ theorem etcd_rangeHandlerNR [ExtSemantics clockExt] [ClockSemOk] [HasExt clockEx
   ihave #HtokC0 := auth.ctxToken_of_ctxInMD ci md $$ Hmd
   ihave #HtokC : iprop(□ (⌜ρ.kv.au = true⌝ → auth.ctxToken (GoInterface.ok ci) (auth.mdTokenOf md))) $$ []
   · iintro !> -; iexact HtokC0
-  iunfold etcdRangeSpecM, etcdRangeSpecMW at Hspec
+  iunfold neverNoSpace, etcdRangeSpecM, etcdRangeSpecMW at Hspec
   icases Hspec with ⟨%c, %F, %Q, %na, #Hc0, #HF, #Hna, Hdq, HΨc, #HΨo, HΨr, Hk⟩
   ihave ⟨%d, Hdep, %Hdp, %Hdd⟩ : iprop(∃ d : v3rpc.KVDep GF, v3rpc.kvDepOwn ρ γr d ∗
       ⌜v3rpc.kvDepPre d (.range o)⌝ ∗
@@ -196,7 +200,8 @@ theorem etcd_rangeHandlerNR [ExtSemantics clockExt] [ClockSemOk] [HasExt clockEx
   ihave #Hst := startTimeOk_of_grpcRunCtx ci $$ Hrc
   ihave Hu := HNR
   imod Hu with Hid
-  imod (v3rpc.kvDepOwnM_of_dep ρ.kv.au s E ρ γr (auth.mdTokenOf md) d) $$ Hdep with Hdep
+  imod (v3rpc.kvDepOwnM_of_dep ρ.kv.au s E ρ γr (auth.mdTokenOf md) d
+    (Or.inr (fun o' Q' h => by rcases Hdd with ⟨h', -⟩ | h' <;> rw [h'] at h <;> cases h))) $$ Hdep with Hdep
   iapply wp_fupd
   iapply (v3rpc.range_end_to_endNR p s E ρ γr wl c cid mid n (GoInterface.ok ci) (auth.mdTokenOf md) r o F d na hau) $$
     [Hlt Hsr Hlg Hrd Hard Hid Hdep]
@@ -234,7 +239,7 @@ theorem etcd_rangeHandlerNR [ExtSemantics clockExt] [ClockSemOk] [HasExt clockEx
       iexists e.desc
       iframe Hdesc
       iintro -
-      iapply HΨa $$ %_ %(v3rpc.checkErr_descNever e)
+      iapply HΨa $$ %_ %(v3rpc.checkErr_descNever e) %(v3rpc.checkErr_desc_ne_noSpace e)
     iapply HΨ
     iframe Hed HSe Hnr
     isplitl [Hlt Hcr]
@@ -304,7 +309,7 @@ theorem etcd_rangeHandlerNR [ExtSemantics clockExt] [ClockSemOk] [HasExt clockEx
         exact ⟨Hlog.2.1, Hlog.2.2.1, rfl, rfl, rfl, Hx.1, rfl, Hsel, Hlog.2.2.2.2⟩
     · ihave #Hcore := srvKVCoreM_of_readM ρ.kv.au s E γr $$ Hsrd
       iunfold rangeErrDesc at HrD
-      icases HrD with ⟨%md', #Hmd', Hfu, Hcp, %Hkv, #Wm⟩
+      icases HrD with ⟨%md', #Hmd', Hfu, Hcp, %Hkv, %Wm⟩
       imod rangeErrReply_of_errAt ρ.kv.au E γr c F o d Q _ _ Hdd hEon $$ Hcore Hfu with Hfu
       imod rangeErrReply_of_errAt ρ.kv.au E γr c F o d Q _ _ Hdd hEon $$ Hcore Hcp with Hcp
       imodintro
@@ -314,12 +319,15 @@ theorem etcd_rangeHandlerNR [ExtSemantics clockExt] [ClockSemOk] [HasExt clockEx
         iframe Hmd'
         iintro %Hm
         -- (#101 item 6) the denial's or a refusal's description, with what it says (`v3rpc.rangeRefusedD`)
-        by_cases hnew : md' ∈ go_etcd_io.etcd.cache.v3.permissionDeniedDesc :: go_etcd_io.etcd.cache.v3.refusalDescs
-        · have hall : ∀ x ∈ go_etcd_io.etcd.cache.v3.permissionDeniedDesc :: go_etcd_io.etcd.cache.v3.refusalDescs,
+        by_cases hnew : md' ∈ go_etcd_io.etcd.cache.v3.noSpaceDesc :: go_etcd_io.etcd.cache.v3.permissionDeniedDesc ::
+            go_etcd_io.etcd.cache.v3.refusalDescs
+        · have hall : ∀ x ∈ go_etcd_io.etcd.cache.v3.noSpaceDesc :: go_etcd_io.etcd.cache.v3.permissionDeniedDesc ::
+            go_etcd_io.etcd.cache.v3.refusalDescs,
               x ≠ go_etcd_io.etcd.cache.v3.futureRevDesc ∧ x ≠ go_etcd_io.etcd.cache.v3.compactedDesc ∧
                 x ∉ go_etcd_io.etcd.cache.v3.kvRefusalDescs := by decide
-          iapply HΨo $$ %md' %(hall md' hnew).1 %(hall md' hnew).2.1 %(hall md' hnew).2.2
-          iintro %ha; rw [hau] at ha; cases ha
+          ihave HΨn := HΨo $$ %md' %(hall md' hnew).1 %(hall md' hnew).2.1 %(hall md' hnew).2.2 []
+          · iintro %ha; rw [hau] at ha; cases ha
+          iapply HΨn $$ %Wm
         have hm := handlerDescs_cases Hm.2 hnew
         rcases hm with hm | hm | hm | hm | hm | hm
         rotate_left 2
@@ -333,14 +341,12 @@ theorem etcd_rangeHandlerNR [ExtSemantics clockExt] [ClockSemOk] [HasExt clockEx
           · exact absurd hm Hfu
           icases HΨr with ⟨HΨf, -⟩
           rw [hm]
-          iapply HΨf
-          iexact Hfu
+          iapply HΨf $$ Hfu %(by decide)
         · icases Hcp with (%Hcp | Hcp)
           · exact absurd hm Hcp
           icases HΨr with ⟨-, HΨp⟩
           rw [hm]
-          iapply HΨp
-          iexact Hcp
+          iapply HΨp $$ Hcp %(by decide)
       iapply HΨ
       iframe Hed HSe Hnr
       isplitl [Hlt Hcr]
@@ -474,7 +480,7 @@ theorem etcd_rangeRunNRM [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] 
         (srvCfgFieldAddr s go!"ClientCertAuthEnabled" ↦□ false : IProp GF) ⊢
       □ grpcRunNRMd (Req := pbRangeRequest) (Rep := pbRangeResponse) (@! etcdserverpb._KV_Range_Handler)
           (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaKVServer.ty) #q)
-          [il, im, iu] (etcdRangeSpecM ρ.kv.au (srvTLSId s) E γr cid mid) := by
+          [il, im, iu] (neverNoSpace (etcdRangeSpecM ρ.kv.au (srvTLSId s) E γr cid mid)) := by
   iintro ⟨#Pv, #Ps, %Hany, #Hsrv, #Hsrd, #Hlb, #Hat, #HNR, #Hq, #Hil, #Him, #Hiu, #Hb, #Hrp, #Hpin, #Hcca⟩
   ihave #Hr := etcd_rangeHandlerNR p s E ρ γr wl cid mid n hau $$ []
   · iframe #; ipureintro; exact Hany
@@ -484,7 +490,7 @@ theorem etcd_rangeRunNRM [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] 
         iapply (etcdRunSlot_split s E γr).2; iframe)
     (by unfold v3rpc.quotaRd; iintro ⟨H, Hb⟩
         ihave ⟨HK, Hl⟩ := (etcdRunSlot_split s E γr).1 $$ H; iframe) $$ Hr
-  ihave #Hqr := quotaKV_promotedHandlerNRMd (etcdRangeSpecM ρ.kv.au (srvTLSId s) E γr cid mid) q s
+  ihave #Hqr := quotaKV_promotedHandlerNRMd (neverNoSpace (etcdRangeSpecM ρ.kv.au (srvTLSId s) E γr cid mid)) q s
     ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.kvServer.ty, #p⟩
     iprop(etcdKVSlot s E γr ∗ v3rpc.quotaRd s) go!"Range" inferInstance $$ [Hq Hr1]
   · iframe #
@@ -494,7 +500,7 @@ theorem etcd_rangeRunNRM [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] 
     iframe #
   ihave #Ppb : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb $$ []
   · iPkgInit
-  ihave #Hmr := etcd_rangeMethodNRMd q _ _ _ (etcdRangeSpecM ρ.kv.au (srvTLSId s) E γr cid mid)
+  ihave #Hmr := etcd_rangeMethodNRMd q _ _ _ (neverNoSpace (etcdRangeSpecM ρ.kv.au (srvTLSId s) E γr cid mid))
     $$ [Hqr' Ppb Hics]
   · iframe #
   ihave #Hmr' := etcd_runNR_of_slot (@! etcdserverpb._KV_Range_Handler)
@@ -527,7 +533,7 @@ theorem etcd_rangeRunNRV [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] 
         (srvCfgFieldAddr s go!"ClientCertAuthEnabled" ↦□ false : IProp GF) ⊢
       □ grpcRunNRMd (Req := pbRangeRequest) (Rep := pbRangeResponse) (@! etcdserverpb._KV_Range_Handler)
           (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaKVServer.ty) #q)
-          [il, im, iu] (etcdRangeSpecVF (GF := GF) γk fl) := by
+          [il, im, iu] (neverNoSpace (etcdRangeSpecVF (GF := GF) γk fl)) := by
   iintro ⟨#Hfl, H⟩
   ihave #Hm := etcd_rangeRunNRM p q s E ρ γr wl cid mid n il im iu hau HL $$ H
   imodintro
@@ -536,7 +542,7 @@ theorem etcd_rangeRunNRV [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] 
   iunfold grpcSpecAt at HSpec
   icases HSpec with ⟨%md, #Hmd, Hspec⟩
   ihave ⟨%k, Hk, Hspec⟩ : iprop(∃ n : Nat, (⌜n = 0⌝ ∨ fl n) ∗ etcdRangeSpecV γk md m
-      (fun r => iprop(⌜(n : Int) ≤ sint.Z r.hdr.revision + 1⌝ -∗ Φ r)) Ψe) $$ [Hspec]
+      (fun r => iprop(⌜(n : Int) ≤ sint.Z r.hdr.revision + 1⌝ -∗ Φ r)) (butNoSpace Ψe)) $$ [Hspec]
   · iExactEq Hspec; rfl
   iapply wp_notCrashed_acc _ _ rfl
   iintro Hnc
@@ -549,9 +555,9 @@ theorem etcd_rangeRunNRV [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] 
     · iunfold rangeFloorOk at Hfl
       iapply Hfl $$ Hk Hnc
   imod Hk with ⟨Hnc, %F, %hF, #HF⟩
-  imod (etcdRangeSpecV_MF ρ.kv.au (srvTLSId s) E γr cid mid γk hk hrb F md m Φ Ψe) $$ [Hspec] with Hspec
+  imod (etcdRangeSpecV_MF ρ.kv.au (srvTLSId s) E γr cid mid γk hk hrb F md m Φ (butNoSpace Ψe)) $$ [Hspec] with Hspec
   · iframe HF
-    iapply (etcdRangeSpecV_mono γk md m _ _ Ψe) $$ [] Hspec
+    iapply (etcdRangeSpecV_mono γk md m _ _ (butNoSpace Ψe)) $$ [] Hspec
     iintro %r Hr %hr
     iapply Hr
     ipureintro; omega
@@ -562,7 +568,8 @@ theorem etcd_rangeRunNRV [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] 
   iframe HT Hlc Hctx Hrc Hd Hch
   iunfold grpcSpecAt
   iexists md
-  iframe Hmd Hspec
+  iframe Hmd
+  iExactEq Hspec; rfl
 
 end proofs
 

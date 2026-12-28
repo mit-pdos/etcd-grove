@@ -153,7 +153,7 @@ theorem memberBootNM_ofK (γ : SrvRaft) (ps : List w64) (ctxs : List (List w8)) 
   ihave Hsp : ⌜ρ.rd.kv.lm = .revocable⌝ -∗ spRight ρ.rd.kv id $$ [Hsp]
   · iintro %h
     have hsp : spRight (GF := GF) ρ.rd.kv id = spRight γk id := by
-      obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hlt'⟩ := hcg
+      obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hlt', -⟩ := hcg
       unfold spRight; rw [hlt']
     rw [hsp]
     iapply Hsp
@@ -161,7 +161,7 @@ theorem memberBootNM_ofK (γ : SrvRaft) (ps : List w64) (ctxs : List (List w8)) 
   imodintro
   iexists ρ
   isplitr
-  · ipureintro; exact ⟨hst, hc0', hch', hlog', ⟨hst, hc0', hch', hlog', hrl', hcr'⟩, hcg, hgen'⟩
+  · ipureintro; exact ⟨hst, hc0', hch', hlog', ⟨hst, hc0', hch', hlog', hrl', hcr', hcg.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2⟩, hcg, hgen'⟩
   iunfold memberBootNM
   simp only [env₀]
   rw [hiss', hcnt, hraft, Hiss]

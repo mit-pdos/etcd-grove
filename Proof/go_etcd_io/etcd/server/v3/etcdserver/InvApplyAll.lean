@@ -22,6 +22,7 @@ the apply package, `snapshot` resets it), and a reader slot of `s.bemu` (`Backen
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvRead
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvAlarmRaise
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvRaftNode
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.NodeBridge
 public import Proof.go_etcd_io.raft.v3.InvMemstorage
@@ -147,6 +148,8 @@ def isServerApplyAll (s : Loc) (γr : ReadNames) : IProp GF :=
     (∃ (tr : GoInterface) (γn : NetNames GF) (lid : w64) (S TS : IProp GF),
       rnTransportAddr (srvRAddr s) ↦□ tr ∗ netTransport γn lid tr S TS ∗
       ⌜γn.N = srvNet γr.raft.raft⌝) ∗
+    -- (#89 piece F, 2026-12-24) the goroutine that raises the `NOSPACE` alarm (`applyEntryNormal`'s)
+    srvAlarmRaiseOk s ∗
     -- (2026-10-31, S1) the KV's start values (`NewServer.spec`'s), which the merged snapshot's
     -- image (`srvImage`'s) is of
     ⌜γr.kv.c0 = W64 0 ∧ γr.kv.log0 = [[], []]⌝)

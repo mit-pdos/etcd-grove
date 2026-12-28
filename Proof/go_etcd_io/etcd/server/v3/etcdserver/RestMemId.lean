@@ -63,7 +63,12 @@ theorem restAfter_memIdOk [GooseExts] (rq : apply.IRRModel) (v3 : Bool) (r : app
         have hi : memIdOk (r.mem.insert a.memberID (m.withAttrs a)) :=
           memIdOk_insert _ _ _ h (show (m.withAttrs a).id = a.memberID from h _ m hl)
         cases v3 <;> simpa [apply.RestM.putIn_mem] using hi
-    next => exact h
+    next => first
+      | exact (membersDecode_restAlarmOf _ _ _).2 h
+      | simpa [apply.restAlarmOf_mem] using h
+      | simpa [apply.restAlarmOf_mem, apply.restAlarmOf_lookup_ne _ _ _ go!"members" (by decide),
+          apply.restAlarmOf_lookup_ne _ _ _ go!"members_removed" (by decide),
+          apply.restAlarmOf_lookup_ne _ _ _ go!"cluster" (by decide)] using h
 
 theorem ccRest_memIdOk [GooseExts] (v3 : Bool) (m : ConfChangeM) (r : apply.RestM)
     (h : memIdOk r.mem) : memIdOk (ccRest v3 m r).mem := by
@@ -149,7 +154,12 @@ theorem restAfter_membersDecode [GooseExts] (rq : apply.IRRModel) (v3 : Bool) (r
             (apply.memberKey a.memberID) (apply.memberEnc (m.withAttrs a)))
           rw [← hid]
           exact membership.membersDecode_putMember _ _ h
-    next => exact h
+    next => first
+      | exact (membersDecode_restAlarmOf _ _ _).2 h
+      | simpa [apply.restAlarmOf_mem] using h
+      | simpa [apply.restAlarmOf_mem, apply.restAlarmOf_lookup_ne _ _ _ go!"members" (by decide),
+          apply.restAlarmOf_lookup_ne _ _ _ go!"members_removed" (by decide),
+          apply.restAlarmOf_lookup_ne _ _ _ go!"cluster" (by decide)] using h
 
 theorem ccRest_membersDecode [GooseExts] (v3 : Bool) (m : ConfChangeM) (r : apply.RestM)
     (h : membership.membersDecode r.bk) : membership.membersDecode (ccRest v3 m r).bk := by

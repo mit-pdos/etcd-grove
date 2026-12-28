@@ -54,11 +54,11 @@ def apply.bkToks (v3 : Bool) (E : AEnv GF) (Ch : apply.KChan GF) (c : apply.Chai
      else iprop(True)))
 
 /-- I-L. (D67 lead 24) **`bkToks` at the installed writer's cluster save**: for a backend `B` of the tie, its tokens
-and, with `v3`, the hook's run and the writer's one close (`clusterCl`, `writerCluster_pre`'s output as is). -/
+and, with `v3`, the hook's run and the writer's one close (`restWrCl`, `writerCluster_pre`'s output as is). -/
 def apply.bkToksC (v3 : Bool) (E : AEnv GF) (rq : IRRModel) (rs : apply.RestM) (Pre Q Post : IProp GF)
     (BLf : mvcc.KBReal → Loc → backend.RView → IProp GF := apply.noRd) : IProp GF :=
   iprop(∀ B : mvcc.KBReal, E.BkTie B -∗ E.BkTie B ∗ apply.bkWT B ∗ apply.bkRT B ∗
-    (if v3 then iprop(mvcc.api.hookRun (E.Pk B) E.f Pre Q (BLf B) ∗ apply.clusterCl E rq rs Q Post B)
+    (if v3 then iprop(mvcc.api.hookRun (E.Pk B) E.f Pre Q (BLf B) ∗ apply.restWrCl E rq rs Q Post B)
      else iprop(True)))
 
 /-- I-L. (D67 lead 24) The write's tokens: the installed writer's (`cc`) or the ordinary `bkToks`. -/
@@ -105,13 +105,13 @@ abbrev apply.Apply.specRec : Prop :=
       apply.applyKV E Ch ua x ∗ apply.certPreV v3 E x.chain rq x.log ∗
       ⌜apply.irrDecodeLe m.data rq ∧ apply.irrId rq = some id ∧ apply.rqOk E.lm x.log rq ∧
         apply.dispatchOk E.authOn rq ∧ (v3 = true → apply.cmpAdmit x.log rq) ∧
-        apply.restReqOk rq rs⌝ ∗
+        apply.restReqOk v3 rq rs ∧ apply.restAlarmOk rq v3 rs⌝ ∗
       ⌜(E.lg = true → v3 = true → apply.winTgt E.win rq x.log T) ∧ (E.lg = false → E.win = none)⌝ ∗
       □ (⌜v3 = true⌝ → apply.cmpPermRq E rq) ∗ □ (⌜v3 = true⌝ → apply.grantPermRq E rq) ∗
       apply.ltHalf E T ∗ apply.everOwn E U ∗ □ (⌜v3 = true⌝ → apply.grantFresh E rq U) ∗
       apply.revokeOwn E rq ∗ apply.applyTok E ∗
       srvApi.kvLogLb E.γs F ∗ E.FS ∗ (if v3 then apply.ciSplit E Pre else iprop(True)) ∗ ⌜apply.ccOk cc v3 E rq⌝ ∗
-      E.RO rs ∗ apply.claimHalf E cl ∗ apply.lrOwn E ∗ apply.lpWT E rq cl v3 ∗ apply.lpEv E rq cl T v3 Post ∗ apply.grantEv E rq cl T v3 }}
+      E.RO rs ∗ apply.claimHalf E cl ∗ apply.lrOwn E ∗ apply.lpWT E rq cl v3 ∗ apply.lpEv E rq cl T v3 Post ∗ apply.grantEv E x.chain rq cl T v3 }}
     (App (App (App (App (App (Val (@! go_etcd_io.etcd.server.v3.etcdserver.apply.Apply))
       (Val #lg)) (Val #e)) (Val #ua)) (Val #w)) (Val #v3))
   {{ (ar : Loc) (id' : w64), RET (PairV #ar #id'); apply.claimHalf E (apply.claimNext cl rq v3) ∗ apply.lrOwn E ∗ RD ∗ E.FS ∗ apply.applyTok E ∗ apply.bkRTOf E ∗
@@ -125,8 +125,10 @@ abbrev apply.Apply.specRec : Prop :=
             ∀ o skip, out = .dispatched o skip → apply.grantTTLMt E.mt rq v3 o t⌝ ∗ E.RO (apply.revokeRestA T rq v3 out
           (apply.grantRestA t rq v3 out (apply.restOut rq v3 out rs)))) ∗
         ⌜apply.grantOutOkA x.chain rq v3 T out⌝ ∗ apply.grantResA E rq out ar ∗
-        apply.revokeAnsRA E rq T out ar ∗
-        ⌜apply.applyStepCl cl rq v3 x x' out ∧ apply.applyFloorOk rq v3 F x.log out⌝ ∗
+        apply.opAnsRA E rq T rs out ar ∗
+        ⌜apply.applyStepCl cl rq v3 x x' out ∧
+          (∀ o sk, out = .dispatched o sk → apply.chainAfterAt rq v3 rs x.chain x'.chain) ∧
+          apply.applyFloorOk rq v3 F x.log out⌝ ∗
         apply.applyResultIs rq v3 x.log ar out ∗ apply.applyAuthRes E.authMode x.chain rq v3 out ∗
         (⌜out.waived = false⌝ ∨ G ot id) }}
 
@@ -240,7 +242,7 @@ theorem apply.Apply.spec_rec (hA : apply.Apply.spec (GF := GF) (hG := hG))
       iprop(apply.uberOwn E Ch p x.chain ∗ apply.kvOwnPreO cc v3 E Ch x.chain rq x.log T (fun _ => True) rs Pre Q Post cl apply.bkRd ∗ apply.applyTok E ∗ E.FS ∗
         (if v3 then apply.ciSplit E Pre else iprop(True)) ∗ E.RO rs ∗ apply.cmpOwn E x.crev Ch.loan ∗
         apply.ltHalf E T ∗ apply.everOwn E U ∗ apply.revokeOwn E rq ∗ apply.claimHalf E cl ∗ apply.lrOwn E ∗
-        apply.lpWT E rq cl v3 ∗ apply.lpEv E rq cl T v3 Post ∗ apply.grantEv E rq cl T v3)
+        apply.lpWT E rq cl v3 ∗ apply.lpEv E rq cl T v3 Post ∗ apply.grantEv E x.chain rq cl T v3)
       (fun sk ar => iprop(apply.claimHalf E (apply.claimNext cl rq v3) ∗ apply.lrOwn E ∗ apply.applyTok E ∗ apply.bkRTOf E ∗ E.FS ∗ ∃ (x' : apply.ApplyKV) (out : apply.ApplyOut),
         apply.uberOwn E Ch p x'.chain ∗ apply.kvOwn E x'.log ∗
         apply.cPost v3 Pre Post (apply.dispatchKind rq ≠ .leasePrimary ∧ apply.applyNoEff rq v3 x x' T rs out) ∗
@@ -251,8 +253,9 @@ theorem apply.Apply.spec_rec (hA : apply.Apply.spec (GF := GF) (hG := hG))
           (apply.grantRestA t rq v3 out (apply.restOut rq v3 out rs)))) ∗
         ⌜apply.grantOutOkA x.chain rq v3 T out⌝ ∗ apply.cmpOwn E x'.crev Ch.loan ∗
         ⌜apply.applyStepCl cl rq v3 x x' out ∧ (out = .rejected ∨ ∃ o, out = .dispatched o sk) ∧
+          (∀ o sk', out = .dispatched o sk' → apply.chainAfterAt rq v3 rs x.chain x'.chain) ∧
           apply.applyFloorOk rq v3 F x.log out⌝ ∗
-        apply.resTrace ar ∗ apply.grantResA E rq out ar ∗ apply.revokeAnsRA E rq T out ar ∗
+        apply.resTrace ar ∗ apply.grantResA E rq out ar ∗ apply.opAnsRA E rq T rs out ar ∗
         apply.applyResultIs rq v3 x.log ar out ∗
         apply.applyAuthRes E.authMode x.chain rq v3 out)))
       $$ [HRD HK Hown Hkp Htt HFS HSp HRO Hco HLt HEv Hrv Hcl Hlr Hlw Hle Hge] as %ar %id' ⟨HRD, %Hid', Hout⟩
@@ -289,7 +292,7 @@ theorem apply.Apply.spec_rec (hA : apply.Apply.spec (GF := GF) (hG := hG))
     isplitl [Hown Hkv Hco]
     · iunfold apply.applyKV; iexists p; iframe Hown Hkv Hco; ipureintro; rfl
     isplitr
-    · ipureintro; exact ⟨Hst.1, Hst.2.2⟩
+    · ipureintro; exact ⟨Hst.1, Hst.2.2.1, Hst.2.2.2⟩
     icases Hwv with (%Hsk | HG)
     · ileft; ipureintro
       rcases Hst.2.1 with h | ⟨o, h⟩ <;> subst h <;> simp [apply.ApplyOut.waived, Hsk]
@@ -308,7 +311,7 @@ theorem apply.Apply.spec_rec (hA : apply.Apply.spec (GF := GF) (hG := hG))
     · ipureintro; rfl
     iexists x, .skipped
     simp only [apply.applyResultIs, apply.restOut, apply.grantIdsA, apply.grantRestA,
-      apply.grantOutOkA, apply.grantResA, apply.revokeIdsA, apply.revokeRestA, apply.revokeAnsRA]
+      apply.grantOutOkA, apply.grantResA, apply.revokeIdsA, apply.revokeRestA, apply.opAnsRA]
     iframe HLt HEv Hrv
     isplitl [Hown Hkv Hco]
     · iunfold apply.applyKV; iexists p; iframe Hown Hkv Hco; ipureintro; rfl
@@ -330,7 +333,7 @@ theorem apply.Apply.spec_rec (hA : apply.Apply.spec (GF := GF) (hG := hG))
     · itrivial
     isplitr
     · ipureintro
-      refine ⟨apply.applyStepCl_of (apply.not_claimSkips_noSide Hrq hns) ?_, ?_⟩ <;>
+      refine ⟨apply.applyStepCl_of (apply.not_claimSkips_noSide Hrq hns) ?_, ⟨fun _ _ h => by simp at h, ?_⟩⟩ <;>
         simp [apply.applyStep, apply.applyFloorOk, hns]
     isplitr
     · itrivial

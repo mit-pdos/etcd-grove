@@ -6,9 +6,10 @@
 * `bkRestOf L n`, `bkRestAt L D` (pure): the buckets restore reads besides `Key` and `Meta`
   (`lease`, `auth`, `authUsers`, `authRoles`, `members`, `members_removed`, `cluster`, `alarm`:
   `restBuckets`) are, in `D`, what every member's backend holds at the committed log `L` (the raft
-  log through the image's index), for the server's workload (no lease, no auth, no alarm request:
-  `plainCover`): the lease, alarm and auth users' and roles' buckets empty, the auth bucket the
-  boot state `NewAuthStore` leaves (`authRevision = 1`, auth disabled: `authBoot`), and the
+  log through the image's index), for the server's workload (no lease, no auth: `plainCover`): the
+  alarm bucket the image of the log's alarm set (`kvAlarms`, `restModel`; empty until #89 piece E,
+  2026-12-24, when the log could hold no alarm but a `GET`), the lease and auth users' and roles'
+  buckets empty, the auth bucket the boot state `NewAuthStore` leaves (`authRevision = 1`, auth disabled: `authBoot`), and the
   membership buckets `clusterBktOf n L` (opaque: what the membership store writes for the boot
   log's conf changes and the member-attribute and cluster-version requests of `L`, a function of
   `L` in a fresh static cluster: `notes/snapshot-path-s0.md`, part 2, (3), exception 7). Under a
@@ -51,6 +52,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvRequest
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.CindexBackend
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.CIPair
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvRest
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.RestAlarm
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.RestLeased
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Image
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.RestoreImageOpen
@@ -94,7 +96,7 @@ def bkRestAt [GooseExts] (c0 : w64) (bootLog : List EntryM) (L : List EntryModel
 /-- **The leased image of a log that grants nothing is the plain one** (the lease-grant plan's
 Freeze, amendment (D)): with no live lease, `bkRestAtL`'s records are none. -/
 theorem bkRestAt_of_L [GooseExts] {γk : KVNames} {bootLog : List EntryM} {L : List EntryModel}
-    {D : Data} (hn : (kvTableOf γk.c0 γk.ch0 [] (claimMask γk.c0 L)).ids = []) (h : bkRestAtL γk bootLog L D) :
+    {D : Data} (hn : (kvTableOf γk.c0 γk.ch0 [] (kvMask γk.c0 L)).ids = []) (h : bkRestAtL γk bootLog L D) :
     bkRestAt γk.c0 bootLog L D := by
   obtain ⟨f, -, hf⟩ := h
   intro n hn'
@@ -103,7 +105,7 @@ theorem bkRestAt_of_L [GooseExts] {γk : KVNames} {bootLog : List EntryM} {L : L
 /-- **The plain image of a log that grants nothing is the leased one** (`bkRestAt_of_L`'s converse):
 with no live lease, `bkRestAtL`'s records are none. -/
 theorem bkRestAtL_of_nil [GooseExts] {γk : KVNames} {bootLog : List EntryM} {L : List EntryModel}
-    {D : Data} (hn : (kvTableOf γk.c0 γk.ch0 [] (claimMask γk.c0 L)).ids = []) (h : bkRestAt γk.c0 bootLog L D) :
+    {D : Data} (hn : (kvTableOf γk.c0 γk.ch0 [] (kvMask γk.c0 L)).ids = []) (h : bkRestAt γk.c0 bootLog L D) :
     bkRestAtL γk bootLog L D := by
   refine ⟨fun _ => W64 0, ⟨leaseTTLsGeReq_of_ids_nil hn _, leaseTTLsMt_of_ids_nil hn _⟩, fun n hn' => ?_⟩
   rw [h n hn', hn, apply.restLeasesWith_nil]; rfl
@@ -131,7 +133,7 @@ theorem imageAt_kv_congr [GooseExts] {γk γk' : KVNames} {bootLog : List EntryM
   have hk : kvModel γk A = kvModel γk' A := by simp only [kvModel, kvFold, h0, h1, h2]
   have hcr : crevOf γk A = crevOf γk' A := by simp only [crevOf, h0, h1]
   rintro ⟨⟨r, hkI, hr⟩, h2', h3, h4, h5⟩
-  have hl : kvTableOf γk.c0 γk.ch0 [] (claimMask γk.c0 L) = kvTableOf γk'.c0 γk'.ch0 [] (claimMask γk'.c0 L) := by rw [h0, h1]
+  have hl : kvTableOf γk.c0 γk.ch0 [] (kvMask γk.c0 L) = kvTableOf γk'.c0 γk'.ch0 [] (kvMask γk'.c0 L) := by rw [h0, h1]
   refine ⟨⟨r, ?_, by rw [← hcr]; exact hr⟩, h2', h3,
     by unfold bkRestAtL at h4 ⊢; rw [← hl, ← h0, ← hmt]; exact h4, by rw [← hk]; exact h5⟩
   rw [← hk]
@@ -296,7 +298,7 @@ def dbImage (γ : ServerRaftNames) (γk : KVNames) (i : w64) (D : Data) : IProp 
     ⌜uint.Z i = uint.Z γ.ai0 + A.length ∧ imageRestAt γk γ.raft.boot i (γ.pre ++ A) D ∧
       imageStOk (kvModel γk A) (crevOf γk A) ∧
       -- (claim tie step 4, A3, ledger 2026-12-08) the claim key's number the log's claim
-      claimNum (dget D schema.metaName schema.leasePrimaryClaimKeyBytes) = kvClaim γk (γ.pre ++ A)⌝ ∗
+      (claimNum (dget D schema.metaName schema.leasePrimaryClaimKeyBytes) = kvClaim γk (γ.pre ++ A) ∧ mvcc.svKeyOk D)⌝ ∗
     mvcc.api.mvccImage D (kvModel γk A) (crevOf γk A) u)
 
 instance dbImage_persistent (γ : ServerRaftNames) (γk : KVNames) (i : w64) (D : Data) :
@@ -344,7 +346,7 @@ theorem dbImage_kv_congr {γ : ServerRaftNames} {γk γk' : KVNames} {i : w64} {
   have hl : kvLeases γk (γ.pre ++ A) = kvLeases γk' (γ.pre ++ A) := by
     simp only [kvLeases, kvFold, h0, h1, h2]
   exact ⟨hi, ⟨hci, ht, by rw [← hl, ← h0, ← h3]; exact hrest, hau⟩, hre,
-    by rw [hcl]; simp only [kvClaim, h0]⟩
+    by rw [hcl.1]; simp only [kvClaim, h0], hcl.2⟩
 
 /-- A member's image certificate is the network's. -/
 theorem srvImage_of_dbImage {γ : SrvRaft} {γk : KVNames} {i : w64} {D : Data}
@@ -385,15 +387,19 @@ variable [sem : go.Semantics]
 variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 variable [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
 
-/-- An image's lease, alarm and auth buckets are the boot state's (the rest model writes only
-`members`, `members_removed` and `cluster`: `restModel_keep`). -/
+/-- An image's lease and auth buckets are the boot state's (the rest model writes only `members`,
+`members_removed`, `cluster` and `alarm`: `restModel_keep`), and so is its alarm bucket where the log's
+alarm set is empty (`hal`). -/
 theorem bkRestAt_boot {c0 : w64} {bootLog : List EntryM} {L : List EntryModel} {D : Data}
-    (h : bkRestAt c0 bootLog L D) :
+    (h : bkRestAt c0 bootLog L D) (hal : kvAlarms c0 L = []) :
     D.lookup go!"lease" = some ∅ ∧ D.lookup go!"alarm" = some ∅ ∧
       D.lookup go!"auth" = some authBoot ∧ D.lookup go!"authUsers" = some ∅ ∧
       D.lookup go!"authRoles" = some ∅ := by
-  refine ⟨?_, ?_, ?_, ?_, ?_⟩ <;>
-    (rw [h _ (by decide), bkRestOf, restModel_keep _ _ _ _ (by decide) (by decide) (by decide)]
+  refine ⟨?_, ?_, ?_, ?_, ?_⟩
+  case refine_2 =>
+    rw [h _ (by decide), bkRestOf, restModel_alarm, hal]; rfl
+  all_goals
+    (rw [h _ (by decide), bkRestOf, restModel_keep _ _ _ _ (by decide) (by decide) (by decide) (by decide)]
      simp [restBoot, restBootBk])
 
 /-- The image's stored meta keys are `(i, t)` for some term (`metaIs`, what the consistent

@@ -31,10 +31,10 @@ theorem apply.NewUberApplier.wp_proof
     (hN : apply.newApplierV3.spec (GF := GF) (hG := hG))
     (hR : apply.uberApplier.restoreAlarms.spec (GF := GF) (hG := hG)) :
     apply.NewUberApplier.spec (GF := GF) (hG := hG) := by
-  intro opts T z Hbuq
+  intro opts T S
   wp_start as ⟨#HGet, HT, #Hlg, #HB⟩
   wp_auto
-  wp_apply (hN opts Hbuq) $$ [$Hlg $HB] as %base ⟨#Hshape, #Hbase, #HbAuth⟩
+  wp_apply (hN opts) $$ [$Hlg $HB] as %base ⟨#Hshape, #Hbase, #HbAuth⟩
   ihave ⟨Hu, %Hun⟩ := typedPointsto_not_null_dup _ _ _ $$ «$r0»
   iStructNamed Hu
   ipersist lg
@@ -42,10 +42,12 @@ theorem apply.NewUberApplier.wp_proof
   ipersist warningApplyDuration
   ipersist applyV3base
   ipersist leasePrimary
-  wp_apply (hR «$r0_ptr» opts.AlarmStore' base _ T z) $$ [applyV3 HT]
-    as ⟨HT, %ns, %cr, %a', %Hz, Ha', #Hchain, #Hsh⟩
+  wp_apply (hR «$r0_ptr» opts.AlarmStore' base _ T S) $$ [applyV3 HT]
+    as ⟨HT, %a', Ha', #Hchain, #Hsh⟩
   · iframe #
     iframe applyV3 HT
+  generalize alarmHas S alarmTyNoSpace = ns at *
+  generalize alarmHas S alarmTyCorrupt = cr at *
   iapply HΦ
   iframe HT
   iexists «$r0_ptr»
@@ -65,9 +67,6 @@ theorem apply.NewUberApplier.wp_proof
   · iunfold apply.uberIs
     iframe #
     ipureintro; exact Hun
-  iexists ns, cr
-  isplitr
-  · ipureintro; exact Hz
   iunfold apply.uberOwn
   iexists a'
   iframe Ha'

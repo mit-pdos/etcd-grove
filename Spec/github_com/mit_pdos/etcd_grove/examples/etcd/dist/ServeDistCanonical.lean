@@ -98,7 +98,7 @@ abbrev Serve_dist.specCanon : Prop :=
       -- auth-off restarts and later first starts (at their own `γl`). The argument is the same: the quota is checked
       -- when an entry is proposed and replay re-applies the same entries, so the store stays under the quota across a
       -- restart; AR-5's C1 (the three `serverConfig` constants) still applies.
-      ⌜v3rpc.ServerMethodSets ∧ apply.backendUnderQuota ∧ (Γ.auth = true → grpcRepliesFit) ∧ srvLevels (GF := GF) ∧
+      ⌜v3rpc.ServerMethodSets ∧ (Γ.auth = true → grpcRepliesFit) ∧ srvLevels (GF := GF) ∧
         kvCongr ρ.rd.kv Γ.kv ∧
           (Γ.auth = false ∨ (ρ.rd.kv.hist = Γ.kv.hist ∧ Γ.cl = some ρ.rd.raft.raft.cl))⌝ ∗
       -- the member's auth names `Γ.au mid` (auth on), its lessor `Γ.ls mid`, its lease mode `Γ.kv.lm`
@@ -134,7 +134,7 @@ abbrev Serve_dist.specCanonOffNone : Prop :=
   Γ.auth = false → Γ.kv.lm = .none → leasePeersOk →
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart ∗
       zapLoggerOk lg ∗
-      ⌜v3rpc.ServerMethodSets ∧ apply.backendUnderQuota ∧ grpcRepliesFit ∧ srvLevels (GF := GF) ∧
+      ⌜v3rpc.ServerMethodSets ∧ grpcRepliesFit ∧ srvLevels (GF := GF) ∧
         kvCongr ρ.rd.kv Γ.kv⌝ ∗
       etcdstart.memberUpLK K s ρ E₀ lg γn mid Γ.kv.lm γl wt ∗
       kvWlIsM Γ.auth Γ.kv none ∗
@@ -167,8 +167,8 @@ theorem Serve_dist.specCanon_inst (hlp : leasePeersOk) (h : Serve_dist.specCanon
     iframe Hz Ha Hpin
     isplitr
     · ipureintro
-      obtain ⟨h1, h2, h3, h4, h5, h6⟩ := Hp
-      exact ⟨h1, h2, fun _ => h3, h4, h5, h6⟩
+      obtain ⟨h1, h3, h4, h5, h6⟩ := Hp
+      exact ⟨h1, fun _ => h3, h4, h5, h6⟩
     cases Γ.auth
     · simp only [Bool.false_eq_true, ↓reduceIte]
       iapply etcdstart.memberUpL_K $$ Hm
@@ -192,8 +192,8 @@ theorem Serve_dist.specCanon_instOffNone (h : Serve_dist.specCanon (GF := GF) (h
     iframe Hz Ha Hpin
     isplitr
     · ipureintro
-      obtain ⟨h1, h2, h3, h4, h5⟩ := Hp
-      exact ⟨h1, h2, fun _ => h3, h4, h5, Or.inl hA⟩
+      obtain ⟨h1, h3, h4, h5⟩ := Hp
+      exact ⟨h1, fun _ => h3, h4, h5, Or.inl hA⟩
     rw [hA]
     simp only [Bool.false_eq_true, ↓reduceIte]
     iexact Hm

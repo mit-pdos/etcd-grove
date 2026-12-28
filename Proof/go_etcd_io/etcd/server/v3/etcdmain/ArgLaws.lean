@@ -104,6 +104,7 @@ theorem MainArg_set
     (wp_StringSet : flag.stringValue.Set.spec (GF := GF) (hG := hG))
     (wp_UintSet : flag.uintValue.Set.spec (GF := GF) (hG := hG))
     (wp_Uint64Set : flag.uint64Value.Set.spec (GF := GF) (hG := hG))
+    (wp_Int64Set : flag.int64Value.Set.spec (GF := GF) (hG := hG))
     (wp_DurationSet : flag.durationValue.Set.spec (GF := GF) (hG := hG))
     (wp_URLsSet : flags.UniqueURLs.Set.spec (GF := GF) (hG := hG))
     (wp_SelSet : flags.SelectiveStringValue.Set.spec (GF := GF) (hG := hG))
@@ -205,6 +206,15 @@ theorem MainArg_set
     dsimp only [MainArg.text, MainArg.apply]
     iapply valueSet_mono _ _ (ownMainSt_cfg p r.gate l m s _ _ _ h)
     iapply flag.uint64Value_set wp_Uint64Set _ _ x $$ Hflag
+  | quota x =>
+    iexists (flag.ptrValue _root_.Perennial.flag.int64Value.ty (structFieldRef _root_.Perennial.go_etcd_io.etcd.server.v3.embed.Config go!"QuotaBackendBytes" (structFieldRef _root_.Perennial.go_etcd_io.etcd.server.v3.etcdmain.config go!"ec" p)))
+    isplitr
+    · ipureintro; exact List.mem_of_getElem? (i := 12) rfl
+    have h : (structFieldRef _root_.Perennial.go_etcd_io.etcd.server.v3.etcdmain.config go!"ec" p ↦ s.cfg : IProp GF) ⊢ ((structFieldRef _root_.Perennial.go_etcd_io.etcd.server.v3.embed.Config go!"QuotaBackendBytes" (structFieldRef _root_.Perennial.go_etcd_io.etcd.server.v3.etcdmain.config go!"ec" p)) ↦ s.cfg.QuotaBackendBytes' : IProp GF) ∗ (((structFieldRef _root_.Perennial.go_etcd_io.etcd.server.v3.embed.Config go!"QuotaBackendBytes" (structFieldRef _root_.Perennial.go_etcd_io.etcd.server.v3.etcdmain.config go!"ec" p)) ↦ x : IProp GF) -∗
+        (structFieldRef _root_.Perennial.go_etcd_io.etcd.server.v3.etcdmain.config go!"ec" p ↦ ({ s.cfg with QuotaBackendBytes' := x } : _root_.Perennial.go_etcd_io.etcd.server.v3.embed.Config))) := Access.access
+    dsimp only [MainArg.text, MainArg.apply]
+    iapply valueSet_mono _ _ (ownMainSt_cfg p r.gate l m s _ _ _ h)
+    iapply flag.int64Value_set wp_Int64Set _ _ x ha $$ Hflag
   | maxWals x =>
     iexists (flag.ptrValue _root_.Perennial.flag.uintValue.ty (structFieldRef _root_.Perennial.go_etcd_io.etcd.server.v3.embed.Config go!"MaxWalFiles" (structFieldRef _root_.Perennial.go_etcd_io.etcd.server.v3.etcdmain.config go!"ec" p)))
     isplitr

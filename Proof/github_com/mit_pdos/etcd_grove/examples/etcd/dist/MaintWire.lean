@@ -14,6 +14,8 @@ public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbStatusRequest
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbStatusResponse
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbMoveLeaderRequest
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbMoveLeaderResponse
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.AlarmEntry
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvRequest
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.MaintMoveLeader
 
 @[expose] public section
@@ -165,11 +167,24 @@ def etcdHashKVSpecV (H : w64 → w64 → w32 → IProp GF)
     (q : HashKVReqC) (Φ : HashKVRespC → IProp GF) : IProp GF :=
   iprop(⌜q.uf = [] ∧ 0 ≤ sint.Z q.revision⌝ ∗ ∀ a : HashKVRespC, H a.hashRevision a.compactRevision a.hash -∗ Φ a)
 
-/-- AlarmList uses GET, all members, NONE. This entry grants no right to
-activate or deactivate alarms. CORRUPT is AlarmType 2. -/
-def etcdAlarmSpecV (q : AlarmReqC) (Φ : AlarmRespC → IProp GF) : IProp GF :=
-  iprop(⌜q = ⟨W32 0, W64 0, W32 0, []⟩⌝ ∗
-    ∀ a : AlarmRespC, ⌜∀ m ∈ a.alarms, m.alarm ≠ W32 2⌝ -∗ Φ a)
+/-- **`Maintenance.Alarm`, tied to the cluster's log** (#89 piece H; the tie #102 item 16, 2026-12-24): any request the server is proved
+for (`apply.alarmActOk`: a GET, an ACTIVATE of `NOSPACE`, a DEACTIVATE). A successful reply holds exactly the members
+`apply.alarmReplyOf` gives at the alarm set of a prefix `L₀` of the cluster's log (`kvAlarms`), the one the request met: a GET those of
+its type, an ACTIVATE its own pair, a DEACTIVATE its own pair if it was raised, else none. A DEACTIVATE takes the cluster's right to
+disarm spent (`disarmSent`, persistent, so the call may be retried): whoever still holds the right knows that no log has one
+(`disarmLogOk`). An error says nothing of whether the request took effect. -/
+def etcdAlarmSpecT [GooseExts] [GooseInterp] [Gg : GooseGlobalGS HasLC.hasLC GF] (γ : KVNames) (q : AlarmReqC) (Φ : AlarmRespC → IProp GF) : IProp GF :=
+  iprop(⌜q.uf = [] ∧ apply.alarmActOk (alarmModelOf q)⌝ ∗ (⌜q.action ≠ alarmActDeactivate⌝ ∨ disarmSent γ) ∗
+    ∀ (a : AlarmRespC) (L₀ : List EntryModel), monoListLbOwn γ.rlog L₀ -∗
+      ⌜alarmMemsOk (alarmModelOf q) (kvAlarms γ.c0 L₀) a.alarms⌝ -∗ Φ a)
+
+/-- The contract is about the cluster: a member's names serve it. -/
+theorem etcdAlarmSpecT_same [GooseExts] [GooseInterp] [Gg : GooseGlobalGS HasLC.hasLC GF] {γ γ' : KVNames} (h : kvSame γ γ') :
+    etcdAlarmSpecT (GF := GF) γ = etcdAlarmSpecT γ' := by
+  obtain ⟨-, h2, -, -, h5, -, h7⟩ := h
+  funext q Φ
+  unfold etcdAlarmSpecT disarmSent
+  rw [h2, h5, h7]
 
 /-- The same adapter as `leaseSpecMd`, kept below the combined service table. -/
 abbrev maintSpecMd {Q R : Type} (S : Q → (R → IProp GF) → IProp GF) :
@@ -200,14 +215,14 @@ variable {GF : BundledGFunctors}
 
 /-- The five unary entries with auth off. All allow refusal. `Status` (d4-status-srv, #101 items 4
 and 10) at the trivial fact of the answer. -/
-def etcdMaintSvc [GooseExts] [GoGlobalContext] (H : w64 → w64 → w32 → IProp GF) : GrpcSvc GF :=
+def etcdMaintSvc [GooseExts] [GooseInterp] [GoGlobalContext] [Gg : GooseGlobalGS HasLC.hasLC GF] (γ : KVNames) (H : w64 → w64 → w32 → IProp GF) : GrpcSvc GF :=
   fun name =>
     if name = go!"/etcdserverpb.Maintenance/Defragment" then
       some (.unary ⟨defragReqWire, defragRespWire, maintSpecMd etcdDefragSpecV, false⟩)
     else if name = go!"/etcdserverpb.Maintenance/HashKV" then
       some (.unary ⟨hashKVReqWire, hashKVRespWire, maintSpecMd (etcdHashKVSpecV H), false⟩)
     else if name = go!"/etcdserverpb.Maintenance/Alarm" then
-      some (.unary ⟨alarmReqWire, alarmRespWire, maintSpecMd etcdAlarmSpecV, false⟩)
+      some (.unary ⟨alarmReqWire, alarmRespWire, maintSpecMd (etcdAlarmSpecT γ), false⟩)
     else if name = go!"/etcdserverpb.Maintenance/Status" then
       some (.unary ⟨statusReqWire, statusRespWire,
         maintSpecMd (etcd_dist_client.etcdStatusSpecV (fun _ => iprop(True))), false⟩)

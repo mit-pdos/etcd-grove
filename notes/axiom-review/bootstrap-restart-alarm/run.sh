@@ -1,0 +1,3 @@
+#!/bin/bash
+# go in a private /dev (the machine's is not touched); the source tree is mounted read-only
+exec bwrap --bind / / --ro-bind /shared/tmp/etcd-grove-d4/dec22/authstop/v2-4fdc /shared/tmp/etcd-grove-d4/dec22/authstop/v2-4fdc --dev /dev --proc /proc --chdir /shared/tmp/etcd-grove-d4/dec22/authstop/v2-4fdc/server env GOTOOLCHAIN=go1.27.3 TMPDIR=/shared/tmp/etcd-grove-d4/dec22/quota/review-restart/tmp GOTMPDIR=/shared/tmp/etcd-grove-d4/dec22/quota/review-restart/tmp GOFLAGS=-mod=readonly go test -overlay /shared/tmp/etcd-grove-d4/dec22/quota/review-restart/overlay.json -count=1 -v -vet=off -run "${1:-TestReview}" ./etcdserver/

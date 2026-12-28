@@ -69,6 +69,7 @@ type Config struct {
 	CorruptCheckTime     int64
 	CompactHashCheckTime int64
 	InitialCorruptCheck  bool
+	Quota                int64 // the database's quota in bytes (etcd's --quota-backend-bytes); 0: etcd's default
 	// Use the blocking defrag implementation on this member.
 	BlockingDefrag bool
 }
@@ -91,7 +92,7 @@ func ConfigOf(d deployment.Deployment, i int) Config {
 		CompactorMode: d.Cfg.CompactorMode, Retention: d.Cfg.Retention, SnapCount: d.Cfg.SnapCount,
 		CatchUp: d.Cfg.CatchUp, Auth: d.Cfg.Auth, CorruptCheckTime: d.Cfg.CorruptCheckTime,
 		CompactHashCheckTime: d.Cfg.CompactHashCheckTime, InitialCorruptCheck: d.Cfg.InitialCorruptCheck,
-		BlockingDefrag: m.BlockingDefrag}
+		Quota: d.Cfg.Quota, BlockingDefrag: m.BlockingDefrag}
 }
 
 // MainDeployment is member i's machine of the deployment d (Lean: serverProg d i), with no logging
@@ -180,6 +181,7 @@ func serverConfig(c Config, lg *zap.Logger) config.ServerConfig {
 		SnapshotCatchUpEntries:  c.CatchUp,
 		MaxTxnOps:               128,
 		MaxRequestBytes:         1536 * 1024,
+		QuotaBackendBytes:       c.Quota,
 		AutoCompactionMode:      mode,
 		AutoCompactionRetention: time.Duration(c.Retention),
 		Logger:                  lg,

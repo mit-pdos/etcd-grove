@@ -87,7 +87,7 @@ theorem dataBorn_restoreAlarms [HasExt reflectExt] (c : DataNU) (img : GooseLoca
         (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #d.be :
           GoInterface) ∗
       ∃ a : Loc, ⌜a ≠ null⌝ ∗ srvAlarmStoreAddr s ↦ a ∗
-        isAlarmStore a (· = []) ∗ alarmEmpty a d.be ∗ alarmApplyOk a (· = []) }} := by
+        isAlarmStore a CorruptionCheck.noSpaceOnly ∗ alarmSt a d.be [] ∗ alarmApplyOk a CorruptionCheck.noSpaceOnly }} := by
   letI : GooseLocalGS GF := atCtxD L
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
   dsimp only
@@ -99,15 +99,15 @@ theorem dataBorn_restoreAlarms [HasExt reflectExt] (c : DataNU) (img : GooseLoca
   wp_apply (EtcdServer.wp_restoreAlarmsObs s lg d (mvcc.api.mvccW d.gx)
       (batchLockInv γA (metaTMR cl γA.ph d.γB d.P Ir)) q a0 dq (kitSet (.on γa)) r
       (srvPr γr k0 γA.ph.ls) iprop(authApplyResPre (.on γa) stl (auth.bump auth.bootState) d RD ∗
-        ghostVar g.γv (1 : Qp).half (BornPh.run 0 x) ∗ bootClosed g.γb) hs hhas)
+        ghostVar g.γv (1 : Qp).half (BornPh.run 0 x) ∗ bootClosed g.γb) [] hs hhas CorruptionCheck.noSpaceOnly_nil)
     $$ [Hbe Ho Hwb Hwb2 Hpl Htk Hrb Hct Ha0 Hcb]
     as %aerr ⟨%Haerr, Ho, Hpl, Htk, Hrb, ⟨Hauth, Hv, #Hcl⟩, Hct, Hbe, Ha⟩
   · iframe Hbe Ho Hwb Hwb2 Hpl Htk Hrb Hct Ha0
     iframe #
-    isplitr; · ipureintro; exact Hal
+    isplitr; · ipureintro; exact ⟨Hal, List.nodup_nil⟩
     isplitr; · iapply srvPr_rbUpdS_alarm γr k0 γA.ph.ls _ r hs
-    rw [hr]; iexact Hcb
-  isimp only [hr] at Hrb
+    rw [alarmBk_nil, hr]; iexact Hcb
+  isimp only [alarmBk_nil, hr] at Hrb
   iapply HΦ
   iframe Ho Hpl Htk Hrb Hauth Hv Hcl Hct Hbe Ha
   ipureintro; exact Haerr

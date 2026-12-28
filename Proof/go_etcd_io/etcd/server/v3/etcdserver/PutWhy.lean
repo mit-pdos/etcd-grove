@@ -209,13 +209,16 @@ theorem putWhy_of_appliedErrM (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (tok
     | auth =>
       have Htie := modelOutM_true_table ρ.kv _ L y.log _ Hmo
       have Hng : ¬ grantedAt ρ.kv (apply.withHeader (irrPut op) hm) L := by
-        have h := (Htie (by rw [Hk]; rfl) rfl _ skip rfl).1.1 rfl
+        have h := (Htie (by rw [Hk]; rfl) rfl _ skip rfl).1 rfl
         rw [grantedAt_iff, modelOutM_kvModel true _ _ _ _ _ Hmo]; exact h
       iunfold putQhOn at HQ
       icases HQ with ⟨#HQ, -⟩
       iunfold grantedRes at HQ
-      icases HQ with (⟨%Hg, -⟩ | ⟨-, #Hlb⟩)
+      icases HQ with (⟨%Hg, -⟩ | ⟨-, #Hlb⟩ | %Hcp)
       · exact absurd Hg.1 Hng
+      rotate_left
+      · -- (#89 piece E) a put capped at `L` is refused for space, not by the auth layer
+        exact absurd (modelOutM_not_capped true _ _ _ _ _ _ (fun h => by cases h) Hmo) (fun h => h Hcp)
       iunfold reqLbRes at Hlb
       icases Hlb with ⟨%Lr, #HLr, %HLe⟩
       have Hau : kvAuth ρ.kv Lr = kvAuth ρ.kv L := by unfold kvAuth; rw [HLe.2.1]

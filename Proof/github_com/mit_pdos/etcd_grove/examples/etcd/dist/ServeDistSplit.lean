@@ -35,13 +35,13 @@ theorem Serve_dist.spec_of_split (hlp : leasePeersOk) (hOn : Serve_dist.specOn (
   · wp_start_folded as Hpre
     icases Hpre with ⟨Hz, %Hp, Hm, #Hpin, Ha⟩
     unfold callerSupplied
-    obtain ⟨h1, h2, h3, h4, h5, -⟩ := Hp
+    obtain ⟨h1, h3, h4, h5, -⟩ := Hp
     ihave #Hpin' : kvWlIsM Γ.auth Γ.kv wl $$ []
     · rw [hA]; iexact Hpin
     iapply (hOff s a ρ E₀ lg γn mid Γ wl hA hlp) $$ [Hz Hm Ha]
     · iframe Hpkg Hz Ha Hpin'
       isplitr
-      · ipureintro; exact ⟨h1, h2, h3, h4, h5⟩
+      · ipureintro; exact ⟨h1, h3, h4, h5⟩
       simp only [Bool.false_eq_true, ↓reduceIte]
       iexact Hm
     iintro !> %err -
@@ -50,7 +50,7 @@ theorem Serve_dist.spec_of_split (hlp : leasePeersOk) (hOn : Serve_dist.specOn (
   · wp_start_folded as Hpre
     icases Hpre with ⟨Hz, %Hp, Hm, #Hpin, Ha⟩
     unfold callerSupplied
-    obtain ⟨h1, h2, h3, h4, h5, h6⟩ := Hp
+    obtain ⟨h1, h3, h4, h5, h6⟩ := Hp
     have h6' : ρ.rd.kv.hist = Γ.kv.hist ∧ Γ.cl = some ρ.rd.raft.raft.cl := by
       rcases h6 with h | h
       · exact absurd h (by decide)
@@ -60,7 +60,7 @@ theorem Serve_dist.spec_of_split (hlp : leasePeersOk) (hOn : Serve_dist.specOn (
     iapply (hOn s a ρ E₀ lg γn mid Γ wl hA (Hau hA)) $$ [Hz Hm Ha]
     · iframe Hpkg Hz Ha Hpin'
       isplitr
-      · ipureintro; exact ⟨h1, h2, h3, h4, h5, h6'⟩
+      · ipureintro; exact ⟨h1, h3, h4, h5, h6'⟩
       simp only [↓reduceIte]
       iexact Hm
     iintro !> %err -
@@ -78,7 +78,7 @@ abbrev Serve_dist.specOffN : Prop :=
   Γ.auth = false → leasePeersOk →
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart ∗
       zapLoggerOk lg ∗
-      ⌜v3rpc.ServerMethodSets ∧ apply.backendUnderQuota ∧ grpcRepliesFit ∧ srvLevels (GF := GF) ∧
+      ⌜v3rpc.ServerMethodSets ∧ grpcRepliesFit ∧ srvLevels (GF := GF) ∧
         kvCongr ρ.rd.kv Γ.kv⌝ ∗
       etcdstart.memberUpL s ρ E₀ lg γn mid Γ.kv.lm (Γ.ls mid) (PC := iprop(∃ γd, srvProcOk γn s mid γd))
         (LR := fun s E m => etcdstart.srvLeaseRdN s E m) ∗
@@ -98,7 +98,7 @@ abbrev Serve_dist.specOffNP : Prop :=
   Γ.auth = false →
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart ∗
       zapLoggerOk lg ∗
-      ⌜v3rpc.ServerMethodSets ∧ apply.backendUnderQuota ∧ grpcRepliesFit ∧ srvLevels (GF := GF) ∧
+      ⌜v3rpc.ServerMethodSets ∧ grpcRepliesFit ∧ srvLevels (GF := GF) ∧
         kvCongr ρ.rd.kv Γ.kv⌝ ∗
       etcdstart.memberUpL s ρ E₀ lg γn mid Γ.kv.lm (Γ.ls mid) (PC := iprop(∃ γd, srvProcOk γn s mid γd))
         (LR := fun s E m => etcdstart.srvLeaseRdN s E m) ∗
@@ -119,7 +119,7 @@ abbrev Serve_dist.specOnN : Prop :=
   (∀ a b : w64, Γ.au a = Γ.au b → a = b) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart ∗
       zapLoggerOk lg ∗
-      ⌜v3rpc.ServerMethodSets ∧ apply.backendUnderQuota ∧ grpcRepliesFit ∧ srvLevels (GF := GF) ∧
+      ⌜v3rpc.ServerMethodSets ∧ grpcRepliesFit ∧ srvLevels (GF := GF) ∧
         kvCongr ρ.rd.kv Γ.kv ∧ ρ.rd.kv.hist = Γ.kv.hist ∧ Γ.cl = some ρ.rd.raft.raft.cl⌝ ∗
       etcdstart.memberUpOnL s ρ E₀ lg γn mid (Γ.au mid) Γ.kv.lm (Γ.ls mid) (PC := iprop(∃ γd, srvProcOk γn s mid γd))
         (LR := fun s E m => etcdstart.srvLeaseRdN s E m) ∗
@@ -187,13 +187,13 @@ theorem Serve_dist.specN_of_split (hOn : Serve_dist.specOnN (GF := GF) (hG := hG
   · wp_start_folded as Hpre
     icases Hpre with ⟨Hz, %Hp, Hm, #Hpin, Ha⟩
     unfold callerSupplied
-    obtain ⟨h1, h2, h3, h4, h5, -⟩ := Hp
+    obtain ⟨h1, h3, h4, h5, -⟩ := Hp
     ihave #Hpin' : kvWlIsM Γ.auth Γ.kv wl $$ []
     · rw [hA]; iexact Hpin
     iapply (hOff s a ρ E₀ lg γn mid Γ wl hA) $$ [Hz Hm Ha]
     · iframe Hpkg Hz Ha Hpin'
       isplitr
-      · ipureintro; exact ⟨h1, h2, h3, h4, h5⟩
+      · ipureintro; exact ⟨h1, h3, h4, h5⟩
       simp only [Bool.false_eq_true, ↓reduceIte]
       iexact Hm
     iintro !> %err -
@@ -202,7 +202,7 @@ theorem Serve_dist.specN_of_split (hOn : Serve_dist.specOnN (GF := GF) (hG := hG
   · wp_start_folded as Hpre
     icases Hpre with ⟨Hz, %Hp, Hm, #Hpin, Ha⟩
     unfold callerSupplied
-    obtain ⟨h1, h2, h3, h4, h5, h6⟩ := Hp
+    obtain ⟨h1, h3, h4, h5, h6⟩ := Hp
     have h6' : ρ.rd.kv.hist = Γ.kv.hist ∧ Γ.cl = some ρ.rd.raft.raft.cl := by
       rcases h6 with h | h
       · exact absurd h (by decide)
@@ -212,7 +212,7 @@ theorem Serve_dist.specN_of_split (hOn : Serve_dist.specOnN (GF := GF) (hG := hG
     iapply (hOn s a ρ E₀ lg γn mid Γ wl hA (Hau hA)) $$ [Hz Hm Ha]
     · iframe Hpkg Hz Ha Hpin'
       isplitr
-      · ipureintro; exact ⟨h1, h2, h3, h4, h5, h6'⟩
+      · ipureintro; exact ⟨h1, h3, h4, h5, h6'⟩
       simp only [↓reduceIte]
       iexact Hm
     iintro !> %err -

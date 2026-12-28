@@ -36,12 +36,12 @@ any `TxnModeWriteWithSharedBuffer` and with `RaftStatus`/`SnapshotServer` uncons
 caller could discharge). The alarm store is the real one (`isAlarmStore a`: its `Get`). The logger
 is a zap logger (`apply.NewUberApplier.spec`'s; premise-fixes-6). (Lease timing S5 stage B, the claim tie's ghost,
 ledger 2026-12-07) The options' `LeasePrimaryApplier` is the server, whose contract (`apply.lpOk`) the wand makes from
-the server's current backend and its lease-primary resource (`srvLpCtx`). -/
+the server's current backend and its lease-primary resource (`srvLpCtx`). (#89 piece E, 2026-12-24) The chain is
+the alarm set `S`'s, the store's (`restoreAlarms`, `uber_applier.go:74-84`); until then only the uncapped one, at no alarm. -/
 abbrev EtcdServer.NewUberApplier.spec : Prop :=
   ∀ (s lg a cl : Loc) (kv au le ci be fg : GoInterface) (quota : w64)
-    (wad : time.Duration) (dq : DFrac) (T : IProp GF) (z : Bool),
+    (wad : time.Duration) (dq : DFrac) (T : IProp GF) (S : AlarmSet),
   -- the backend stays under its quota (audit phase B3, D19h)
-  apply.backendUnderQuota →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       srvLgAddr s ↦□ lg ∗ zapLoggerOk lg ∗ srvKVAddr s ↦□ kv ∗ srvAlarmStoreAddr s ↦□ a ∗
       srvAuthStoreAddr s ↦□ au ∗ srvLessorAddr s ↦□ le ∗ srvClusterAddr s ↦□ cl ∗
@@ -49,7 +49,7 @@ abbrev EtcdServer.NewUberApplier.spec : Prop :=
       srvCfgFieldAddr s go!"ServerFeatureGate" ↦□ fg ∗ isFeatureGate fg ∗
       srvCfgFieldAddr s go!"QuotaBackendBytes" ↦□ quota ∗
       srvCfgFieldAddr s go!"WarningApplyDuration" ↦□ wad ∗
-      isAlarmStore a (· = []) ∗ apply.alarmGetIs a T z ∗ T }}
+      isAlarmStore a CorruptionCheck.noSpaceOnly ∗ apply.alarmGetIs a T S ∗ T }}
     (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"NewUberApplier")) (Val #()))
   {{ (ua : GoInterface), RET #ua; srvBeAddr s ↦{dq} be ∗ T ∗ ∃ (p : Loc)
         (opts : go_etcd_io.etcd.server.v3.etcdserver.apply.ApplierOptions),
@@ -63,8 +63,8 @@ abbrev EtcdServer.NewUberApplier.spec : Prop :=
         opts.SnapshotServer' = interface.mkOk (go.GoType.PointerType EtcdServer.ty) #s⌝ ∗
       ∀ (E : apply.AEnv GF) (Ch : apply.KChan GF) (γk : KVNames) (γ : ApplyNames) (cix : Loc) (clu : Cluster),
         apply.backendOptsOk E Ch opts -∗ srvLpCtx s γk γ cix clu E -∗
-        apply.uberIs E Ch p opts ∗ ∃ ns cr : Bool, ⌜z = true → ns = false ∧ cr = false⌝ ∗
-          apply.uberOwn E Ch p (apply.alarmChain E.authOn ns cr) }}
+        apply.uberIs E Ch p opts ∗
+          apply.uberOwn E Ch p (apply.alarmChain E.authOn (alarmHas S alarmTyNoSpace) (alarmHas S alarmTyCorrupt)) }}
 
 end spec
 

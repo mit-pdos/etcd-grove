@@ -66,6 +66,7 @@ local macro "sv_finish" : tactic => `(tactic| (
   (try wp_auto)
   wp_apply HonSet
   (try wp_auto)
+  icases membership.rcVersion_halve c ver $$ Hvp with ⟨Hvp, Hva⟩
   wp_apply sync.Mutex.wp_Unlock $$ [HrcM Hlocked Hmem Hrf Hrm Hdg Hvp Ha]
   · iframe HrcM Hlocked
     inext
@@ -89,7 +90,7 @@ local macro "sv_finish" : tactic => `(tactic| (
     iexists x; iframe Hver; ipureintro; exact hval
   (try wp_auto)
   iapply HΦ
-  iframe Hbe
+  iframe Hbe Hva
   try iframe Hd
   iunfold membership.rcVerAppAt
   iframe Hhalf
@@ -107,13 +108,13 @@ theorem membership.RaftCluster.SetVersion.wp_proof
     (hWith : prometheus.GaugeVec.With.spec (GF := GF) (hG := hG))
     (hNotify : notify.Notifier.Notify.spec (GF := GF) (hG := hG)) :
     membership.RaftCluster.SetVersion.spec (GF := GF) (hG := hG) := by
-  intro c γcv b ver x s onSet v3 lg cid n dqb bi Ps Qs hps hat hvnn
-  wp_start as ⟨Happ, #Hver, #Hlg, #Hlgnn, #Hcid, #Hvc, #Hnot, #HonSet, Hbe, Hd⟩
+  intro c γcv b ver x s onSet v3 lg cid n dqb bi Ps Qs vpa hps hat hvnn
+  wp_start as ⟨Happ, Hva, #Hver, #Hlg, #Hlgnn, #Hcid, #Hvc, #Hnot, #HonSet, Hbe, Hd⟩
   -- the accepted version: the server accepts it, its rendering parses
-  obtain ⟨x0, xs0, hx0, hxs0, hacc, hlen⟩ := hat
+  obtain ⟨x0, xs0, hx0, hxs0, hacc, hlen, hmm⟩ := hat
   rw [hps] at hx0; cases hx0
-  have hval : apply.semverValid (semver.render x) :=
-    apply.semverValid_of_parse (semver.parse_render_of_parse hps hlen)
+  have hval : apply.clusterStrOk (semver.render x) :=
+    ⟨_, semver.parse_render_of_parse hps hlen, hmm⟩
   iunfold membership.rcVerAppAt at Happ
   icases Happ with ⟨⟨%U, #HrcV⟩, Hhalf⟩
   ihave #HrcM := HrcV
@@ -136,11 +137,11 @@ theorem membership.RaftCluster.SetVersion.wp_proof
       pkg_id.github_com.prometheus.client_golang.prometheus $$ []
   · iPkgInit
   ihave #Hvi : iprop(globalAddr go_etcd_io.etcd.api.v3.version.Version ↦□ go!"3.8.0-alpha.0" ∗
-      (∃ v : github_com.Masterminds.semver.v3.Version, globalAddr go_etcd_io.etcd.api.v3.version.V3_6 ↦□ v) ∗
+      (∃ o6 : GoString, globalAddr go_etcd_io.etcd.api.v3.version.V3_6 ↦□ go_etcd_io.etcd.api.v3.version.verOf (W64 3) (W64 6) o6) ∗
       globalAddr go_etcd_io.etcd.api.v3.version.MinClusterVersion ↦□ go!"3.0.0" ∗
-      (∃ v7 v8 : github_com.Masterminds.semver.v3.Version,
-        globalAddr go_etcd_io.etcd.api.v3.version.V3_7 ↦□ v7 ∗ globalAddr go_etcd_io.etcd.api.v3.version.V3_8 ↦□ v8) ∗
-      (∃ v5 : github_com.Masterminds.semver.v3.Version, globalAddr go_etcd_io.etcd.api.v3.version.V3_5 ↦□ v5) ∗
+      (∃ o7 o8 : GoString,
+        globalAddr go_etcd_io.etcd.api.v3.version.V3_7 ↦□ go_etcd_io.etcd.api.v3.version.verOf (W64 3) (W64 7) o7 ∗ globalAddr go_etcd_io.etcd.api.v3.version.V3_8 ↦□ go_etcd_io.etcd.api.v3.version.verOf (W64 3) (W64 8) o8) ∗
+      (∃ o5 : GoString, globalAddr go_etcd_io.etcd.api.v3.version.V3_5 ↦□ go_etcd_io.etcd.api.v3.version.verOf (W64 3) (W64 5) o5) ∗
       (∃ av : GoString, globalAddr go_etcd_io.etcd.api.v3.version.APIVersion ↦□ av) ∗
       (∃ gs : GoString, globalAddr go_etcd_io.etcd.api.v3.version.GitSHA ↦□ gs)) $$ []
   · iapply isPkgInit_access $$ Hpver
@@ -157,8 +158,13 @@ theorem membership.RaftCluster.SetVersion.wp_proof
   icases Hloc with ⟨%lid, #Hlid, %Hlidin⟩
   iunfold membership.rcVerSlot at Hslot
   icases Hslot with ⟨%vp, %b', Hvp, Ha, #Hvold⟩
-  -- the slot's ghost variable at `true` (both halves)
-  imod ghostVar_update_halves true γcv b' b $$ Ha Hhalf with ⟨Ha, Hhalf⟩
+  -- the field whole, from the slot's half and the caller's
+  icases membership.rcVersion_join c vp vpa $$ [Hvp Hva] with ⟨%Hvv, Hvp⟩
+  · iframe
+  subst Hvv
+  -- the slot's ghost variable at `true` (both shares)
+  imod membership.rcVerSh_update γcv b' b true (fun _ => rfl) $$ [Ha Hhalf] with ⟨Ha, Hhalf⟩
+  · iframe
   (try wp_auto)
   -- the log line (of the old version, if set, and the new one)
   icases Hvold with (⟨%Hvn, -⟩ | ⟨-, %xo, #Hxo, %Hxov⟩)

@@ -235,6 +235,8 @@ spec-thread ^Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/client/(newC
 # `NewClients.spec` (counted in etcdstart's baseline), for `kvremote.NodeNS`'s `cli.KV = namespace.NewKV(...)`.
 spec-thread ^Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/client/outsideNamespace\.lean$
 spec-thread ^Spec/github_com/mit_pdos/etcd_grove/examples/lib/etcdstart/NewClients\.lean$ decl=^NewClients\.specO$
+# (#102 item 16, 2026-12-24) `NewClients.remoteSpec`, `NewClients.spec` with the client's Maintenance: the same premise again.
+spec-thread ^Spec/github_com/mit_pdos/etcd_grove/examples/lib/etcdstart/NewClients\.lean$ decl=^NewClients\.remoteSpec$
 
 # (#98, 2026-12-19) RunMaint forwards the same machine bound to newClient.maintSpec
 # for each endpoint (RunMaint.wp_proof). Boot fixes it from etcdThreads as above.
@@ -346,6 +348,8 @@ spec-receipt ^Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/client/(Run
 # (#102 item 15, 2026-12-24) the kube workload, `RunKube`: `threadBound GF ≤ 2 ^ 30` is `kubernetes.New`'s (`clientv3.New`'s),
 # passed on, and discharged by the client machine's boot, as the helpers above.
 spec-thread ^Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/client/RunKube\.lean$ decl=^RunKube\.spec$
+# (#102 item 16, 2026-12-24) the quota workload, `RunQuota`: the same, `newClient`'s bound passed on.
+spec-thread ^Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/client/RunQuota\.lean$ decl=^RunQuota\.spec$
 # (K12a-7 S5, 2026-11-29; allowed K12a-8) k8s-dist's client-machine helpers in `examples/etcd/dist/client`:
 # `ConnectRetry` (`newClient` until one succeeds) and `AwaitCluster` (`newClient`, then the reads of `dist/ready`).
 # Their `threadBound GF ≤ 2 ^ 30` is only `newClient`'s (`NewClients`' premise), passed on: the client machine's,
