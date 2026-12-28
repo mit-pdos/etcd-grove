@@ -9,6 +9,7 @@ import Code.os
 import Code.go_etcd_io.raft.v3
 import Craq.Proof.github_com.despreston.go_craq.Craq.LogHyp
 import TrustedCode.go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp
+import TrustedCode.go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc
 
 set_option autoImplicit false
 set_option linter.all false
@@ -71,6 +72,12 @@ theorem pass_StdLogger_theorem (l : Loc) (h : github_com.despreston.go_craq.StdL
 /-- a claim about the opaque handler of `/debug/vars`, by its body (by its name: ROUTES) -/
 axiom caught_serveVars_body : ∀ (w : GoInterface) (r : Loc),
   {{ (True : IProp GF) }} (App (App (Val go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.serveVars.body) (Val #w)) (Val #r)) {{ RET #(); True }}
+
+/-- a claim about a method of otelgrpc's server handler, by its body (`NewServerHandler`: by its name, ROUTES) -/
+axiom caught_TagRPC : ∀ (h : Loc),
+  {{ (True : IProp GF) }} (App (Val go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.serverHandler.TagRPC.impl) (Val #h)) {{ (v : val), RET v; True }}
+axiom caught_HandleRPC : ∀ (h : Loc),
+  {{ (True : IProp GF) }} (App (Val go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.serverHandler.HandleRPC.impl) (Val #h)) {{ (v : val), RET v; True }}
 
 /-- another type's `SetOutput` -/
 axiom pass_raft_logger : ∀ (l : Loc) (w : GoInterface),

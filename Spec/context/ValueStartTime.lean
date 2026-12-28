@@ -30,7 +30,7 @@ variable [package_sem : context.Assumptions]
 `time.Time`. -/
 abbrev context.ValueStartTime.spec : Prop :=
   ∀ (ctx : GoInterfaceOk),
-  {{ context.startTimeOk (GF := GF) ctx }}
+  {{ isPkgInit (PROP := IProp GF) pkg_id.context ∗ context.startTimeOk ctx }}
     (App (Val #(methods ctx.ty go!"Value" ctx.v)) (Val #startTimeKeyAny))
   {{ (v : GoInterface), RET #v; ⌜startTimeRes v⌝ }}
 
