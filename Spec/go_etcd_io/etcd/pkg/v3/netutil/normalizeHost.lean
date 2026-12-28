@@ -1,7 +1,6 @@
 /-
-`netutil.normalizeHost(host)` (`pkg/netutil/host_normalize.go:31-50`; names only: its body calls `net.SplitHostPort`,
-`net.ParseIP`, `IP.To4` and `IP.String`, which no project here translates with bodies). The trust boundary: an axiom,
-`Proof/go_etcd_io/etcd/pkg/v3/netutil/normalizeHost.lean`. Lean-first (m1-adv, 2026-12-11).
+`netutil.normalizeHost(host)` (`pkg/netutil/host_normalize.go:31-57`) of a canonical dotted-IPv4 `host:port`. Proved over
+its body in `Proof/go_etcd_io/etcd/pkg/v3/netutil/normalizeHost.lean` (m1-adv, 2026-12-11; until 2026-12-28 an axiom).
 -/
 module
 

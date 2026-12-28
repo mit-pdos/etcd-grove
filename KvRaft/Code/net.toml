@@ -47,6 +47,8 @@ translate = ["!*", "Conn", "Listener", "Addr", "Error",
   "SplitHostPort", "AddrError",
   # (real start-up, 2026-12-24) `ParseIP` (ip.go:531), for `embed.checkBindURLs`, over `netip.ParseAddr`
   "ParseIP", "parseIP",
+  # `IP.String` (ip.go:299), for etcd's `netutil.normalizeHost`, over `netip.Addr.AppendTo`
+  "IP.String", "IP.appendTo", "hexString", "hexDigit", "IPv4len", "IPv6len",
   # UDP (etcd-grove#58, notes/net-udp.md): Go's `UDPConn` (`struct{ conn }`) and its calls down to
   # the model's `sysListener.listenUDP`, `UDPConn.readFrom`, `UDPConn.writeTo` ([model] below), over
   # the UDP extension's stubs; `conn`'s methods promoted to `*UDPConn` (their `MethodUnfold` facts:

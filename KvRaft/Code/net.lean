@@ -659,15 +659,18 @@ opaque sysARPHardwareGREIPv4 [GooseExts] [GoGlobalContext] : val
 
 opaque sysARPHardwareGREIPv6 [GooseExts] [GoGlobalContext] : val
 
-opaque IPv4len [GooseExts] [GoGlobalContext] : val
+@[reducible] noncomputable def IPv4len [GooseExts] [GoGlobalContext] : val :=
+  #(4 : Int)
 
-opaque IPv6len [GooseExts] [GoGlobalContext] : val
+@[reducible] noncomputable def IPv6len [GooseExts] [GoGlobalContext] : val :=
+  #(16 : Int)
 
 opaque maxProtoLength [GooseExts] [GoGlobalContext] : val
 
 opaque maxPortBufSize [GooseExts] [GoGlobalContext] : val
 
-opaque hexDigit [GooseExts] [GoGlobalContext] : val
+@[reducible] noncomputable def hexDigit [GooseExts] [GoGlobalContext] : val :=
+  #(go!"0123456789abcdef")
 
 opaque _IPPROTO_MPTCP [GooseExts] [GoGlobalContext] : val
 
@@ -2309,6 +2312,161 @@ noncomputable def IP.To4.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (Val #()))))))
   (App (Val (GoInstruction (GoLoad IP.ty))) (Var "$res0"))))))
+
+/-- String returns the string form of the IP address ip.
+    It returns one of 4 forms:
+      - "<nil>", if ip has length 0
+      - dotted decimal ("192.0.2.1"), if ip is an IPv4 or IP4-mapped IPv6 address
+      - IPv6 conforming to RFC 5952 ("2001:db8::1"), if ip is a valid IPv6 address
+      - the hexadecimal form of ip, without punctuation, if no other cases apply
+
+    go: ip.go:300:14 -/
+noncomputable def IP.String.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "ip"
+  (Lam BAnon
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "ip" (App (Val (GoInstruction (GoAlloc IP.ty))) (Var "ip"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "buf" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.byte)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType go.byte)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "buf"))
+  (App (App (Val (GoInstruction (MethodResolve IP.ty go!"appendTo"))) (App (Val (GoInstruction (GoLoad IP.ty))) (Var "ip"))) (Var "$a0")))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (Convert (go.GoType.SliceType go.byte) go.string))) (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "buf")))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "buf") (Var "$r0"))))))))
+  (Let "$sw" (Let "$a0" (App (Val (GoInstruction (GoLoad IP.ty))) (Var "ip"))
+  (App (App (Val (GoInstruction (FuncResolve go.len [IP.ty]))) (Val #())) (Var "$a0")))
+  (If (App (Val (GoInstruction (GoOp GoEquals go.int))) (Pair (Var "$sw") (App (Val (GoInstruction (Convert go.untypedInt go.int))) (Val IPv4len))))
+  (let maxCap := #(W64 15);
+  (Let "$r0" (App (App (App (Val (GoInstruction (FuncResolve go.make3 [(go.GoType.SliceType go.byte)]))) (Val #())) (Val #(W64 0))) (Val maxCap))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "buf") (Var "$r0"))))))
+  (If (App (Val (GoInstruction (GoOp GoEquals go.int))) (Pair (Var "$sw") (App (Val (GoInstruction (Convert go.untypedInt go.int))) (Val IPv6len))))
+  (let maxCap := #(W64 39);
+  (Let "$r0" (App (App (App (Val (GoInstruction (FuncResolve go.make3 [(go.GoType.SliceType go.byte)]))) (Val #())) (Val #(W64 0))) (Val maxCap))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "buf") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #())))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.int))) (Pair (Let "$a0" (App (Val (GoInstruction (GoLoad IP.ty))) (Var "ip"))
+  (App (App (Val (GoInstruction (FuncResolve go.len [IP.ty]))) (Val #())) (Var "$a0"))) (App (Val (GoInstruction (Convert go.untypedInt go.int))) (Val IPv4len))))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.int))) (Pair (Let "$a0" (App (Val (GoInstruction (GoLoad IP.ty))) (Var "ip"))
+  (App (App (Val (GoInstruction (FuncResolve go.len [IP.ty]))) (Val #())) (Var "$a0"))) (App (Val (GoInstruction (Convert go.untypedInt go.int))) (Val IPv6len))))) (Val #false)))
+  (Let "$r0" (App (Val (GoInstruction (GoOp GoPlus go.string))) (Pair (Val #(go!"?")) (Let "$a0" (App (Val (GoInstruction (GoLoad IP.ty))) (Var "ip"))
+  (App (App (Val (GoInstruction (FuncResolve hexString []))) (Val #())) (Var "$a0")))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.int))) (Pair (Let "$a0" (App (Val (GoInstruction (GoLoad IP.ty))) (Var "ip"))
+  (App (App (Val (GoInstruction (FuncResolve go.len [IP.ty]))) (Val #())) (Var "$a0"))) (Val #(W64 0)))))
+  (Let "$r0" (Val #(go!"<nil>"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val (GoInstruction (GoLoad go.string))) (Var "$res0"))))))
+
+/-- go: ip.go:322:6 -/
+noncomputable def hexString.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "b"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "b" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.byte)))) (Var "b"))
+  (Let "$r0" (App (App (Val (GoInstruction (FuncResolve go.make2 [(go.GoType.SliceType go.byte)]))) (Val #())) (App (Val (GoInstruction (GoOp GoMul go.int))) (Pair (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "b"))
+  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType go.byte)]))) (Val #())) (Var "$a0"))) (Val #(W64 2)))))
+  (Let "s" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.byte)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType go.byte)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (Convert (go.GoType.SliceType go.byte) go.string))) (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "s")))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (Let "$range" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "b"))
+  (Let "tn" (App (Val (GoInstruction (GoAlloc go.byte))) (App (Val (GoInstruction (GoZeroVal go.byte))) (Val #())))
+  (Let "i" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
+  (App (App (Val (slice.forRange go.byte)) (Var "$range"))
+  (Lam "$key"
+  (Lam "$value"
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$l0" (App (Val (GoInstruction (IndexRef (go.GoType.SliceType go.byte)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "s")) (App (Val (GoInstruction (GoOp GoMul go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "i")) (Val #(W64 2))))))
+  (Let "$l1" (App (Val (GoInstruction (IndexRef (go.GoType.SliceType go.byte)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "s")) (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoOp GoMul go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "i")) (Val #(W64 2)))) (Val #(W64 1))))))
+  (Let "$r0" (App (Val (GoInstruction (Index go.untypedString))) (Pair (Val hexDigit) (App (Val (GoInstruction (Convert go.byte go.int))) (App (Val (GoInstruction (GoOp GoShiftr go.byte))) (Pair (App (Val (GoInstruction (GoLoad go.byte))) (Var "tn")) (App (Val (GoInstruction (Convert go.untypedInt go.uint64))) (Val #(4 : Int))))))))
+  (Let "$r1" (App (Val (GoInstruction (Index go.untypedString))) (Pair (Val hexDigit) (App (Val (GoInstruction (Convert go.byte go.int))) (App (Val (GoInstruction (GoOp GoAnd go.byte))) (Pair (App (Val (GoInstruction (GoLoad go.byte))) (Var "tn")) (Val #(W8 15)))))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.byte))) (Pair (Var "$l1") (Var "$r1"))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.byte))) (Pair (Var "$l0") (Var "$r0")))))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "i") (Var "$key")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.byte))) (Pair (Var "tn") (Var "$value"))))))))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "s") (Var "$r0")))))))))
+  (App (Val (GoInstruction (GoLoad go.string))) (Var "$res0")))))
+
+/-- appendTo appends the string representation of ip to b and returns the expanded b
+    If len(ip) != IPv4len or IPv6len, it appends nothing.
+
+    go: ip.go:341:14 -/
+noncomputable def IP.appendTo.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "ip"
+  (Lam "b"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.byte)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType go.byte)))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "ip" (App (Val (GoInstruction (GoAlloc IP.ty))) (Var "ip"))
+  (Let "b" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.byte)))) (Var "b"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad IP.ty))) (Var "ip"))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.net.netip.AddrFromSlice []))) (Val #())) (Var "$a0")))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (Let "addr" (App (Val (GoInstruction (GoAlloc _root_.Perennial.net.netip.Addr.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.net.netip.Addr.ty))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "b"))
+  (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.net.netip.Addr.ty go!"AppendTo"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.net.netip.Addr.ty))) (Var "addr"))) (Var "$a0")))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val doExecute)
+  (Var "$r1")))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.net.netip.Addr.ty))) (Pair (Var "addr") (Var "$r0")))))))))))))
+  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve IP.ty go!"To4"))) (App (Val (GoInstruction (GoLoad IP.ty))) (Var "ip"))) (Val #()))
+  (Let "p4" (App (Val (GoInstruction (GoAlloc IP.ty))) (App (Val (GoInstruction (GoZeroVal IP.ty))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.int))) (Pair (Let "$a0" (App (Val (GoInstruction (GoLoad IP.ty))) (Var "p4"))
+  (App (App (Val (GoInstruction (FuncResolve go.len [IP.ty]))) (Val #())) (Var "$a0"))) (App (Val (GoInstruction (Convert go.untypedInt go.int))) (Val IPv4len)))))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad IP.ty))) (Var "p4"))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore IP.ty))) (Pair (Var "ip") (Var "$r0")))))
+  (App (Val doExecute)
+  (Val #())))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore IP.ty))) (Pair (Var "p4") (Var "$r0")))))))))))
+  (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "$res0"))))))
 
 /-- ParseIP parses s as an IP address, returning the result.
     The string s can be in IPv4 dotted decimal ("192.0.2.1"), IPv6
@@ -6225,15 +6383,25 @@ class IP.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSeman
   underlying : go.UnderlyingDirectedEq IP.ty IP.underlying
   method_set : go.MethodSetIs IP.ty [(go!"AppendText", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [(go.GoType.SliceType go.byte), go.error]))), (go!"DefaultMask", (some (go.signature.Signature [] false [IPMask.ty]))), (go!"Equal", (some (go.signature.Signature [IP.ty] false [go.bool]))), (go!"IsGlobalUnicast", (some (go.signature.Signature [] false [go.bool]))), (go!"IsInterfaceLocalMulticast", (some (go.signature.Signature [] false [go.bool]))), (go!"IsLinkLocalMulticast", (some (go.signature.Signature [] false [go.bool]))), (go!"IsLinkLocalUnicast", (some (go.signature.Signature [] false [go.bool]))), (go!"IsLoopback", (some (go.signature.Signature [] false [go.bool]))), (go!"IsMulticast", (some (go.signature.Signature [] false [go.bool]))), (go!"IsPrivate", (some (go.signature.Signature [] false [go.bool]))), (go!"IsUnspecified", (some (go.signature.Signature [] false [go.bool]))), (go!"MarshalText", (some (go.signature.Signature [] false [(go.GoType.SliceType go.byte), go.error]))), (go!"Mask", (some (go.signature.Signature [IPMask.ty] false [IP.ty]))), (go!"String", (some (go.signature.Signature [] false [go.string]))), (go!"To16", (some (go.signature.Signature [] false [IP.ty]))), (go!"To4", (some (go.signature.Signature [] false [IP.ty]))), (go!"net.appendTo", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [(go.GoType.SliceType go.byte)]))), (go!"net.matchAddrFamily", (some (go.signature.Signature [IP.ty] false [go.bool])))]
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType IP.ty) [(go!"AppendText", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [(go.GoType.SliceType go.byte), go.error]))), (go!"DefaultMask", (some (go.signature.Signature [] false [IPMask.ty]))), (go!"Equal", (some (go.signature.Signature [IP.ty] false [go.bool]))), (go!"IsGlobalUnicast", (some (go.signature.Signature [] false [go.bool]))), (go!"IsInterfaceLocalMulticast", (some (go.signature.Signature [] false [go.bool]))), (go!"IsLinkLocalMulticast", (some (go.signature.Signature [] false [go.bool]))), (go!"IsLinkLocalUnicast", (some (go.signature.Signature [] false [go.bool]))), (go!"IsLoopback", (some (go.signature.Signature [] false [go.bool]))), (go!"IsMulticast", (some (go.signature.Signature [] false [go.bool]))), (go!"IsPrivate", (some (go.signature.Signature [] false [go.bool]))), (go!"IsUnspecified", (some (go.signature.Signature [] false [go.bool]))), (go!"MarshalText", (some (go.signature.Signature [] false [(go.GoType.SliceType go.byte), go.error]))), (go!"Mask", (some (go.signature.Signature [IPMask.ty] false [IP.ty]))), (go!"String", (some (go.signature.Signature [] false [go.string]))), (go!"To16", (some (go.signature.Signature [] false [IP.ty]))), (go!"To4", (some (go.signature.Signature [] false [IP.ty]))), (go!"UnmarshalText", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [go.error]))), (go!"net.appendTo", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [(go.GoType.SliceType go.byte)]))), (go!"net.matchAddrFamily", (some (go.signature.Signature [IP.ty] false [go.bool])))]
+  String_unfold : MethodUnfold IP.ty go!"String" IP.String.impl
   To4_unfold : MethodUnfold IP.ty go!"To4" IP.To4.impl
+  appendTo_unfold : MethodUnfold IP.ty go!"appendTo" IP.appendTo.impl
+  ptr_String_unfold : MethodUnfold (go.GoType.PointerType IP.ty) go!"String" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve IP.ty go!"String"))) (App (Val (GoInstruction (GoLoad IP.ty))) (Var "$r"))))
   ptr_To4_unfold : MethodUnfold (go.GoType.PointerType IP.ty) go!"To4" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve IP.ty go!"To4"))) (App (Val (GoInstruction (GoLoad IP.ty))) (Var "$r"))))
+  ptr_appendTo_unfold : MethodUnfold (go.GoType.PointerType IP.ty) go!"appendTo" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve IP.ty go!"appendTo"))) (App (Val (GoInstruction (GoLoad IP.ty))) (Var "$r"))))
 
 attribute [instance] IP.TypeAssumptions.underlying
   IP.TypeAssumptions.method_set
   IP.TypeAssumptions.ptr_method_set
+  IP.TypeAssumptions.String_unfold
   IP.TypeAssumptions.To4_unfold
+  IP.TypeAssumptions.appendTo_unfold
+  IP.TypeAssumptions.ptr_String_unfold
   IP.TypeAssumptions.ptr_To4_unfold
+  IP.TypeAssumptions.ptr_appendTo_unfold
 
 opaque IPMask.nonempty_type : NonemptyType.{0}
 def IPMask : Type := IPMask.nonempty_type.type
@@ -7921,6 +8089,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   Listen_unfold : FuncUnfold Listen [] Listen.impl
   isConnError_unfold : FuncUnfold isConnError [] isConnError.impl
   isZeros_unfold : FuncUnfold isZeros [] isZeros.impl
+  hexString_unfold : FuncUnfold hexString [] hexString.impl
   ParseIP_unfold : FuncUnfold ParseIP [] ParseIP.impl
   parseIP_unfold : FuncUnfold parseIP [] parseIP.impl
   SplitHostPort_unfold : FuncUnfold SplitHostPort [] SplitHostPort.impl
@@ -8065,6 +8234,7 @@ attribute [instance] Assumptions.ipAttr_instance
   Assumptions.Listen_unfold
   Assumptions.isConnError_unfold
   Assumptions.isZeros_unfold
+  Assumptions.hexString_unfold
   Assumptions.ParseIP_unfold
   Assumptions.parseIP_unfold
   Assumptions.SplitHostPort_unfold

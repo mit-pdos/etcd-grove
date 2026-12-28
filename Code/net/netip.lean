@@ -65,7 +65,8 @@ opaque Prefix.underlying [GooseExts] [GoGlobalContext] : go.GoType
 
 opaque parsePrefixError.underlying [GooseExts] [GoGlobalContext] : go.GoType
 
-opaque digits [GooseExts] [GoGlobalContext] : val
+@[reducible] noncomputable def digits [GooseExts] [GoGlobalContext] : val :=
+  #(go!"0123456789abcdef")
 
 noncomputable def z0 [GooseExts] [GoGlobalContext] : GoString :=
   go!"net/netip.z0"
@@ -967,6 +968,119 @@ noncomputable def parseIPv6.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "s") (Var "$r0")))))))))
   (Pair (App (Val (GoInstruction (GoLoad Addr.ty))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1")))))))
 
+/-- MODEL: AddrFromSlice is Go's (netip.go:348), its two slice-to-array conversions written element
+    by element: Perennial's semantics has no rule for the conversion ([4]byte(slice) is stuck).
+    The switch gives each a slice of exactly the array's length, so the conversion cannot panic, and
+    the literal reads the same elements into the same array.
+
+    go: model.go:10:6 -/
+noncomputable def AddrFromSlice.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "slice"
+  (Let "ip" (App (Val (GoInstruction (GoAlloc Addr.ty))) (App (Val (GoInstruction (GoZeroVal Addr.ty))) (Val #())))
+  (Let "$res0" (Var "ip")
+  (Let "ok" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
+  (Let "$res1" (Var "ok")
+  (Seq (App (Val exceptionDo)
+  (Let "slice" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.byte)))) (Var "slice"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (CompositeLiteral Addr.ty))) (LiteralValue []))
+  (Let "$r1" (Val #false)
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore Addr.ty))) (Pair (Var "$res0") (Var "$r0")))))))))
+  (Let "$sw" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "slice"))
+  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType go.byte)]))) (Val #())) (Var "$a0")))
+  (If (App (Val (GoInstruction (GoOp GoEquals go.int))) (Pair (Var "$sw") (Val #(W64 4))))
+  (Let "$r0" (Let "$a0" (Let "$v0" (App (Val (GoInstruction (GoLoad go.byte))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType go.byte)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "slice")) (Val #(W64 0)))))
+  (Let "$v1" (App (Val (GoInstruction (GoLoad go.byte))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType go.byte)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "slice")) (Val #(W64 1)))))
+  (Let "$v2" (App (Val (GoInstruction (GoLoad go.byte))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType go.byte)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "slice")) (Val #(W64 2)))))
+  (Let "$v3" (App (Val (GoInstruction (GoLoad go.byte))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType go.byte)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "slice")) (Val #(W64 3)))))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.ArrayType 4 go.byte)))) (LiteralValue [(KeyedElement none (ElementExpression go.byte (Var "$v0"))), (KeyedElement none (ElementExpression go.byte (Var "$v1"))), (KeyedElement none (ElementExpression go.byte (Var "$v2"))), (KeyedElement none (ElementExpression go.byte (Var "$v3")))]))))))
+  (App (App (Val (GoInstruction (FuncResolve AddrFrom4 []))) (Val #())) (Var "$a0")))
+  (Let "$r1" (Val #true)
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore Addr.ty))) (Pair (Var "$res0") (Var "$r0")))))))
+  (If (App (Val (GoInstruction (GoOp GoEquals go.int))) (Pair (Var "$sw") (Val #(W64 16))))
+  (Let "$r0" (Let "$a0" (Let "$v0" (App (Val (GoInstruction (GoLoad go.byte))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType go.byte)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "slice")) (Val #(W64 0)))))
+  (Let "$v1" (App (Val (GoInstruction (GoLoad go.byte))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType go.byte)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "slice")) (Val #(W64 1)))))
+  (Let "$v2" (App (Val (GoInstruction (GoLoad go.byte))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType go.byte)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "slice")) (Val #(W64 2)))))
+  (Let "$v3" (App (Val (GoInstruction (GoLoad go.byte))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType go.byte)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "slice")) (Val #(W64 3)))))
+  (Let "$v4" (App (Val (GoInstruction (GoLoad go.byte))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType go.byte)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "slice")) (Val #(W64 4)))))
+  (Let "$v5" (App (Val (GoInstruction (GoLoad go.byte))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType go.byte)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "slice")) (Val #(W64 5)))))
+  (Let "$v6" (App (Val (GoInstruction (GoLoad go.byte))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType go.byte)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "slice")) (Val #(W64 6)))))
+  (Let "$v7" (App (Val (GoInstruction (GoLoad go.byte))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType go.byte)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "slice")) (Val #(W64 7)))))
+  (Let "$v8" (App (Val (GoInstruction (GoLoad go.byte))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType go.byte)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "slice")) (Val #(W64 8)))))
+  (Let "$v9" (App (Val (GoInstruction (GoLoad go.byte))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType go.byte)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "slice")) (Val #(W64 9)))))
+  (Let "$v10" (App (Val (GoInstruction (GoLoad go.byte))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType go.byte)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "slice")) (Val #(W64 10)))))
+  (Let "$v11" (App (Val (GoInstruction (GoLoad go.byte))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType go.byte)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "slice")) (Val #(W64 11)))))
+  (Let "$v12" (App (Val (GoInstruction (GoLoad go.byte))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType go.byte)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "slice")) (Val #(W64 12)))))
+  (Let "$v13" (App (Val (GoInstruction (GoLoad go.byte))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType go.byte)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "slice")) (Val #(W64 13)))))
+  (Let "$v14" (App (Val (GoInstruction (GoLoad go.byte))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType go.byte)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "slice")) (Val #(W64 14)))))
+  (Let "$v15" (App (Val (GoInstruction (GoLoad go.byte))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType go.byte)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "slice")) (Val #(W64 15)))))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.ArrayType 16 go.byte)))) (LiteralValue [(KeyedElement none (ElementExpression go.byte (Var "$v0"))), (KeyedElement none (ElementExpression go.byte (Var "$v1"))), (KeyedElement none (ElementExpression go.byte (Var "$v2"))), (KeyedElement none (ElementExpression go.byte (Var "$v3"))), (KeyedElement none (ElementExpression go.byte (Var "$v4"))), (KeyedElement none (ElementExpression go.byte (Var "$v5"))), (KeyedElement none (ElementExpression go.byte (Var "$v6"))), (KeyedElement none (ElementExpression go.byte (Var "$v7"))), (KeyedElement none (ElementExpression go.byte (Var "$v8"))), (KeyedElement none (ElementExpression go.byte (Var "$v9"))), (KeyedElement none (ElementExpression go.byte (Var "$v10"))), (KeyedElement none (ElementExpression go.byte (Var "$v11"))), (KeyedElement none (ElementExpression go.byte (Var "$v12"))), (KeyedElement none (ElementExpression go.byte (Var "$v13"))), (KeyedElement none (ElementExpression go.byte (Var "$v14"))), (KeyedElement none (ElementExpression go.byte (Var "$v15")))]))))))))))))))))))
+  (App (App (Val (GoInstruction (FuncResolve AddrFrom16 []))) (Val #())) (Var "$a0")))
+  (Let "$r1" (Val #true)
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore Addr.ty))) (Pair (Var "$res0") (Var "$r0")))))))
+  (App (Val doExecute)
+  (Val #()))))))))
+  (Pair (App (Val (GoInstruction (GoLoad Addr.ty))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res1")))))))))
+
+/-- v4 returns the i'th byte of ip. If ip is not an IPv4, v4 returns
+    unspecified garbage.
+
+    go: netip.go:360:16 -/
+noncomputable def Addr.v4.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "ip"
+  (Lam "i"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.uint8))) (App (Val (GoInstruction (GoZeroVal go.uint8))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "ip" (App (Val (GoInstruction (GoAlloc Addr.ty))) (Var "ip"))
+  (Let "i" (App (Val (GoInstruction (GoAlloc go.uint8))) (Var "i"))
+  (Let "$r0" (App (Val (GoInstruction (Convert go.uint64 go.uint8))) (App (Val (GoInstruction (GoOp GoShiftr go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (App (Val (GoInstruction (StructFieldRef uint128.ty go!"lo"))) (App (Val (GoInstruction (StructFieldRef Addr.ty go!"addr"))) (Var "ip")))) (App (Val (GoInstruction (Convert go.uint8 go.uint64))) (App (Val (GoInstruction (GoOp GoMul go.uint8))) (Pair (App (Val (GoInstruction (GoOp GoSub go.uint8))) (Pair (Val #(W8 3)) (App (Val (GoInstruction (GoLoad go.uint8))) (Var "i")))) (Val #(W8 8))))))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.uint8))) (Pair (Var "$res0") (Var "$r0")))))))))
+  (App (Val (GoInstruction (GoLoad go.uint8))) (Var "$res0"))))))
+
+/-- v6u16 returns the i'th 16-bit word of ip. If ip is an IPv4 address,
+    this accesses the IPv4-mapped IPv6 address form of the IP.
+
+    go: netip.go:372:16 -/
+noncomputable def Addr.v6u16.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "ip"
+  (Lam "i"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.uint16))) (App (Val (GoInstruction (GoZeroVal go.uint16))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "ip" (App (Val (GoInstruction (GoAlloc Addr.ty))) (Var "ip"))
+  (Let "i" (App (Val (GoInstruction (GoAlloc go.uint8))) (Var "i"))
+  (Let "$r0" (App (Val (GoInstruction (Convert go.uint64 go.uint16))) (App (Val (GoInstruction (GoOp GoShiftr go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (App (Val (GoInstruction (Index (go.GoType.ArrayType 2 (go.GoType.PointerType go.uint64))))) (Pair (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType uint128.ty) go!"halves"))) (App (Val (GoInstruction (StructFieldRef Addr.ty go!"addr"))) (Var "ip"))) (Val #())) (App (Val (GoInstruction (Convert go.uint8 go.int))) (App (Val (GoInstruction (GoOp GoRemainder go.uint8))) (Pair (App (Val (GoInstruction (GoOp GoDiv go.uint8))) (Pair (App (Val (GoInstruction (GoLoad go.uint8))) (Var "i")) (Val #(W8 4)))) (Val #(W8 2)))))))) (App (Val (GoInstruction (Convert go.uint8 go.uint64))) (App (Val (GoInstruction (GoOp GoMul go.uint8))) (Pair (App (Val (GoInstruction (GoOp GoSub go.uint8))) (Pair (Val #(W8 3)) (App (Val (GoInstruction (GoOp GoRemainder go.uint8))) (Pair (App (Val (GoInstruction (GoLoad go.uint8))) (Var "i")) (Val #(W8 4)))))) (Val #(W8 16))))))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.uint16))) (Pair (Var "$res0") (Var "$r0")))))))))
+  (App (Val (GoInstruction (GoLoad go.uint16))) (Var "$res0"))))))
+
 /-- Zone returns ip's IPv6 scoped addressing zone, if any.
 
     go: netip.go:408:16 -/
@@ -1013,6 +1127,25 @@ noncomputable def Addr.Is4.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0"))))))
 
+/-- Is4In6 reports whether ip is an "IPv4-mapped IPv6 address"
+    as defined by RFC 4291.
+    That is, it reports whether ip is in ::ffff:0:0/96.
+
+    go: netip.go:467:16 -/
+noncomputable def Addr.Is4In6.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "ip"
+  (Lam BAnon
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "ip" (App (Val (GoInstruction (GoAlloc Addr.ty))) (Var "ip"))
+  (Let "$r0" (If (If (App (App (Val (GoInstruction (MethodResolve Addr.ty go!"Is6"))) (App (Val (GoInstruction (GoLoad Addr.ty))) (Var "ip"))) (Val #())) (App (Val (GoInstruction (GoOp GoEquals go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (App (Val (GoInstruction (StructFieldRef uint128.ty go!"hi"))) (App (Val (GoInstruction (StructFieldRef Addr.ty go!"addr"))) (Var "ip")))) (Val #(W64 0)))) (Val #false)) (App (Val (GoInstruction (GoOp GoEquals go.uint64))) (Pair (App (Val (GoInstruction (GoOp GoShiftr go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (App (Val (GoInstruction (StructFieldRef uint128.ty go!"lo"))) (App (Val (GoInstruction (StructFieldRef Addr.ty go!"addr"))) (Var "ip")))) (App (Val (GoInstruction (Convert go.untypedInt go.uint64))) (Val #(32 : Int))))) (Val #(W64 65535)))) (Val #false))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0"))))))
+
 /-- Is6 reports whether ip is an IPv6 address, including IPv4-mapped
     IPv6 addresses.
 
@@ -1030,6 +1163,33 @@ noncomputable def Addr.Is6.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0"))))))
+
+/-- Unmap returns ip with any IPv4-mapped IPv6 address prefix removed.
+
+    That is, if ip is an IPv6 address wrapping an IPv4 address, it
+    returns the wrapped IPv4 address. Otherwise it returns ip unmodified.
+
+    go: netip.go:481:16 -/
+noncomputable def Addr.Unmap.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "ip"
+  (Lam BAnon
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc Addr.ty))) (App (Val (GoInstruction (GoZeroVal Addr.ty))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "ip" (App (Val (GoInstruction (GoAlloc Addr.ty))) (Var "ip"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad Addr.ty))) (Var "ip"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore Addr.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (If (App (App (Val (GoInstruction (MethodResolve Addr.ty go!"Is4In6"))) (App (Val (GoInstruction (GoLoad Addr.ty))) (Var "ip"))) (Val #()))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad (_root_.Perennial.unique.Handle.ty addrDetail.ty)))) (App (Val (GoInstruction (GlobalVarAddr z4))) (Val #())))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (_root_.Perennial.unique.Handle.ty addrDetail.ty)))) (Pair (App (Val (GoInstruction (StructFieldRef Addr.ty go!"z"))) (Var "ip")) (Var "$r0")))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val (GoInstruction (GoLoad Addr.ty))) (Var "$res0"))))))
 
 /-- WithZone returns an IP that's the same as ip but with the provided
     zone. If zone is empty, the zone is removed. If ip is an IPv4
@@ -1116,6 +1276,407 @@ noncomputable def Addr.As16.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.internal.byteorder.BEPutUint64 []))) (Val #())) (Var "$a0")) (Var "$a1"))))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.ArrayType 16 go.byte)))) (Var "$res0")))))))
 
+/-- AppendTo appends a text encoding of ip,
+    as generated by [Addr.MarshalText],
+    to b and returns the extended buffer.
+
+    go: netip.go:819:16 -/
+noncomputable def Addr.AppendTo.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "ip"
+  (Lam "b"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.byte)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType go.byte)))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "ip" (App (Val (GoInstruction (GoAlloc Addr.ty))) (Var "ip"))
+  (Let "b" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.byte)))) (Var "b"))
+  (Let "$sw" (App (Val (GoInstruction (GoLoad (_root_.Perennial.unique.Handle.ty addrDetail.ty)))) (App (Val (GoInstruction (StructFieldRef Addr.ty go!"z"))) (Var "ip")))
+  (If (App (Val (GoInstruction (GoOp GoEquals (_root_.Perennial.unique.Handle.ty addrDetail.ty)))) (Pair (Var "$sw") (App (Val (GoInstruction (GoLoad (_root_.Perennial.unique.Handle.ty addrDetail.ty)))) (App (Val (GoInstruction (GlobalVarAddr z0))) (Val #())))))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "b"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "$res0") (Var "$r0"))))))
+  (If (App (Val (GoInstruction (GoOp GoEquals (_root_.Perennial.unique.Handle.ty addrDetail.ty)))) (Pair (Var "$sw") (App (Val (GoInstruction (GoLoad (_root_.Perennial.unique.Handle.ty addrDetail.ty)))) (App (Val (GoInstruction (GlobalVarAddr z4))) (Val #())))))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "b"))
+  (App (App (Val (GoInstruction (MethodResolve Addr.ty go!"appendTo4"))) (App (Val (GoInstruction (GoLoad Addr.ty))) (Var "ip"))) (Var "$a0")))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "b"))
+  (App (App (Val (GoInstruction (MethodResolve Addr.ty go!"appendTo6"))) (App (Val (GoInstruction (GoLoad Addr.ty))) (Var "ip"))) (Var "$a0")))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (If (App (App (Val (GoInstruction (MethodResolve Addr.ty go!"Is4In6"))) (App (Val (GoInstruction (GoLoad Addr.ty))) (Var "ip"))) (Val #()))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "b"))
+  (App (App (Val (GoInstruction (MethodResolve Addr.ty go!"appendTo4In6"))) (App (Val (GoInstruction (GoLoad Addr.ty))) (Var "ip"))) (Var "$a0")))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #()))))))))))
+  (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "$res0"))))))
+
+/-- appendDecimal appends the decimal string representation of x to b.
+
+    go: netip.go:838:6 -/
+noncomputable def appendDecimal.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "b"
+  (Lam "x"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.byte)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType go.byte)))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "x" (App (Val (GoInstruction (GoAlloc go.uint8))) (Var "x"))
+  (Let "b" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.byte)))) (Var "b"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "b"))
+  (Let "$a1" (Let "$sl0" (App (Val (GoInstruction (Index go.untypedString))) (Pair (Val digits) (App (Val (GoInstruction (Convert go.uint8 go.int))) (App (Val (GoInstruction (GoOp GoRemainder go.uint8))) (Pair (App (Val (GoInstruction (GoLoad go.uint8))) (Var "x")) (Val #(W8 10)))))))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.byte)))) (LiteralValue [(KeyedElement none (ElementExpression go.byte (Var "$sl0")))])))
+  (App (App (App (Val (GoInstruction (FuncResolve go.append [(go.GoType.SliceType go.byte)]))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoGe go.uint8))) (Pair (App (Val (GoInstruction (GoLoad go.uint8))) (Var "x")) (Val #(W8 10)))))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "b"))
+  (Let "$a1" (Let "$sl0" (App (Val (GoInstruction (Index go.untypedString))) (Pair (Val digits) (App (Val (GoInstruction (Convert go.uint8 go.int))) (App (Val (GoInstruction (GoOp GoRemainder go.uint8))) (Pair (App (Val (GoInstruction (GoOp GoDiv go.uint8))) (Pair (App (Val (GoInstruction (GoLoad go.uint8))) (Var "x")) (Val #(W8 10)))) (Val #(W8 10)))))))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.byte)))) (LiteralValue [(KeyedElement none (ElementExpression go.byte (Var "$sl0")))])))
+  (App (App (App (Val (GoInstruction (FuncResolve go.append [(go.GoType.SliceType go.byte)]))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "b") (Var "$r0")))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoGe go.uint8))) (Pair (App (Val (GoInstruction (GoLoad go.uint8))) (Var "x")) (Val #(W8 100)))))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "b"))
+  (Let "$a1" (Let "$sl0" (App (Val (GoInstruction (Index go.untypedString))) (Pair (Val digits) (App (Val (GoInstruction (Convert go.uint8 go.int))) (App (Val (GoInstruction (GoOp GoDiv go.uint8))) (Pair (App (Val (GoInstruction (GoLoad go.uint8))) (Var "x")) (Val #(W8 100)))))))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.byte)))) (LiteralValue [(KeyedElement none (ElementExpression go.byte (Var "$sl0")))])))
+  (App (App (App (Val (GoInstruction (FuncResolve go.append [(go.GoType.SliceType go.byte)]))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "b") (Var "$r0")))))
+  (App (Val doExecute)
+  (Val #())))))))
+  (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "$res0"))))))
+
+/-- appendHex appends the hex string representation of x to b.
+
+    go: netip.go:852:6 -/
+noncomputable def appendHex.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "b"
+  (Lam "x"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.byte)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType go.byte)))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "x" (App (Val (GoInstruction (GoAlloc go.uint16))) (Var "x"))
+  (Let "b" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.byte)))) (Var "b"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "b"))
+  (Let "$a1" (Let "$sl0" (App (Val (GoInstruction (Index go.untypedString))) (Pair (Val digits) (App (Val (GoInstruction (Convert go.uint16 go.int))) (App (Val (GoInstruction (GoOp GoAnd go.uint16))) (Pair (App (Val (GoInstruction (GoLoad go.uint16))) (Var "x")) (Val #(W16 15)))))))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.byte)))) (LiteralValue [(KeyedElement none (ElementExpression go.byte (Var "$sl0")))])))
+  (App (App (App (Val (GoInstruction (FuncResolve go.append [(go.GoType.SliceType go.byte)]))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoGe go.uint16))) (Pair (App (Val (GoInstruction (GoLoad go.uint16))) (Var "x")) (Val #(W16 16)))))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "b"))
+  (Let "$a1" (Let "$sl0" (App (Val (GoInstruction (Index go.untypedString))) (Pair (Val digits) (App (Val (GoInstruction (Convert go.uint16 go.int))) (App (Val (GoInstruction (GoOp GoAnd go.uint16))) (Pair (App (Val (GoInstruction (GoOp GoShiftr go.uint16))) (Pair (App (Val (GoInstruction (GoLoad go.uint16))) (Var "x")) (App (Val (GoInstruction (Convert go.untypedInt go.uint64))) (Val #(4 : Int))))) (Val #(W16 15)))))))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.byte)))) (LiteralValue [(KeyedElement none (ElementExpression go.byte (Var "$sl0")))])))
+  (App (App (App (Val (GoInstruction (FuncResolve go.append [(go.GoType.SliceType go.byte)]))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "b") (Var "$r0")))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoGe go.uint16))) (Pair (App (Val (GoInstruction (GoLoad go.uint16))) (Var "x")) (Val #(W16 256)))))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "b"))
+  (Let "$a1" (Let "$sl0" (App (Val (GoInstruction (Index go.untypedString))) (Pair (Val digits) (App (Val (GoInstruction (Convert go.uint16 go.int))) (App (Val (GoInstruction (GoOp GoAnd go.uint16))) (Pair (App (Val (GoInstruction (GoOp GoShiftr go.uint16))) (Pair (App (Val (GoInstruction (GoLoad go.uint16))) (Var "x")) (App (Val (GoInstruction (Convert go.untypedInt go.uint64))) (Val #(8 : Int))))) (Val #(W16 15)))))))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.byte)))) (LiteralValue [(KeyedElement none (ElementExpression go.byte (Var "$sl0")))])))
+  (App (App (App (Val (GoInstruction (FuncResolve go.append [(go.GoType.SliceType go.byte)]))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "b") (Var "$r0")))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoGe go.uint16))) (Pair (App (Val (GoInstruction (GoLoad go.uint16))) (Var "x")) (Val #(W16 4096)))))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "b"))
+  (Let "$a1" (Let "$sl0" (App (Val (GoInstruction (Index go.untypedString))) (Pair (Val digits) (App (Val (GoInstruction (Convert go.uint16 go.int))) (App (Val (GoInstruction (GoOp GoShiftr go.uint16))) (Pair (App (Val (GoInstruction (GoLoad go.uint16))) (Var "x")) (App (Val (GoInstruction (Convert go.untypedInt go.uint64))) (Val #(12 : Int))))))))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.byte)))) (LiteralValue [(KeyedElement none (ElementExpression go.byte (Var "$sl0")))])))
+  (App (App (App (Val (GoInstruction (FuncResolve go.append [(go.GoType.SliceType go.byte)]))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "b") (Var "$r0")))))
+  (App (Val doExecute)
+  (Val #())))))))
+  (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "$res0"))))))
+
+/-- go: netip.go:873:16 -/
+noncomputable def Addr.appendTo4.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "ip"
+  (Lam "ret"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.byte)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType go.byte)))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "ip" (App (Val (GoInstruction (GoAlloc Addr.ty))) (Var "ip"))
+  (Let "ret" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.byte)))) (Var "ret"))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "ret"))
+  (Let "$a1" (Let "$a0" (Val #(W8 0))
+  (App (App (Val (GoInstruction (MethodResolve Addr.ty go!"v4"))) (App (Val (GoInstruction (GoLoad Addr.ty))) (Var "ip"))) (Var "$a0")))
+  (App (App (App (Val (GoInstruction (FuncResolve appendDecimal []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "ret"))
+  (Let "$a1" (Let "$sl0" (Val #(W8 46))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.byte)))) (LiteralValue [(KeyedElement none (ElementExpression go.byte (Var "$sl0")))])))
+  (App (App (App (Val (GoInstruction (FuncResolve go.append [(go.GoType.SliceType go.byte)]))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "ret"))
+  (Let "$a1" (Let "$a0" (Val #(W8 1))
+  (App (App (Val (GoInstruction (MethodResolve Addr.ty go!"v4"))) (App (Val (GoInstruction (GoLoad Addr.ty))) (Var "ip"))) (Var "$a0")))
+  (App (App (App (Val (GoInstruction (FuncResolve appendDecimal []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "ret"))
+  (Let "$a1" (Let "$sl0" (Val #(W8 46))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.byte)))) (LiteralValue [(KeyedElement none (ElementExpression go.byte (Var "$sl0")))])))
+  (App (App (App (Val (GoInstruction (FuncResolve go.append [(go.GoType.SliceType go.byte)]))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "ret"))
+  (Let "$a1" (Let "$a0" (Val #(W8 2))
+  (App (App (Val (GoInstruction (MethodResolve Addr.ty go!"v4"))) (App (Val (GoInstruction (GoLoad Addr.ty))) (Var "ip"))) (Var "$a0")))
+  (App (App (App (Val (GoInstruction (FuncResolve appendDecimal []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "ret"))
+  (Let "$a1" (Let "$sl0" (Val #(W8 46))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.byte)))) (LiteralValue [(KeyedElement none (ElementExpression go.byte (Var "$sl0")))])))
+  (App (App (App (Val (GoInstruction (FuncResolve go.append [(go.GoType.SliceType go.byte)]))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "ret"))
+  (Let "$a1" (Let "$a0" (Val #(W8 3))
+  (App (App (Val (GoInstruction (MethodResolve Addr.ty go!"v4"))) (App (Val (GoInstruction (GoLoad Addr.ty))) (Var "ip"))) (Var "$a0")))
+  (App (App (App (Val (GoInstruction (FuncResolve appendDecimal []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "ret"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "ret") (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "ret") (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "ret") (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "ret") (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "ret") (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "ret") (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "ret") (Var "$r0")))))))))
+  (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "$res0"))))))
+
+/-- go: netip.go:884:16 -/
+noncomputable def Addr.appendTo4In6.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "ip"
+  (Lam "ret"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.byte)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType go.byte)))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "ip" (App (Val (GoInstruction (GoAlloc Addr.ty))) (Var "ip"))
+  (Let "ret" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.byte)))) (Var "ret"))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "ret"))
+  (Let "$a1" (App (Val (GoInstruction (Convert go.untypedString (go.GoType.SliceType go.byte)))) (Val #(go!"::ffff:")))
+  (App (App (App (Val (GoInstruction (FuncResolve go.append [(go.GoType.SliceType go.byte)]))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "ret"))
+  (App (App (Val (GoInstruction (MethodResolve Addr.ty go!"appendTo4"))) (App (App (Val (GoInstruction (MethodResolve Addr.ty go!"Unmap"))) (App (Val (GoInstruction (GoLoad Addr.ty))) (Var "ip"))) (Val #()))) (Var "$a0")))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "ret"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals (_root_.Perennial.unique.Handle.ty addrDetail.ty)))) (Pair (App (Val (GoInstruction (GoLoad (_root_.Perennial.unique.Handle.ty addrDetail.ty)))) (App (Val (GoInstruction (StructFieldRef Addr.ty go!"z"))) (Var "ip"))) (App (Val (GoInstruction (GoLoad (_root_.Perennial.unique.Handle.ty addrDetail.ty)))) (App (Val (GoInstruction (GlobalVarAddr z6noz))) (Val #())))))))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "ret"))
+  (Let "$a1" (Let "$sl0" (Val #(W8 37))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.byte)))) (LiteralValue [(KeyedElement none (ElementExpression go.byte (Var "$sl0")))])))
+  (App (App (App (Val (GoInstruction (FuncResolve go.append [(go.GoType.SliceType go.byte)]))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "ret"))
+  (Let "$a1" (App (Val (GoInstruction (Convert go.string (go.GoType.SliceType go.byte)))) (App (App (Val (GoInstruction (MethodResolve Addr.ty go!"Zone"))) (App (Val (GoInstruction (GoLoad Addr.ty))) (Var "ip"))) (Val #())))
+  (App (App (App (Val (GoInstruction (FuncResolve go.append [(go.GoType.SliceType go.byte)]))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "ret") (Var "$r0")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "ret") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "ret") (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "ret") (Var "$r0")))))))))
+  (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "$res0"))))))
+
+/-- appendTo6 formats ip in IPv6 textual representation, appends the result to
+    the byte slice, and returns the updated slice. It follows the guidelines in
+    section 4 of RFC 5952 (https://tools.ietf.org/html/rfc5952#section-4): no
+    unnecessary zeros, use :: to elide the longest run of zeros, and don't use ::
+    to compact a single zero field.
+
+    go: netip.go:899:16 -/
+noncomputable def Addr.appendTo6.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "ip"
+  (Lam "ret"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.byte)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType go.byte)))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "ip" (App (Val (GoInstruction (GoAlloc Addr.ty))) (Var "ip"))
+  (Let "ret" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.byte)))) (Var "ret"))
+  (Let "$r0" (Val #(W8 255))
+  (Let "$r1" (Val #(W8 255))
+  (Let "zeroEnd" (App (Val (GoInstruction (GoAlloc go.uint8))) (App (Val (GoInstruction (GoZeroVal go.uint8))) (Val #())))
+  (Let "zeroStart" (App (Val (GoInstruction (GoAlloc go.uint8))) (App (Val (GoInstruction (GoZeroVal go.uint8))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "ret"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals (_root_.Perennial.unique.Handle.ty addrDetail.ty)))) (Pair (App (Val (GoInstruction (GoLoad (_root_.Perennial.unique.Handle.ty addrDetail.ty)))) (App (Val (GoInstruction (StructFieldRef Addr.ty go!"z"))) (Var "ip"))) (App (Val (GoInstruction (GoLoad (_root_.Perennial.unique.Handle.ty addrDetail.ty)))) (App (Val (GoInstruction (GlobalVarAddr z6noz))) (Val #())))))))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "ret"))
+  (Let "$a1" (Let "$sl0" (Val #(W8 37))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.byte)))) (LiteralValue [(KeyedElement none (ElementExpression go.byte (Var "$sl0")))])))
+  (App (App (App (Val (GoInstruction (FuncResolve go.append [(go.GoType.SliceType go.byte)]))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "ret"))
+  (Let "$a1" (App (Val (GoInstruction (Convert go.string (go.GoType.SliceType go.byte)))) (App (App (Val (GoInstruction (MethodResolve Addr.ty go!"Zone"))) (App (Val (GoInstruction (GoLoad Addr.ty))) (Var "ip"))) (Val #())))
+  (App (App (App (Val (GoInstruction (FuncResolve go.append [(go.GoType.SliceType go.byte)]))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "ret") (Var "$r0")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "ret") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (Let "$r0" (Val #(W8 0))
+  (Let "i" (App (Val (GoInstruction (GoAlloc go.uint8))) (App (Val (GoInstruction (GoZeroVal go.uint8))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (App (Val doFor) (Lam BAnon
+  (App (Val (GoInstruction (GoOp GoLt go.uint8))) (Pair (App (Val (GoInstruction (GoLoad go.uint8))) (Var "i")) (Val #(W8 8)))))) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "ret"))
+  (Let "$a1" (Let "$a0" (App (Val (GoInstruction (GoLoad go.uint8))) (Var "i"))
+  (App (App (Val (GoInstruction (MethodResolve Addr.ty go!"v6u16"))) (App (Val (GoInstruction (GoLoad Addr.ty))) (Var "ip"))) (Var "$a0")))
+  (App (App (App (Val (GoInstruction (FuncResolve appendHex []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "ret") (Var "$r0")))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.uint8))) (Pair (App (Val (GoInstruction (GoLoad go.uint8))) (Var "i")) (App (Val (GoInstruction (GoLoad go.uint8))) (Var "zeroStart")))))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "ret"))
+  (Let "$a1" (Let "$sl0" (Val #(W8 58))
+  (Let "$sl1" (Val #(W8 58))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.byte)))) (LiteralValue [(KeyedElement none (ElementExpression go.byte (Var "$sl0"))), (KeyedElement none (ElementExpression go.byte (Var "$sl1")))]))))
+  (App (App (App (Val (GoInstruction (FuncResolve go.append [(go.GoType.SliceType go.byte)]))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad go.uint8))) (Var "zeroEnd"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoGe go.uint8))) (Pair (App (Val (GoInstruction (GoLoad go.uint8))) (Var "i")) (Val #(W8 8)))))
+  (App (Val doBreak) (Val #()))
+  (App (Val doExecute)
+  (Val #())))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.uint8))) (Pair (Var "i") (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "ret") (Var "$r0"))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoGt go.uint8))) (Pair (App (Val (GoInstruction (GoLoad go.uint8))) (Var "i")) (Val #(W8 0)))))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "ret"))
+  (Let "$a1" (Let "$sl0" (Val #(W8 58))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.byte)))) (LiteralValue [(KeyedElement none (ElementExpression go.byte (Var "$sl0")))])))
+  (App (App (App (Val (GoInstruction (FuncResolve go.append [(go.GoType.SliceType go.byte)]))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "ret") (Var "$r0")))))
+  (App (Val doExecute)
+  (Val #())))))))
+  (Lam BAnon
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.uint8))) (Pair (Var "i") (App (Val (GoInstruction (GoOp GoPlus go.uint8))) (Pair (App (Val (GoInstruction (GoLoad go.uint8))) (Var "i")) (Val #(W8 1)))))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.uint8))) (Pair (Var "i") (Var "$r0"))))))))))
+  (Let "$r0" (Val #(W8 0))
+  (Let "i" (App (Val (GoInstruction (GoAlloc go.uint8))) (App (Val (GoInstruction (GoZeroVal go.uint8))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (App (Val doFor) (Lam BAnon
+  (App (Val (GoInstruction (GoOp GoLt go.uint8))) (Pair (App (Val (GoInstruction (GoLoad go.uint8))) (Var "i")) (Val #(W8 8)))))) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad go.uint8))) (Var "i"))
+  (Let "j" (App (Val (GoInstruction (GoAlloc go.uint8))) (App (Val (GoInstruction (GoZeroVal go.uint8))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoOp GoSub go.uint8))) (Pair (App (Val (GoInstruction (GoLoad go.uint8))) (Var "j")) (App (Val (GoInstruction (GoLoad go.uint8))) (Var "i"))))
+  (Let "l" (App (Val (GoInstruction (GoAlloc go.uint8))) (App (Val (GoInstruction (GoZeroVal go.uint8))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (If (App (Val (GoInstruction (GoOp GoGe go.uint8))) (Pair (App (Val (GoInstruction (GoLoad go.uint8))) (Var "l")) (Val #(W8 2)))) (App (Val (GoInstruction (GoOp GoGt go.uint8))) (Pair (App (Val (GoInstruction (GoLoad go.uint8))) (Var "l")) (App (Val (GoInstruction (GoOp GoSub go.uint8))) (Pair (App (Val (GoInstruction (GoLoad go.uint8))) (Var "zeroEnd")) (App (Val (GoInstruction (GoLoad go.uint8))) (Var "zeroStart")))))) (Val #false)))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad go.uint8))) (Var "i"))
+  (Let "$r1" (App (Val (GoInstruction (GoLoad go.uint8))) (Var "j"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.uint8))) (Pair (Var "zeroEnd") (Var "$r1"))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.uint8))) (Pair (Var "zeroStart") (Var "$r0")))))))
+  (App (Val doExecute)
+  (Val #())))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.uint8))) (Pair (Var "l") (Var "$r0")))))))))
+  (App (App (App (Val doFor) (Lam BAnon
+  (If (App (Val (GoInstruction (GoOp GoLt go.uint8))) (Pair (App (Val (GoInstruction (GoLoad go.uint8))) (Var "j")) (Val #(W8 8)))) (App (Val (GoInstruction (GoOp GoEquals go.uint16))) (Pair (Let "$a0" (App (Val (GoInstruction (GoLoad go.uint8))) (Var "j"))
+  (App (App (Val (GoInstruction (MethodResolve Addr.ty go!"v6u16"))) (App (Val (GoInstruction (GoLoad Addr.ty))) (Var "ip"))) (Var "$a0"))) (Val #(W16 0)))) (Val #false)))) (Lam BAnon
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.uint8))) (Pair (Var "j") (App (Val (GoInstruction (GoOp GoPlus go.uint8))) (Pair (App (Val (GoInstruction (GoLoad go.uint8))) (Var "j")) (Val #(W8 1)))))))))
+  (Lam BAnon
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.uint8))) (Pair (Var "j") (Var "$r0")))))))))
+  (Lam BAnon
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.uint8))) (Pair (Var "i") (App (Val (GoInstruction (GoOp GoPlus go.uint8))) (Pair (App (Val (GoInstruction (GoLoad go.uint8))) (Var "i")) (Val #(W8 1)))))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.uint8))) (Pair (Var "i") (Var "$r0"))))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.uint8))) (Pair (Var "zeroEnd") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.uint8))) (Pair (Var "zeroStart") (Var "$r0"))))))))))))
+  (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "$res0"))))))
+
+/-- halves returns the two uint64 halves of the uint128.
+
+    Logically, think of it as returning two uint64s.
+    It only returns pointers for inlining reasons on 32-bit platforms.
+
+    go: uint128.go:67:19 -/
+noncomputable def uint128.halves.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "u"
+  (Lam BAnon
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.ArrayType 2 (go.GoType.PointerType go.uint64))))) (App (Val (GoInstruction (GoZeroVal (go.GoType.ArrayType 2 (go.GoType.PointerType go.uint64))))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "u" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType uint128.ty)))) (Var "u"))
+  (Let "$r0" (Let "$v0" (App (Val (GoInstruction (StructFieldRef uint128.ty go!"hi"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType uint128.ty)))) (Var "u")))
+  (Let "$v1" (App (Val (GoInstruction (StructFieldRef uint128.ty go!"lo"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType uint128.ty)))) (Var "u")))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.ArrayType 2 (go.GoType.PointerType go.uint64))))) (LiteralValue [(KeyedElement none (ElementExpression (go.GoType.PointerType go.uint64) (Var "$v0"))), (KeyedElement none (ElementExpression (go.GoType.PointerType go.uint64) (Var "$v1")))]))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.ArrayType 2 (go.GoType.PointerType go.uint64))))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val (GoInstruction (GoLoad (go.GoType.ArrayType 2 (go.GoType.PointerType go.uint64))))) (Var "$res0"))))))
+
 noncomputable instance info' : PkgInfo pkg_id.net.netip where
   pkgImportedPkgs := [pkg_id.internal.bytealg, pkg_id.internal.byteorder, pkg_id.strconv, pkg_id.unique]
 
@@ -1188,6 +1749,7 @@ class uint128.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [Go
   set_lo : ∀ (x : uint128) (y : w64), go.IsGoStepPureDetTagged under (StructFieldSet uint128.underlying go!"lo") (PairV #x #y) (Val #(({ x with lo' := y } : uint128)))
   method_set : go.MethodSetIs uint128.ty [(go!"net/netip.addOne", (some (go.signature.Signature [] false [uint128.ty]))), (go!"net/netip.and", (some (go.signature.Signature [uint128.ty] false [uint128.ty]))), (go!"net/netip.bitsClearedFrom", (some (go.signature.Signature [go.uint8] false [uint128.ty]))), (go!"net/netip.bitsSetFrom", (some (go.signature.Signature [go.uint8] false [uint128.ty]))), (go!"net/netip.isZero", (some (go.signature.Signature [] false [go.bool]))), (go!"net/netip.not", (some (go.signature.Signature [] false [uint128.ty]))), (go!"net/netip.or", (some (go.signature.Signature [uint128.ty] false [uint128.ty]))), (go!"net/netip.subOne", (some (go.signature.Signature [] false [uint128.ty]))), (go!"net/netip.xor", (some (go.signature.Signature [uint128.ty] false [uint128.ty])))]
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType uint128.ty) [(go!"net/netip.addOne", (some (go.signature.Signature [] false [uint128.ty]))), (go!"net/netip.and", (some (go.signature.Signature [uint128.ty] false [uint128.ty]))), (go!"net/netip.bitsClearedFrom", (some (go.signature.Signature [go.uint8] false [uint128.ty]))), (go!"net/netip.bitsSetFrom", (some (go.signature.Signature [go.uint8] false [uint128.ty]))), (go!"net/netip.halves", (some (go.signature.Signature [] false [(go.GoType.ArrayType 2 (go.GoType.PointerType go.uint64))]))), (go!"net/netip.isZero", (some (go.signature.Signature [] false [go.bool]))), (go!"net/netip.not", (some (go.signature.Signature [] false [uint128.ty]))), (go!"net/netip.or", (some (go.signature.Signature [uint128.ty] false [uint128.ty]))), (go!"net/netip.subOne", (some (go.signature.Signature [] false [uint128.ty]))), (go!"net/netip.xor", (some (go.signature.Signature [uint128.ty] false [uint128.ty])))]
+  ptr_halves_unfold : MethodUnfold (go.GoType.PointerType uint128.ty) go!"halves" uint128.halves.impl
 
 attribute [instance] uint128.TypeAssumptions.type_repr
   uint128.TypeAssumptions.underlying
@@ -1197,6 +1759,7 @@ attribute [instance] uint128.TypeAssumptions.type_repr
   uint128.TypeAssumptions.set_lo
   uint128.TypeAssumptions.method_set
   uint128.TypeAssumptions.ptr_method_set
+  uint128.TypeAssumptions.ptr_halves_unfold
 
 structure addrDetail [GooseExts] where
   mk ::
@@ -1270,21 +1833,45 @@ class Addr.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSem
   set_z : ∀ (x : Addr) (y : (_root_.Perennial.unique.Handle addrDetail)), go.IsGoStepPureDetTagged under (StructFieldSet Addr.underlying go!"z") (PairV #x #y) (Val #(({ x with z' := y } : Addr)))
   method_set : go.MethodSetIs Addr.ty [(go!"AppendBinary", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [(go.GoType.SliceType go.byte), go.error]))), (go!"AppendText", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [(go.GoType.SliceType go.byte), go.error]))), (go!"AppendTo", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [(go.GoType.SliceType go.byte)]))), (go!"As16", (some (go.signature.Signature [] false [(go.GoType.ArrayType 16 go.byte)]))), (go!"As4", (some (go.signature.Signature [] false [(go.GoType.ArrayType 4 go.byte)]))), (go!"AsSlice", (some (go.signature.Signature [] false [(go.GoType.SliceType go.byte)]))), (go!"BitLen", (some (go.signature.Signature [] false [go.int]))), (go!"Compare", (some (go.signature.Signature [Addr.ty] false [go.int]))), (go!"Is4", (some (go.signature.Signature [] false [go.bool]))), (go!"Is4In6", (some (go.signature.Signature [] false [go.bool]))), (go!"Is6", (some (go.signature.Signature [] false [go.bool]))), (go!"IsGlobalUnicast", (some (go.signature.Signature [] false [go.bool]))), (go!"IsInterfaceLocalMulticast", (some (go.signature.Signature [] false [go.bool]))), (go!"IsLinkLocalMulticast", (some (go.signature.Signature [] false [go.bool]))), (go!"IsLinkLocalUnicast", (some (go.signature.Signature [] false [go.bool]))), (go!"IsLoopback", (some (go.signature.Signature [] false [go.bool]))), (go!"IsMulticast", (some (go.signature.Signature [] false [go.bool]))), (go!"IsPrivate", (some (go.signature.Signature [] false [go.bool]))), (go!"IsUnspecified", (some (go.signature.Signature [] false [go.bool]))), (go!"IsValid", (some (go.signature.Signature [] false [go.bool]))), (go!"Less", (some (go.signature.Signature [Addr.ty] false [go.bool]))), (go!"MarshalBinary", (some (go.signature.Signature [] false [(go.GoType.SliceType go.byte), go.error]))), (go!"MarshalText", (some (go.signature.Signature [] false [(go.GoType.SliceType go.byte), go.error]))), (go!"Next", (some (go.signature.Signature [] false [Addr.ty]))), (go!"Prefix", (some (go.signature.Signature [go.int] false [Prefix.ty, go.error]))), (go!"Prev", (some (go.signature.Signature [] false [Addr.ty]))), (go!"String", (some (go.signature.Signature [] false [go.string]))), (go!"StringExpanded", (some (go.signature.Signature [] false [go.string]))), (go!"Unmap", (some (go.signature.Signature [] false [Addr.ty]))), (go!"WithZone", (some (go.signature.Signature [go.string] false [Addr.ty]))), (go!"Zone", (some (go.signature.Signature [] false [go.string]))), (go!"net/netip.appendTo4", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [(go.GoType.SliceType go.byte)]))), (go!"net/netip.appendTo4In6", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [(go.GoType.SliceType go.byte)]))), (go!"net/netip.appendTo6", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [(go.GoType.SliceType go.byte)]))), (go!"net/netip.hasZone", (some (go.signature.Signature [] false [go.bool]))), (go!"net/netip.isZero", (some (go.signature.Signature [] false [go.bool]))), (go!"net/netip.marshalBinarySize", (some (go.signature.Signature [] false [go.int]))), (go!"net/netip.v4", (some (go.signature.Signature [go.uint8] false [go.uint8]))), (go!"net/netip.v6", (some (go.signature.Signature [go.uint8] false [go.uint8]))), (go!"net/netip.v6u16", (some (go.signature.Signature [go.uint8] false [go.uint16]))), (go!"net/netip.withoutZone", (some (go.signature.Signature [] false [Addr.ty])))]
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType Addr.ty) [(go!"AppendBinary", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [(go.GoType.SliceType go.byte), go.error]))), (go!"AppendText", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [(go.GoType.SliceType go.byte), go.error]))), (go!"AppendTo", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [(go.GoType.SliceType go.byte)]))), (go!"As16", (some (go.signature.Signature [] false [(go.GoType.ArrayType 16 go.byte)]))), (go!"As4", (some (go.signature.Signature [] false [(go.GoType.ArrayType 4 go.byte)]))), (go!"AsSlice", (some (go.signature.Signature [] false [(go.GoType.SliceType go.byte)]))), (go!"BitLen", (some (go.signature.Signature [] false [go.int]))), (go!"Compare", (some (go.signature.Signature [Addr.ty] false [go.int]))), (go!"Is4", (some (go.signature.Signature [] false [go.bool]))), (go!"Is4In6", (some (go.signature.Signature [] false [go.bool]))), (go!"Is6", (some (go.signature.Signature [] false [go.bool]))), (go!"IsGlobalUnicast", (some (go.signature.Signature [] false [go.bool]))), (go!"IsInterfaceLocalMulticast", (some (go.signature.Signature [] false [go.bool]))), (go!"IsLinkLocalMulticast", (some (go.signature.Signature [] false [go.bool]))), (go!"IsLinkLocalUnicast", (some (go.signature.Signature [] false [go.bool]))), (go!"IsLoopback", (some (go.signature.Signature [] false [go.bool]))), (go!"IsMulticast", (some (go.signature.Signature [] false [go.bool]))), (go!"IsPrivate", (some (go.signature.Signature [] false [go.bool]))), (go!"IsUnspecified", (some (go.signature.Signature [] false [go.bool]))), (go!"IsValid", (some (go.signature.Signature [] false [go.bool]))), (go!"Less", (some (go.signature.Signature [Addr.ty] false [go.bool]))), (go!"MarshalBinary", (some (go.signature.Signature [] false [(go.GoType.SliceType go.byte), go.error]))), (go!"MarshalText", (some (go.signature.Signature [] false [(go.GoType.SliceType go.byte), go.error]))), (go!"Next", (some (go.signature.Signature [] false [Addr.ty]))), (go!"Prefix", (some (go.signature.Signature [go.int] false [Prefix.ty, go.error]))), (go!"Prev", (some (go.signature.Signature [] false [Addr.ty]))), (go!"String", (some (go.signature.Signature [] false [go.string]))), (go!"StringExpanded", (some (go.signature.Signature [] false [go.string]))), (go!"Unmap", (some (go.signature.Signature [] false [Addr.ty]))), (go!"UnmarshalBinary", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [go.error]))), (go!"UnmarshalText", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [go.error]))), (go!"WithZone", (some (go.signature.Signature [go.string] false [Addr.ty]))), (go!"Zone", (some (go.signature.Signature [] false [go.string]))), (go!"net/netip.appendTo4", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [(go.GoType.SliceType go.byte)]))), (go!"net/netip.appendTo4In6", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [(go.GoType.SliceType go.byte)]))), (go!"net/netip.appendTo6", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [(go.GoType.SliceType go.byte)]))), (go!"net/netip.hasZone", (some (go.signature.Signature [] false [go.bool]))), (go!"net/netip.isZero", (some (go.signature.Signature [] false [go.bool]))), (go!"net/netip.marshalBinarySize", (some (go.signature.Signature [] false [go.int]))), (go!"net/netip.v4", (some (go.signature.Signature [go.uint8] false [go.uint8]))), (go!"net/netip.v6", (some (go.signature.Signature [go.uint8] false [go.uint8]))), (go!"net/netip.v6u16", (some (go.signature.Signature [go.uint8] false [go.uint16]))), (go!"net/netip.withoutZone", (some (go.signature.Signature [] false [Addr.ty])))]
+  AppendTo_unfold : MethodUnfold Addr.ty go!"AppendTo" Addr.AppendTo.impl
   As16_unfold : MethodUnfold Addr.ty go!"As16" Addr.As16.impl
   Is4_unfold : MethodUnfold Addr.ty go!"Is4" Addr.Is4.impl
+  Is4In6_unfold : MethodUnfold Addr.ty go!"Is4In6" Addr.Is4In6.impl
   Is6_unfold : MethodUnfold Addr.ty go!"Is6" Addr.Is6.impl
+  Unmap_unfold : MethodUnfold Addr.ty go!"Unmap" Addr.Unmap.impl
   WithZone_unfold : MethodUnfold Addr.ty go!"WithZone" Addr.WithZone.impl
   Zone_unfold : MethodUnfold Addr.ty go!"Zone" Addr.Zone.impl
+  appendTo4_unfold : MethodUnfold Addr.ty go!"appendTo4" Addr.appendTo4.impl
+  appendTo4In6_unfold : MethodUnfold Addr.ty go!"appendTo4In6" Addr.appendTo4In6.impl
+  appendTo6_unfold : MethodUnfold Addr.ty go!"appendTo6" Addr.appendTo6.impl
+  v4_unfold : MethodUnfold Addr.ty go!"v4" Addr.v4.impl
+  v6u16_unfold : MethodUnfold Addr.ty go!"v6u16" Addr.v6u16.impl
+  ptr_AppendTo_unfold : MethodUnfold (go.GoType.PointerType Addr.ty) go!"AppendTo" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve Addr.ty go!"AppendTo"))) (App (Val (GoInstruction (GoLoad Addr.ty))) (Var "$r"))))
   ptr_As16_unfold : MethodUnfold (go.GoType.PointerType Addr.ty) go!"As16" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve Addr.ty go!"As16"))) (App (Val (GoInstruction (GoLoad Addr.ty))) (Var "$r"))))
   ptr_Is4_unfold : MethodUnfold (go.GoType.PointerType Addr.ty) go!"Is4" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve Addr.ty go!"Is4"))) (App (Val (GoInstruction (GoLoad Addr.ty))) (Var "$r"))))
+  ptr_Is4In6_unfold : MethodUnfold (go.GoType.PointerType Addr.ty) go!"Is4In6" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve Addr.ty go!"Is4In6"))) (App (Val (GoInstruction (GoLoad Addr.ty))) (Var "$r"))))
   ptr_Is6_unfold : MethodUnfold (go.GoType.PointerType Addr.ty) go!"Is6" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve Addr.ty go!"Is6"))) (App (Val (GoInstruction (GoLoad Addr.ty))) (Var "$r"))))
+  ptr_Unmap_unfold : MethodUnfold (go.GoType.PointerType Addr.ty) go!"Unmap" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve Addr.ty go!"Unmap"))) (App (Val (GoInstruction (GoLoad Addr.ty))) (Var "$r"))))
   ptr_WithZone_unfold : MethodUnfold (go.GoType.PointerType Addr.ty) go!"WithZone" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve Addr.ty go!"WithZone"))) (App (Val (GoInstruction (GoLoad Addr.ty))) (Var "$r"))))
   ptr_Zone_unfold : MethodUnfold (go.GoType.PointerType Addr.ty) go!"Zone" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve Addr.ty go!"Zone"))) (App (Val (GoInstruction (GoLoad Addr.ty))) (Var "$r"))))
+  ptr_appendTo4_unfold : MethodUnfold (go.GoType.PointerType Addr.ty) go!"appendTo4" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve Addr.ty go!"appendTo4"))) (App (Val (GoInstruction (GoLoad Addr.ty))) (Var "$r"))))
+  ptr_appendTo4In6_unfold : MethodUnfold (go.GoType.PointerType Addr.ty) go!"appendTo4In6" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve Addr.ty go!"appendTo4In6"))) (App (Val (GoInstruction (GoLoad Addr.ty))) (Var "$r"))))
+  ptr_appendTo6_unfold : MethodUnfold (go.GoType.PointerType Addr.ty) go!"appendTo6" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve Addr.ty go!"appendTo6"))) (App (Val (GoInstruction (GoLoad Addr.ty))) (Var "$r"))))
+  ptr_v4_unfold : MethodUnfold (go.GoType.PointerType Addr.ty) go!"v4" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve Addr.ty go!"v4"))) (App (Val (GoInstruction (GoLoad Addr.ty))) (Var "$r"))))
+  ptr_v6u16_unfold : MethodUnfold (go.GoType.PointerType Addr.ty) go!"v6u16" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve Addr.ty go!"v6u16"))) (App (Val (GoInstruction (GoLoad Addr.ty))) (Var "$r"))))
 
 attribute [instance] Addr.TypeAssumptions.type_repr
   Addr.TypeAssumptions.underlying
@@ -1294,16 +1881,32 @@ attribute [instance] Addr.TypeAssumptions.type_repr
   Addr.TypeAssumptions.set_z
   Addr.TypeAssumptions.method_set
   Addr.TypeAssumptions.ptr_method_set
+  Addr.TypeAssumptions.AppendTo_unfold
   Addr.TypeAssumptions.As16_unfold
   Addr.TypeAssumptions.Is4_unfold
+  Addr.TypeAssumptions.Is4In6_unfold
   Addr.TypeAssumptions.Is6_unfold
+  Addr.TypeAssumptions.Unmap_unfold
   Addr.TypeAssumptions.WithZone_unfold
   Addr.TypeAssumptions.Zone_unfold
+  Addr.TypeAssumptions.appendTo4_unfold
+  Addr.TypeAssumptions.appendTo4In6_unfold
+  Addr.TypeAssumptions.appendTo6_unfold
+  Addr.TypeAssumptions.v4_unfold
+  Addr.TypeAssumptions.v6u16_unfold
+  Addr.TypeAssumptions.ptr_AppendTo_unfold
   Addr.TypeAssumptions.ptr_As16_unfold
   Addr.TypeAssumptions.ptr_Is4_unfold
+  Addr.TypeAssumptions.ptr_Is4In6_unfold
   Addr.TypeAssumptions.ptr_Is6_unfold
+  Addr.TypeAssumptions.ptr_Unmap_unfold
   Addr.TypeAssumptions.ptr_WithZone_unfold
   Addr.TypeAssumptions.ptr_Zone_unfold
+  Addr.TypeAssumptions.ptr_appendTo4_unfold
+  Addr.TypeAssumptions.ptr_appendTo4In6_unfold
+  Addr.TypeAssumptions.ptr_appendTo6_unfold
+  Addr.TypeAssumptions.ptr_v4_unfold
+  Addr.TypeAssumptions.ptr_v6u16_unfold
 
 structure parseAddrError [GooseExts] where
   mk ::
@@ -1429,6 +2032,9 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   parseIPv4Fields_unfold : FuncUnfold parseIPv4Fields [] parseIPv4Fields.impl
   parseIPv4_unfold : FuncUnfold parseIPv4 [] parseIPv4.impl
   parseIPv6_unfold : FuncUnfold parseIPv6 [] parseIPv6.impl
+  AddrFromSlice_unfold : FuncUnfold AddrFromSlice [] AddrFromSlice.impl
+  appendDecimal_unfold : FuncUnfold appendDecimal [] appendDecimal.impl
+  appendHex_unfold : FuncUnfold appendHex [] appendHex.impl
   import_bytealg_Assumption : _root_.Perennial.internal.bytealg.Assumptions
   import_byteorder_Assumption : _root_.Perennial.internal.byteorder.Assumptions
   import_strconv_Assumption : _root_.Perennial.strconv.Assumptions
@@ -1448,6 +2054,9 @@ attribute [instance] Assumptions.Addr_instance
   Assumptions.parseIPv4Fields_unfold
   Assumptions.parseIPv4_unfold
   Assumptions.parseIPv6_unfold
+  Assumptions.AddrFromSlice_unfold
+  Assumptions.appendDecimal_unfold
+  Assumptions.appendHex_unfold
   Assumptions.import_bytealg_Assumption
   Assumptions.import_byteorder_Assumption
   Assumptions.import_strconv_Assumption
