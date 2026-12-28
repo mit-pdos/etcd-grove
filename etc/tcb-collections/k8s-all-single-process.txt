@@ -76,6 +76,7 @@ axiom grpc_prometheus.NewServerMetrics.implOk 1745356618624843327
 axiom grpc_prometheus.ServerMetrics.InitializeMetrics.implOk 10058117468524650641
 axiom grpc_prometheus.ServerMetrics.StreamServerInterceptor.implOk 11110715366137097656
 axiom grpc_prometheus.ServerMetrics.UnaryServerInterceptor.implOk 858676523487351798
+axiom http.ClientGet_implOk 2358948740958542974
 axiom http.CloseIdleConnections_implOk 13864370825215022387
 axiom http.Error_implOk 17141935048674784282
 axiom http.Flush_implOk 14486973750821395800
@@ -115,6 +116,7 @@ axiom metrics.RecordEtcdEvent.implOk 8649382736350594013
 axiom metrics.RecordEtcdRequest.implOk 11749861891346456797
 axiom metrics.RecordListLatency.implOk 8919698494237301275
 axiom metrics.RecordStorageListMetrics.implOk 829147270448694441
+axiom netutil.normalizeHost.implOk 18082904782890706408
 axiom os.Getpagesize.implOk 5786832145342143509
 axiom otelgrpc.NewServerHandler.implOk 9224760307686370645
 axiom pbAuthenticateRequestT_reg 3638564177779427954

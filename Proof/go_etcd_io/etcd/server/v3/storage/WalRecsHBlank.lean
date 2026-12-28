@@ -30,6 +30,23 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 
+/-- **The history of the WAL `Create` leaves is empty** (`walHistH`'s introduction at `walDurFresh`): the fresh WAL's
+disk at the handle's incarnation, its name durable, and the history's authority at the empty history. What a client's
+end update of `wal.Create.specSrv` is committed with. -/
+theorem walHistH_fresh (h : WalH GF) :
+    letI := h.W
+    WalFs.walDiskAtI h.dir h.γ.inc (walDurFresh h.md) ∗ WalFs.walNamed h.dir h.γ.inc ∗
+      monoListAuthOwn h.γh 1 (walDurFresh h.md).H ⊢ walHistH h [] true := by
+  letI := h.W
+  unfold walHistH
+  iintro ⟨Hd, #Hn, Ha⟩
+  iexists walDurFresh h.md
+  iframe Hd Ha Hn
+  ipureintro
+  refine ⟨rfl, rfl, fun _ => ?_, rfl, rfl, rfl⟩
+  unfold walEntsSized walDurFresh
+  simp
+
 /-- **A blank history across a crash**: from the crash view and `walHistH h [] true` (given back), the new
 generation `W'`'s WAL directory `h.dir` at incarnation `0`: a WAL with the empty history, nothing purged
 (`cut = 0`), `h`'s metadata, sized, its entry durable (B4 S19: `walNamed_crash_keep`, from `walHistH`'s `walNamed`).

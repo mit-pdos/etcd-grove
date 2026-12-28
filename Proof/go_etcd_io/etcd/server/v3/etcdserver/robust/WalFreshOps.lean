@@ -22,6 +22,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.RestartWalOpenLent
 public import Spec.go_etcd_io.etcd.server.v3.storage.wal.ValidSnapshotEntries
 public import Spec.go_etcd_io.etcd.server.v3.storage.wal.Unsaved
 public import Proof.go_etcd_io.etcd.server.v3.storage.WalAreaFresh
+public import Proof.go_etcd_io.etcd.server.v3.storage.WalAreaFree
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootLeft
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.robust.WalStoreCrash
 
@@ -419,7 +420,7 @@ theorem walStoreF_reprobe (a : WalA GF) (Q : WalAbs → IProp GF) [∀ w, Timele
   simp only [walFreshPin]
   icases Hc with ⟨%o, Hd, %ho, -⟩
   obtain ⟨-, hef, hns, hne⟩ := ho
-  have hne' := hne (by decide)
+  have hne' := hne.1 (by decide)
   obtain ⟨d, rfl, -, hn⟩ : ∃ d, o = some d ∧ walNzH d.H = [] ∧ d.named = false := by
     rcases hef with h | h
     · exact absurd h hne'
@@ -509,10 +510,10 @@ def walPinIc (o : Option WalDur) : w64 × w64 :=
   | none => (W64 0, W64 0)
   | some _ => (W64 1, W64 0)
 
-theorem walPinIc_fact (o : Option WalDur) : (walPinIc o).1 ≠ W64 0 → o ≠ none := by
+theorem walPinIc_fact (o : Option WalDur) : (walPinIc o).1 ≠ W64 0 ↔ o ≠ none := by
   cases o with
-  | none => intro h; exact absurd rfl h
-  | some _ => intro _ h; cases h
+  | none => simp [walPinIc]
+  | some _ => simp only [walPinIc, ne_eq, reduceCtorEq, not_false_eq_true, iff_true]; decide
 
 theorem walRestNC_none_intro (a : WalA GF) (i : Nat) (d : WalDur) (h : walNoSaveD d ∧ d.named = true) :
     (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
@@ -547,7 +548,7 @@ theorem walRestAtN_view (a : WalA GF) (i : Nat) (w : WalAbs) :
       ∃ o : Option WalDur, (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
         iprop(WalFs.walDirIsI a.dir i o ∗
           (WalFs.walDirIsI a.dir i o -∗ walRestAtN a i w ∧
-            (∀ ic : w64 × w64, ⌜wal.ExistFalseOk o ∧ (ic.1 ≠ W64 0 → o ≠ none)⌝ -∗ walFreshPin a i true ic w) ∧
+            (∀ ic : w64 × w64, ⌜wal.ExistFalseOk o ∧ (ic.1 ≠ W64 0 ↔ o ≠ none)⌝ -∗ walFreshPin a i true ic w) ∧
             (⌜¬ wal.ExistFalseOk o⌝ -∗ walRestNC a i w ∨ (⌜∃ md, w = .made md [] 0⌝ ∗ walRestAtN a i w))))) := by
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
   rcases w with _ | ⟨md, _ | ⟨c, H⟩, m⟩
@@ -602,7 +603,7 @@ theorem walRestAtN_view (a : WalA GF) (i : Nat) (w : WalAbs) :
         simp only [walFreshPin]
         iexists some d; iframe Hd
         isplitr
-        · ipureintro; exact ⟨Or.inr ⟨md, d, rfl, rfl, hd.2⟩, he, fun d' h' => by cases h'; exact hd.1.toW, fun _ => by simp⟩
+        · ipureintro; exact ⟨Or.inr ⟨md, d, rfl, rfl, hd.2⟩, he, fun d' h' => by cases h'; exact hd.1.toW, hh.2⟩
         iright; ileft; iframe Hcl; ipureintro; intro d' h'; cases h'; exact hd.1
       · iintro %hne
         ileft
@@ -787,7 +788,7 @@ theorem walUnnP_pin (a : WalA GF) (i : Nat) (w : WalAbs) (d : WalDur) (hw : w = 
   iframe Hd
   isplitr
   · ipureintro
-    exact ⟨Or.inl rfl, Or.inr ⟨d, rfl, hd.1.1, hd.2⟩, fun d' h => by cases h; exact hd.1, fun _ h => by cases h⟩
+    exact ⟨Or.inl rfl, Or.inr ⟨d, rfl, hd.1.1, hd.2⟩, fun d' h => by cases h; exact hd.1, ⟨fun _ h => (by cases h), fun _ => (by decide)⟩⟩
   iright; iright
   ipureintro
   exact ⟨rfl, Or.inl rfl, d, rfl, hd.2⟩
@@ -814,10 +815,12 @@ def walExistOut (γw γk γhw : GName) (w : WalAbs) (b : Bool) : IProp GF :=
 /-- **`wal.Exist(dir)` on the fresh store** (`bootstrap.go:76`): the probe (`walStoreF_probe`, with the step's
 `notCrashed`), then `Exist`'s update served from the probed content (`walRestAtN_view` at `(0, 0)`, committing the
 checked pin when the view is `Exist`'s `false` view; `walProbeC_viewN` at a minted store's named probes `(1, 0)`,
-`(0, 2)`, where it cannot be); the area's rows (`walAreaFreshAK`) back. -/
+`(0, 2)`, where it cannot be); the area's rows (`walAreaFreshAK`) back,
+on `false` with the WAL's name free (`walAreaFreshFree`; `wal.Exist.specFree`, zp3-walcreate 2026-12-28): what
+`wal.Create.specSrv` starts from. -/
 theorem walFreshExist
     (hEx : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [WalFs.WalGS GF] [go.BasicIntoValInj],
-      wal.Exist.spec (GF := GF) walCodec walSrvMr)
+      wal.Exist.specFree (GF := GF) walCodec walSrvMr)
     [go.BasicIntoValInj] (a : WalA GF) (X : WalAbs → IProp GF) [∀ w, Timeless (X w)] (γw γk γhw γnm γds γtw : GName)
     (w : WalAbs) (dir : GoString) (hfe : @Fs.FsNoErrAt a.ext dir) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal ∗ walAreaFreshAK a dir ∗
@@ -825,7 +828,8 @@ theorem walFreshExist
         walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRepR a γk γhw γnm γds w ∗ X w)) (token γtw) ∗
         walAreaInv a }}
       (App (Val (@! go_etcd_io.etcd.server.v3.storage.wal.Exist)) (Val #dir))
-    {{ (b : Bool), RET #b; walAreaFreshAK a dir ∗ walExistOut γw γk γhw w b }} := by
+    {{ (b : Bool), RET #b;
+        ((⌜b = true⌝ ∗ walAreaFreshAK a dir) ∨ (⌜b = false⌝ ∗ walAreaFreshFree a dir)) ∗ walExistOut γw γk γhw w b }} := by
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
   iintro %Φ ⟨#Hpkg, Hak, Hw, #Hs, #Hai⟩ HΦ
   iapply (wp_notCrashed_acc _ _ rfl)
@@ -910,7 +914,7 @@ theorem walFreshExist
         imod Hmc with -
         by_cases hE : wal.ExistFalseOk o
         · icases Hback $$ Hd with ⟨-, Hpin, -⟩
-          have hE' : wal.ExistFalseOk o ∧ ((walPinIc o).1 ≠ W64 0 → o ≠ none) := ⟨hE, walPinIc_fact o⟩
+          have hE' : wal.ExistFalseOk o ∧ ((walPinIc o).1 ≠ W64 0 ↔ o ≠ none) := ⟨hE, walPinIc_fact o⟩
           ihave Hpin := Hpin $$ %(walPinIc o) %hE'
           -- the probe at `(0, 0)` is unminted: the checked pin holds `walNoNamedG`
           icases (walNmC_probe a γnm γds i t true (W64 0, W64 0) w).1 $$ Hm with (Hnn | ⟨-, %hm⟩)
@@ -1191,9 +1195,19 @@ theorem walFreshExist
   · iframe; iframe #
   iapply HΦ
   isplitl [Hpath Hres Hcp Htok]
-  · iunfold walAreaFreshAK
-    iframe Hpath Hres Hcp Htok Hao Hdd
-    ipureintro; exact ⟨rfl, hia, hca, hsp⟩
+  · icases Hres with (⟨%hbv, Hres⟩ | ⟨%hbv, Hres⟩)
+    · ileft
+      isplitr
+      · ipureintro; exact hbv
+      iunfold walAreaFreshAK
+      iframe Hpath Hres Hcp Htok Hao Hdd
+      ipureintro; exact ⟨rfl, hia, hca, hsp⟩
+    · iright
+      isplitr
+      · ipureintro; exact hbv
+      iunfold walAreaFreshFree
+      iframe Hpath Hres Hcp Htok Hao Hdd
+      ipureintro; exact ⟨rfl, hia, hca, hsp⟩
   unfold walExistQ walExistOut
   icases HQ with ⟨Hg, Hhp, %hw, (⟨%hE, %icp, %hicp, Hkc⟩ | ⟨%hnE, %t', %ic, %hic, Hkc⟩)⟩
   · isplitr
@@ -1457,7 +1471,7 @@ theorem walPhC_view (a : WalA GF) (v : Nat × WalHist × Bool × (w64 × w64)) (
       intro h1
       obtain ⟨-, -, hns, hic⟩ := ho
       cases o with
-      | none => exact absurd rfl (hic (by rw [h1]; decide))
+      | none => exact absurd rfl (hic.1 (by rw [h1]; decide))
       | some d => exact ⟨d, rfl, (hns d rfl).1, (hns d rfl).2.1, (hns d rfl).2.2.2.2⟩
     iintro Hd
     iexists o
@@ -1693,7 +1707,7 @@ theorem walPhC_clean (a : WalA GF) (v : Nat × WalHist × Bool × (w64 × w64)) 
     · simp only [walPhC, walFreshPin]
       iintro ⟨%o, Hd, %ho, #Hcl⟩
       icases Hcl with (%hn | ⟨#Hcl, %hs⟩ | %ht)
-      · exact absurd hn (ho.2.2.2 (by rw [h1]; decide))
+      · exact absurd hn (ho.2.2.2.1 (by rw [h1]; decide))
       rotate_left
       · exfalso
         exact absurd (h1.symm.trans ht.1) (by decide)

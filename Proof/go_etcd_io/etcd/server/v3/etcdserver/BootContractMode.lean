@@ -1,0 +1,72 @@
+/-
+**`bootstrap`'s first-start contract at one read mode** (#34, 2026-12-28). `bootstrapContractF` (`InvBoot.lean`) asks
+for `bootOk` at every read mode `rd` of the store's metadata (`ApplyNames.rd`: whether the holder of the batch lock is
+lent the backend's read transaction). `bootstrap` is proved at `rd = true` only (`bootstrapBackend.metaSnap_rdTrue`),
+and `NewServer` uses the contract at one mode, `!ρ.rd.kv.au`: `true` for a server with auth off. So `NewServer.specGAtA`
+takes the contract at that mode; the contract at every mode gives it (`bootstrapContractFAt_of`).
+-/
+module
+
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvBoot
+
+@[expose] public section
+
+noncomputable section
+
+namespace Perennial
+namespace EtcdGrove
+
+open Iris Iris.BI go_etcd_io.etcd.server.v3.etcdserver go_etcd_io.raft.v3
+
+section defs
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+variable [MemStorReg GF]
+
+/-- **`bootstrapContractF` at the read mode `rd`** (see the file header). -/
+def bootstrapContractFAt (rd : Bool) (R : IProp GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
+    (U : BootURLs) (γ : SrvRaft) (id : w64) (ctxs : List (List w8)) (N : Nat)
+    (dir : w64 → List GoString) : IProp GF :=
+  iprop(□ ∀ (Lk : TLink GF) (Ir : backend.BNames → IProp GF),
+      ({{ R ∗ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
+        ⌜bootCfgOk cfg ∧ bootCfgFresh cfg U ∧ N + 7 + bootWB ≤ backend.wbInit ∧
+          storage.dbOpensOk⌝ ∗
+        zapLoggerOk cfg.Logger' ∗
+        (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
+        ⌜EtcdVerifyOff (GF := GF)⌝ ∗
+        bootCfgRO cfg U ∗ memStorRegAuth (∅ : GMap Loc MemStorNamesRec) ∗
+        wal.bootRes cfg ∗
+        srvTermPos γ.cl ∗
+        Lk.B ∗ (∀ γB : backend.BNames, Ir γB) }}
+      (App (Val (@! bootstrap)) (Val #cfg))
+    {{ (b : Loc) (err : GoInterface), RET (PairV #b #err);
+        R ∗ (⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗
+          bootOk cfg γ id ctxs N dir b (Lk := Lk) (rd := rd) (Ir := Ir)) }}))
+
+instance bootstrapContractFAt_persistent (rd : Bool) (R : IProp GF)
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
+    (U : BootURLs) (γ : SrvRaft) (id : w64) (ctxs : List (List w8)) (N : Nat)
+    (dir : w64 → List GoString) :
+    Persistent (bootstrapContractFAt (GF := GF) rd R cfg U γ id ctxs N dir) := by
+  unfold bootstrapContractFAt; infer_instance
+
+/-- The contract at every read mode gives it at each. -/
+theorem bootstrapContractFAt_of (rd : Bool) (R : IProp GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
+    (U : BootURLs) (γ : SrvRaft) (id : w64) (ctxs : List (List w8)) (N : Nat)
+    (dir : w64 → List GoString) :
+    bootstrapContractF (GF := GF) R cfg U γ id ctxs N dir ⊢
+      bootstrapContractFAt (GF := GF) rd R cfg U γ id ctxs N dir := by
+  iintro #H
+  iunfold bootstrapContractF at H
+  iunfold bootstrapContractFAt
+  imodintro
+  iintro %Lk %Ir
+  iapply H $$ %Lk %Ir %rd
+
+end defs
+
+end EtcdGrove
+end Perennial

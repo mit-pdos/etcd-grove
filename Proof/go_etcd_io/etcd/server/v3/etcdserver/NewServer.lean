@@ -387,7 +387,7 @@ theorem NewServer.wp_proofGAtA_keeps
         "Htok" ∷ threadTok ∗
         "#Hfg" ∷ isFeatureGate cfg.ServerFeatureGate' ∗
         "#Hlcp" ∷ featureIs cfg.ServerFeatureGate' go!"LeaseCheckpoint" false ∗
-        "#Hboot" ∷ bootstrapContractF R cfg U γ id ctxs N dir ∗ "HR" ∷ R ∗
+        "#Hboot" ∷ bootstrapContractFAt (!ρ.rd.kv.au) R cfg U γ id ctxs N dir ∗ "HR" ∷ R ∗
         "#Hzlg" ∷ zapLoggerOk cfg.Logger' ∗
         "#Hvoff" ∷ ⌜EtcdVerifyOff (GF := GF)⌝ ∗
         "#Hcfgro" ∷ bootCfgRO cfg U ∗ "Hrauth" ∷ memStorRegAuth (∅ : GMap Loc MemStorNamesRec) ∗
@@ -481,10 +481,10 @@ theorem NewServer.wp_proofGAtA_keeps
   ihave #Hzpkg : isPkgInit (PROP := IProp GF) pkg_id.go_uber_org.zap $$ []
   · iPkgInit
   ihave #Hboot' := Hboot
-  iunfold bootstrapContractF at Hboot'
+  iunfold bootstrapContractFAt at Hboot'
   -- (d6 §13.12.3 step (i), 2026-12-06) the contract quantifies the link and row; the server's are trivial
   -- (d6 round (B) B2, part 1) at the server's link `srvLink γ ρ.lw`, half the fresh late slot as its boot part
-  ispecialize Hboot' $$ %(srvLink γ ρ.lw) %(fun _ => iprop(True)) %(!ρ.rd.kv.au)
+  ispecialize Hboot' $$ %(srvLink γ ρ.lw) %(fun _ => iprop(True))
   iunfold srvLateFresh at Hlw
   ihave ⟨HlwB, HlwK⟩ := dghostVar_halves ρ.lw (none : Option SrvLate) $$ Hlw
   -- (keepfix (c)) the contract's `srvTermPos γ.cl`, from the server's raft names (`srvRaftLogInv`)
@@ -3703,7 +3703,8 @@ theorem NewServer.wp_proofGAt
     isplitr; · iexact Hfg'
     isplitr; · iexact Hlcp'
     isplitr
-    · iapply (bootstrapContractF_of (GF := GF) iprop(emp) cfg U γ id ctxs N dir)
+    · iapply (bootstrapContractFAt_of (GF := GF) (!ρ.rd.kv.au) iprop(emp) cfg U γ id ctxs N dir)
+      iapply (bootstrapContractF_of (GF := GF) iprop(emp) cfg U γ id ctxs N dir)
       iexact Hboot'
     isplitr; · iempintro
     iexact Htail
