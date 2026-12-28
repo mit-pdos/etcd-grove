@@ -47,6 +47,7 @@ The bugs with a valid failing Go test (format: [README.md](README.md)); the find
 | [raft: `VerifyLeader` counts a follower's response to an InstallSnapshot sent before it was called, so a deposed leader confirms itself and serves a stale read](hraft-verifyleader-installsnapshot-stale-vote.md) | yes | hashicorp/raft#725 issue open; hashicorp/raft#763 issue open |
 | [raft: `VerifyLeader` counts responses to heartbeats and AppendEntries sent before it was called, so a deposed leader confirms itself and serves a stale read](hraft-verifyleader-stale-heartbeat-vote.md) | yes | hashicorp/raft#666 issue open; hashicorp/raft#108 issue closed; hashicorp/raft#603 issue closed |
 | [apiserver etcd3: GuaranteedUpdate from a cached object that changes nothing ignores a failed resource version precondition](k8s-etcd3-cached-noop-skips-preconditions.md) | yes | kubernetes/kubernetes#82303 pr closed; kubernetes/kubernetes#89828 pr closed |
+| [apiserver: the etcd feature check's per-endpoint goroutines race on one shared backoff](k8s-featurechecker-shared-backoff-race.md) | yes |  |
 | [clientv3/leasing: a range delete through the leasing KV ignores `WithPrevKV`](leasing-delete-range-drops-prevkv.md) | yes | etcd-io/etcd#20704 issue closed |
 | [clientv3/leasing: a transaction answered from the cache takes the wrong branch when it compares a missing key or a lease](leasing-evalcmp-missing-key.md) | yes | etcd-io/etcd#20704 issue closed |
 | [clientv3/leasing: a Get of a key another client has leased ignores the request's options](leasing-get-failed-acquire-options.md) | yes | etcd-io/etcd#20704 issue closed |
@@ -131,7 +132,6 @@ The bugs with a valid failing Go test (format: [README.md](README.md)); the find
 | [client-go: `Indexer.GetIndexers` races with `AddIndexers` (concurrent map read and write)](k8s-clientgo-getindexers-unlocked-map.md) | no |  |
 | [DaemonSet controller creates a second pod on a node after a pod create that is committed but returns an error](k8s-daemonset-ambiguous-create-duplicate-pod.md) | no | kubernetes/kubernetes#86140 pr merged; kubernetes/kubernetes#138181 pr merged; kubernetes/kubernetes#139657 pr open; kubernetes/enhancements#5647 issue open |
 | [apiserver etcd3: a list at a resource version of 2^63 or more returns the current objects instead of a "too large resource version" error](k8s-etcd3-list-exact-rv-above-int64.md) | no |  |
-| [apiserver: the etcd feature check's per-endpoint goroutines race on one shared backoff](k8s-featurechecker-shared-backoff-race.md) | no |  |
 | [client-go: the exponential failure rate limiter returns a negative delay when the backoff reaches exactly 2^63 ns](k8s-workqueue-exponential-backoff-2to63.md) | no |  |
 | [klog: Infof, Warningf and Errorf panic on an empty message when a logger is set](klog-printf-empty-with-logger.md) | no | kubernetes/klog#272 pr merged |
 | [clientv3/leasing: a `WithFromKey` delete does not make other leasing clients drop the keys they cache](leasing-delete-fromkey-skips-revoke.md) | no | etcd-io/etcd#22083 issue open; etcd-io/etcd#22118 pr open; etcd-io/etcd#20704 issue closed |
