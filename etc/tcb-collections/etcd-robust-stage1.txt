@@ -61,40 +61,36 @@ axiom grpc_prometheus.NewServerMetrics.implOk 17708830328999196720
 axiom grpc_prometheus.ServerMetrics.InitializeMetrics.implOk 13818630062009121032
 axiom grpc_prometheus.ServerMetrics.StreamServerInterceptor.implOk 13796981184387234953
 axiom grpc_prometheus.ServerMetrics.UnaryServerInterceptor.implOk 13504044768088871097
-axiom http.ClientGet_implOk 13019303581912342704
-axiom http.CloseIdleConnections_implOk 17453861143787901199
-axiom http.Error_implOk 17296855488192981878
-axiom http.Flush_implOk 13056640683046348032
-axiom http.HandleFunc_implOk 13017882000619157970
-axiom http.Handle_implOk 5682953830867732476
-axiom http.NewRequest_implOk 2213228375669139779
-axiom http.NewServeMux_implOk 11513222021749350929
-axiom http.ReadAll_any_okP 15063274677847092295
+axiom http.ClientGet_implOk 18444156862348193596
+axiom http.CloseIdleConnections_implOk 2015631135285141055
+axiom http.Error_implOk 11035988458888731230
+axiom http.Flush_implOk 16718592034077652022
+axiom http.HandleFunc_implOk 8518469792051315638
+axiom http.Handle_implOk 1231906873054878051
+axiom http.NewRequest_implOk 13543338042255170324
+axiom http.NewServeMux_implOk 420665043484746872
+axiom http.ReadAll_any_okP 10464019912505275244
 axiom http.ReadAll_ok 9171777479919262253
-axiom http.ReadAll_resp_okP 8748709107946758293
-axiom http.ReqBodyClose_implOk 6583517604069905776
-axiom http.ReqContext_implOk 10807177815542188916
-axiom http.RespCloseAny_implOk 15123584224327367843
-axiom http.RespClose_implOk 17321544381367946223
-axiom http.RespHeader_implOk 15259064517801196605
-axiom http.ServerServe_implOk 7200150545699245266
-axiom http.URLStringAny_ok 14774301072420310627
-axiom http.URLString_okP 8108545701836682854
-axiom http.WithContext_implOk 14308608645365857222
-axiom http.bodyRead_implOk 6672757776656191659
-axiom http.bodyStreamRead_implOk 8748272548706710597
-axiom http.mux_handlerOk_okP 425526369510153519
-axiom http.reqURL_okP 4174706133474964463
-axiom http.requestTooLarge_implOk 1636357919546051557
-axiom http.respRead_implOk 7252138362147677132
-axiom http.respWriteHeader_implOk 3319315702315658094
-axiom http.respWrite_implOk 7494147628095201256
+axiom http.ReadAll_resp_okP 4226819858330619769
+axiom http.ReqBodyClose_implOk 17003152256774028224
+axiom http.ReqContext_implOk 18370179343871840774
+axiom http.RespCloseAny_implOk 8563919775064103570
+axiom http.RespClose_implOk 8369644766554157186
+axiom http.RespHeader_implOk 14738790921822496634
+axiom http.ServerServe_implOk 15781117601697796773
+axiom http.WithContext_implOk 18008195852519849487
+axiom http.bodyRead_implOk 11046699825507568132
+axiom http.bodyStreamRead_implOk 17307669132630274370
+axiom http.mux_handlerOk_okP 6597252028774100143
+axiom http.requestTooLarge_implOk 8434451397743325657
+axiom http.respRead_implOk 15831229284165871716
+axiom http.respWriteHeader_implOk 16632949322563662974
+axiom http.respWrite_implOk 15148722001228037999
 axiom io.MultiReader.wp_proof 18409472140143122714
 axiom io.Pipe.wp_proof 8625276813662358691
 axiom io.PipeWriter.CloseWithError.wp_proof 2597053053231332084
-axiom leasehttp.ClientDo.implOk 15568872658957092270
-axiom leasehttp.transportErr_notLeaseNotFoundP 11571586966731620609
-axiom membership.RaftCluster.String.implOk 6982479222219875120
+axiom leasehttp.ClientDo.implOk 2410505642189765617
+axiom leasehttp.transportErr_notLeaseNotFoundP 3861070483560639187
 axiom os.Getpagesize.implOk 5786832145342143509
 axiom pbAuthDisableRequestT_reg 11668424442619174046
 axiom pbAuthDisableResponseT_reg 12821773742141274376
@@ -148,9 +144,9 @@ axiom pbPutRequestT_reg 3712289332428228597
 axiom pbPutResponseT_reg 5264055414405486900
 axiom pbRangeRequestT_reg 510104307286044570
 axiom pbRangeResponseT_reg 10098669835461710559
-axiom pbTxnRequestT_reg 7273316875496264430
+axiom pbTxnRequestT_reg 11395771984709907652
 axiom pbTxnResponseT_reg 17275162431380741825
-axiom probing.NewHandler.implOk 962503667654200790
+axiom probing.NewHandler.implOk 11296721131882998370
 axiom prometheus.CounterVec.With.implOk 11778472831453100167
 axiom prometheus.CounterVec.WithLabelValues.implOk 13869767719801075279
 axiom prometheus.GaugeVec.With.implOk 1130636658283583011
@@ -167,19 +163,18 @@ axiom prometheus.histogram.Observe.implOk 8873696383730110657
 axiom proto.EqualStatus.implOk 10522554373769022884
 axiom proto.Marshal.wp_proof 5008557925929144314
 axiom proto.Unmarshal.wp_proof 14929360492242293027
-axiom rafthttp.addPeerToProber.implOk 3995955918962600788
-axiom rafthttp.netErrNotRemoved_okP 17360228900899356854
+axiom rafthttp.addPeerToProber.implOk 3922449010506142484
+axiom rafthttp.netErrNotRemoved_okP 16373787686205579233
 axiom rand.Float64.implOk 7655886293047999035
 axiom reflect.DeepEqual.implOk_pgidSet 3117627323415534057
 axiom semver.NewVersion.implOk 2158197406869011024
 axiom snap.NewMessage.implOk 4706937264945745839
 axiom snap.Snapshotter.ReleaseSnapDBs.implOk 4219550994138323129
 axiom snap.Snapshotter.SaveDBFrom.implOk 9202040134695502378
-axiom streamKeyFromCtx.implOk 9153732085558801548
 axiom traceutil.Tracer.Start.implOk 11191671843057153175
-axiom transport.NewTimeoutTransport.implOk 15407640525022069911
+axiom transport.NewTimeoutTransport.implOk 775561331814095715
 axiom v3rpc.codec_proto 131079199783827209
-axiom v3rpc.logUnaryRequestStats.implOk 15520464069719148
+axiom v3rpc.logUnaryRequestStats.implOk 3382374833411576507
 axiom v3rpc.pbRangeRequestST_reg 13860007225111897965
 axiom v3rpc.pbRangeStreamResponseT_reg 2583286013853312754
 axiom v3rpc.pbWatchRequestT_reg 7821844088790585844
@@ -211,13 +206,11 @@ opaque Perennial.github_com.xiang90.probing.NewHandler.impl
 opaque Perennial.github_com.xiang90.probing.httpHealth.ServeHTTP.impl
 opaque Perennial.go_etcd_io.etcd.client.pkg.v3.transport.NewTimeoutTransport.impl
 opaque Perennial.go_etcd_io.etcd.client.v3.init.«0».impl
-opaque Perennial.go_etcd_io.etcd.client.v3.streamKeyFromCtx.impl
 opaque Perennial.go_etcd_io.etcd.pkg.v3.netutil.GetDefaultHost.impl
 opaque Perennial.go_etcd_io.etcd.pkg.v3.netutil.resolveURL.impl
 opaque Perennial.go_etcd_io.etcd.server.v3.auth.authStore.AuthInfoFromTLS.impl
 opaque Perennial.go_etcd_io.etcd.server.v3.auth.tokenSimple.genTokenPrefix.impl
 opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.serveVars.body
-opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster.String.impl
 opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.addPeerToProber.impl
 opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.snap.NewMessage.impl
 opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.snap.Snapshotter.ReleaseSnapDBs.impl
@@ -327,7 +320,6 @@ opaque http.srvHandedRaw
 opaque http.srvReqCtxRaw
 opaque http.transportErrRaw
 opaque http.transportOkRaw
-opaque http.urlOf
 opaque io.pipeW
 opaque leasePeersOk
 opaque mvcc.kvEncode

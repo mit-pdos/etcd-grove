@@ -8,6 +8,8 @@ hand.
 -/
 module
 
+public import Proof.k8s_io.apiserver.pkg.audit.AuditContextFrom
+public import Proof.k8s_io.apiserver.pkg.audit.AuditIDFrom
 public import Proof.go_etcd_io.etcd.client.v3.Client__Ctx
 public import Proof.go_etcd_io.etcd.client.v3.Client__Endpoints
 public import Proof.go_etcd_io.etcd.client.v3.Cmp__Clone
@@ -436,6 +438,14 @@ variable [sem : go.Semantics]
 variable [package_sem : k8s_io.apiserver.pkg.storage.etcd3.Assumptions]
 variable [reg : EtcdGrove.k8s.CompactorRegistry]
 
+theorem audit.wp_AuditContextFrom :
+    EtcdGrove.audit.AuditContextFrom.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.audit.AuditContextFrom.wp_proof
+
+theorem audit.wp_AuditIDFrom :
+    EtcdGrove.audit.AuditIDFrom.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.audit.AuditIDFrom.wp_proof audit.wp_AuditContextFrom
+
 theorem v3.Client.wp_Endpoints :
     EtcdGrove.Client.Endpoints.spec (GF := GF) (hG := hG) :=
   EtcdGrove.Client.Endpoints.wp_proof
@@ -506,7 +516,7 @@ theorem mvccpb.Event.wp_IsCreate :
 
 theorem audit.wp_GetAuditIDTruncated :
     EtcdGrove.audit.GetAuditIDTruncated.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.audit.GetAuditIDTruncated.wp_proof
+  EtcdGrove.audit.GetAuditIDTruncated.wp_proof audit.wp_AuditIDFrom
 
 theorem errors.wp_AsNoMatch [HasExt reflectExt] :
     EtcdGrove.errors.AsNoMatch.spec (GF := GF) (hG := hG) :=

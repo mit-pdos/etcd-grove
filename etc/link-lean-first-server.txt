@@ -983,10 +983,11 @@ v2stats_NewServerStats: =_root_.Perennial.time.wp_Now
 # `NewLeaderStats` translated and proved (2026-10-22), over zap's `NewNop` (mvcc's `@`).
 zap_NewNop: @
 v2stats_NewLeaderStats: zap_NewNop
-membership_RaftCluster__String:
+fmt_SprintfLen:
+membership_RaftCluster__String: types_ID__String fmt_SprintfLen
 membership_RaftCluster__SetVersionChangedNotifier:
 # `URLs.StringSlice` translated and proved (prove-ps2-misc, 2026-11-21), over `url.URL.String`'s spec.
-types_URLs__StringSlice: =http.URLStringAny_ok
+types_URLs__StringSlice: =http.wp_URLStringPlain
 config_ServerConfig__PeerDialTimeout:
 # (featuregate-4, 2026-11-23) `addFeatureGateMetrics` translated and proved, over featuregate's
 # `GetAll`/`Enabled` (through `isFeatureGate`) and `GaugeVec.With`
@@ -1214,9 +1215,9 @@ bootstrappedServer__Close: bootstrappedStorage__Close
 types_IDSlice__Len:
 types_IDSlice__Less:
 types_IDSlice__Swap:
-types_URLs__StringSlice+P: =http.URLStringAny_ok
-types_URLsMap__String: =http.URLStringAny_ok =_root_.Perennial.fmt.wp_Sprintf =_root_.Perennial.sort.wp_Strings =_root_.Perennial.strings.wp_Join
-config_CheckDuplicateURL: =http.URLStringAny_ok
+types_URLs__StringSlice+P: =http.wp_URLStringPlain
+types_URLsMap__String: =http.wp_URLStringPlain =_root_.Perennial.fmt.wp_Sprintf =_root_.Perennial.sort.wp_Strings =_root_.Perennial.strings.wp_Join
+config_CheckDuplicateURL: =http.wp_URLStringPlain
 config_ServerConfig__BootstrapTimeoutEffective:
 config_ServerConfig__ShouldDiscover:
 config_ServerConfig__hasLocalMember: fmt_Errorf
@@ -1640,13 +1641,13 @@ rafthttp_Transport__Start: rafthttp_newStreamRoundTripper rafthttp_NewRoundTripp
 rafthttp_addPeerToProber:
 rafthttp_addRemoteFromRequest: =http.Header.Get.wp_proof types_IDFromString =_root_.Perennial.strings.wp_Split
 rafthttp_checkClusterCompatibilityFromHeader: =http.Header.Get.wp_proof rafthttp_serverVersion rafthttp_minClusterVersion rafthttp_checkVersionCompatibility Version__String types_ID__String zap_Logger__Warn zap_String zap_Error
-rafthttp_checkPostResponse: strings_TrimSuffix fmt_ErrorfPlain zap_Logger__Error zap_String types_ID__String =http.Header.Get.wp_proof =http.Header.Get.wp_proofOwn =http.StatusText.wp_proof =http.URLStringAny_ok =http.reqURL_ok
+rafthttp_checkPostResponse: strings_TrimSuffix fmt_ErrorfPlain zap_Logger__Error zap_String types_ID__String =http.Header.Get.wp_proof =http.Header.Get.wp_proofOwn =http.StatusText.wp_proof =_root_.Perennial.net.url.URL.String.wp =http.reqURL_ok
 rafthttp_checkStreamSupport: semver_v3_New v3_Version__Major v3_Version__Minor Version__String
 rafthttp_checkVersionCompatibility: v3_MustParse rafthttp_compareMajorMinorVersion Version__String fmt_Errorf
 rafthttp_closeNotifier__Close:
 rafthttp_closeNotifier__closeNotify:
 rafthttp_compareMajorMinorVersion: semver_v3_New v3_Version__Major v3_Version__Minor v3_Version__LessThan
-rafthttp_createPostRequest: =http.URLString_ok =http.NewRequest_ok =http.Header.Set.wp_proof types_ID__String rafthttp_setPeerURLsHeader
+rafthttp_createPostRequest: =http.wp_URLString =http.NewRequest_ok =http.Header.Set.wp_proof types_ID__String rafthttp_setPeerURLsHeader
 rafthttp_isLinkHeartbeatMessage: Message__GetType Message__GetFrom raftpb_Message__GetTo
 rafthttp_isMsgApp: Message__GetType
 rafthttp_isMsgSnap: Message__GetType
@@ -1697,7 +1698,7 @@ rafthttp_remote__stop: rafthttp_pipeline__stop
 rafthttp_reportCriticalError:
 rafthttp_serverVersion: =http.Header.Get.wp_proof v3_MustParse
 # (`strings.Join`'s proof itself: its linked result in raft's Link takes `[StorageModel GF]`)
-rafthttp_setPeerURLsHeader: =http.URLStringAny_ok =_root_.Perennial.strings.wp_Join =http.Header.Set.wp_proof
+rafthttp_setPeerURLsHeader: =http.wp_URLStringPlain =_root_.Perennial.strings.wp_Join =http.Header.Set.wp_proof
 rafthttp_snapshotSender__stop:
 rafthttp_startPeer: rafthttp_newPeerStatus rafthttp_newURLPicker rafthttp_newSnapshotSender rafthttp_pipeline__start rafthttp_startStreamWriter rafthttp_streamReader__start types_ID__String rate_NewLimiter zap_Logger__Info zap_Logger__Warn zap_String zap_Error context_WithCancelBackground =_root_.Perennial.context.wp_Background
 rafthttp_startRemote: rafthttp_newPeerStatus rafthttp_newURLPicker rafthttp_pipeline__start
@@ -1705,7 +1706,7 @@ rafthttp_startStreamWriter: rafthttp_streamWriter__run
 rafthttp_streamHandler__ServeHTTP: =http.RespHeader_ok =http.Header.Set.wp_proof =http.Header.Get.wp_proof =http.Error_ok =http.respWriteHeader_ok =http.Flush_ok rafthttp_checkClusterCompatibilityFromHeader rafthttp_streamType__endpoint path_Dir path_Base types_IDFromString types_ID__String types_ID__String =_root_.Perennial.strings.wp_Split rafthttp_newCloseNotifier rafthttp_closeNotifier__Close rafthttp_closeNotifier__closeNotify rafthttp_peer__attachOutgoingConn zap_Logger__Warn zap_Logger__Debug zap_String zap_Error
 rafthttp_streamReader__close: =http.RespCloseAny_ok zap_Logger__Warn zap_String zap_Error types_ID__String
 rafthttp_streamReader__decodeLoop: rafthttp_streamReader__close rafthttp_newMsgAppV2Decoder rafthttp_messageDecoder__decode rafthttp_msgAppV2Decoder__decode =http.ReadFull_resp_ok =http.RespCloseAny_ok rafthttp_peerStatus__isActive rafthttp_isLinkHeartbeatMessage raftpb_MessageType__String proto_SizeMessage Message__GetFrom raftpb_Message__GetTo Message__GetType types_ID__String types_ID__String prometheus_CounterVec__WithLabelValues zap_Logger__Warn zap_String zap_Bool
-rafthttp_streamReader__dial: rafthttp_urlPicker__pick rafthttp_urlPicker__unreachable rafthttp_streamType__endpoint path_Join types_ID__String types_ID__String =http.Header.Get.wp_proof =http.URLString_ok =http.NewRequest_ok =http.readerHas_nil =http.Header.Set.wp_proof rafthttp_setPeerURLsHeader =http.WithContext_ok rafthttp_serverVersion v3_MustParse rafthttp_compareMajorMinorVersion rafthttp_checkStreamSupport httputil_GracefulClose =http.respReadAny_of_ok =http.ReadAll_resp_ok =http.RespClose_ok strings_TrimSuffix fmt_ErrorfPlain zap_Logger__Debug zap_Logger__Warn zap_String zap_Error
+rafthttp_streamReader__dial: rafthttp_urlPicker__pick rafthttp_urlPicker__unreachable rafthttp_streamType__endpoint path_Join types_ID__String types_ID__String =http.Header.Get.wp_proof =http.wp_URLString =http.NewRequest_ok =http.readerHas_nil =http.Header.Set.wp_proof rafthttp_setPeerURLsHeader =http.WithContext_ok rafthttp_serverVersion v3_MustParse rafthttp_compareMajorMinorVersion rafthttp_checkStreamSupport httputil_GracefulClose =http.respReadAny_of_ok =http.ReadAll_resp_ok =http.RespClose_ok strings_TrimSuffix fmt_ErrorfPlain zap_Logger__Debug zap_Logger__Warn zap_String zap_Error
 rafthttp_streamReader__pause:
 rafthttp_streamReader__resume:
 rafthttp_streamReader__run: rafthttp_streamReader__dial rafthttp_streamReader__decodeLoop rafthttp_streamType__String rafthttp_peerStatus__activate rafthttp_peerStatus__deactivate types_ID__String errors_Is transport_IsClosedConnError rate_Limiter__Wait zap_Logger__Info zap_Logger__Warn zap_String zap_Error

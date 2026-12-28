@@ -231,7 +231,7 @@ Client__unaryClientInterceptor: reuseOrNewWithCallOptions withVersion filterCall
 # isHaltErr/isUnavailableErr) over the generated Watch stub; trust boundary: grpc's status
 # (`status_FromError`, `status_Error`), zap's field constructors and `Logger.Info`, `time`'s
 # `Time.IsZero`, `context.WithCancel` over etcd's `valCtx` (`context_WithCancelValCtx`, since
-# 2026-12-28 proved from Perennial's foreign-parent spec), the names-only `streamKeyFromCtx`.
+# 2026-12-28 proved from Perennial's foreign-parent spec).
 OpWatch: Op__applyOpts
 # (prove-statuserror, 2026-11-26) `status.Error` over grpc's bodies: `fmt.Sprintf`, `codes.Code.String`
 # (over `strconv.FormatInt`) and the trust boundary `proto.Equal` of two `*spb.Status`
@@ -247,7 +247,7 @@ progressRequest__toPB:
 valCtx__Deadline:
 valCtx__Done:
 valCtx__Err:
-streamKeyFromCtx:
+streamKeyFromCtx: metadata_FromOutgoingContext =_root_.Perennial.fmt.wp_Sprintf
 isHaltErr: status_FromError
 isUnavailableErr: status_FromError
 watchGRPCStream__backoffIfUnavailable: isUnavailableErr

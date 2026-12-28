@@ -25,9 +25,9 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.embed.Assumptions]
 
 theorem embed.Config.getAdvertisePeerURLs.wp_proof
-    (hURLString : http.URLStringAny_spec (GF := GF) (hG := hG)) :
+    (hURLString : http.URLStringPlain_spec (GF := GF) (hG := hG)) :
     embed.Config.getAdvertisePeerURLs.spec (GF := GF) (hG := hG) := by
-  intro p dq dqu c us
+  intro p dq dqu c us Hplain
   wp_start as ⟨Hc, Hus⟩
   ihave %Hul := ownSlice_len _ _ _ $$ Hus
   wp_auto
@@ -39,12 +39,12 @@ theorem embed.Config.getAdvertisePeerURLs.wp_proof
       "i" ∷ i_ptr ↦ k ∗ "Hiu" ∷ iu_ptr ↦ iv ∗ "Hout" ∷ out ↦* xs ∗ "Hus" ∷ c.AdvertisePeerUrls' ↦*{dqu} us ∗ "Hc" ∷ p ↦{dq} c ∗
       "%Hk" ∷ ⌜0 ≤ sint.Z k ∧ sint.Z k ≤ sint.Z c.AdvertisePeerUrls'.len ∧ xs.length = us.length ∧
         ∀ (j : Nat) (u : _root_.Perennial.net.url.URL), j < sint.nat k → us[j]? = some u →
-          http.urlRootPlain u → xs[j]? = some (embed.urlStr u)⌝ : IProp GF)
+          xs[j]? = some (embed.urlStr u)⌝ : IProp GF)
     $$ [i Hiu Hout Hus Hc]
   · iexists W64 0, _, _
     iframe
     ipureintro
-    refine ⟨by decide, Hul.2, by rw [List.length_replicate, Hul.1], fun j u hj _ _ => ?_⟩
+    refine ⟨by decide, Hul.2, by rw [List.length_replicate, Hul.1], fun j u hj _ => ?_⟩
     exact absurd hj (by simp)
   wp_for HF
   obtain ⟨Hk1, Hk2, Hk3, Hk4⟩ := Hk
@@ -58,7 +58,7 @@ theorem embed.Config.getAdvertisePeerURLs.wp_proof
     (try wp_auto)
     (try simp only [Hb, _root_.and_self, ↓reduceIte])
     ihave ⟨Hu, Hus⟩ := (ownSlice_elem_acc (sint.Z k) u c.AdvertisePeerUrls' dqu us Hk1 Hu_lookup) $$ Hus
-    wp_apply (hURLString _ dqu u) $$ [Hu] as %s ⟨Hu, %Hs⟩
+    wp_apply (hURLString _ dqu u (Hplain u (List.mem_of_getElem? Hu_lookup))) $$ [Hu] as Hu
     · iexact Hu
     ihave Hus := Hus $$ Hu
     rw [show us.set (sint.nat k) u = us from by
@@ -79,7 +79,7 @@ theorem embed.Config.getAdvertisePeerURLs.wp_proof
     iexists k + W64 1, k, _
     iframe
     ipureintro
-    refine ⟨by word, by word, by simp [Hk3], fun j v hj hv hvr => ?_⟩
+    refine ⟨by word, by word, by simp [Hk3], fun j v hj hv => ?_⟩
     have hkn : sint.nat (k + W64 1) = sint.nat k + 1 := by unfold sint.nat; word
     rw [hkn] at hj
     rw [List.getElem?_set]
@@ -89,17 +89,23 @@ theorem embed.Config.getAdvertisePeerURLs.wp_proof
         ite_eq_left_of_eq_true _ _ (eq_true (by rw [Hk3]; exact (List.getElem?_eq_some_iff.1 hv).1))]
       have : v = u := by rw [hv] at Hu_lookup; exact Option.some.inj Hu_lookup
       subst this
-      rw [Hs hvr]; rfl
+      rfl
     · rw [ite_eq_right_of_eq_false _ _ (eq_false hjk)]
-      exact Hk4 j v (by omega) hv hvr
+      exact Hk4 j v (by omega) hv
   · (try wp_auto)
+    have hx : xs = us.map embed.urlStr := by
+      apply List.ext_getElem?
+      intro j
+      rw [List.getElem?_map]
+      rcases hu : us[j]? with _ | u
+      · exact List.getElem?_eq_none (by rw [Hk3]; exact List.getElem?_eq_none_iff.1 hu)
+      refine Hk4 j u ?_ hu
+      have hjl : j < us.length := (List.getElem?_eq_some_iff.1 hu).1
+      have := Hul.1
+      unfold sint.nat at *; word
+    subst hx
     iapply HΦ
     iframe
-    ipureintro
-    refine ⟨Hk3, fun j u hu hur => Hk4 j u ?_ hu hur⟩
-    have hjl : j < us.length := (List.getElem?_eq_some_iff.1 hu).1
-    have := Hul.1
-    unfold sint.nat at *; word
 
 end proof
 

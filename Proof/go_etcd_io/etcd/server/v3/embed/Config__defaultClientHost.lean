@@ -25,7 +25,7 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.embed.Assumptions]
 
 theorem embed.Config.defaultClientHost.wp_proof
-    (hURLString : http.URLStringAny_spec (GF := GF) (hG := hG)) :
+    (hURLString : http.URLStringPlain_spec (GF := GF) (hG := hG)) :
     embed.Config.defaultClientHost.spec (GF := GF) (hG := hG) := by
   intro p dq dqu c us Hplain
   wp_start as ⟨#Hv, Hc, Hus⟩
@@ -39,10 +39,10 @@ theorem embed.Config.defaultClientHost.wp_proof
     obtain ⟨u, rfl⟩ : ∃ u, us = [u] := List.length_eq_one_iff.1 (by rw [Hul.1, h1]; rfl)
     rw [if_pos (show 0 ≤ sint.Z (W64 0) ∧ sint.Z (W64 0) < sint.Z c.AdvertiseClientUrls'.len by rw [h1]; decide)]
     ihave ⟨Hu, Hus⟩ := (ownSlice_elem_acc (sint.Z (W64 0)) u c.AdvertiseClientUrls' dqu [u] (by decide) (by rfl)) $$ Hus
-    wp_apply (hURLString _ dqu u) $$ [Hu] as %s ⟨Hu, %Hs⟩
+    wp_apply (hURLString _ dqu u (Hplain u (by simp))) $$ [Hu] as Hu
     · iexact Hu
     ihave Hus := Hus $$ Hu
-    rw [show [u].set (sint.nat (W64 0)) u = [u] from rfl, Hs (Hplain u (by simp))]
+    rw [show [u].set (sint.nat (W64 0)) u = [u] from rfl]
     have he : (List.map embed.urlStr [u] = [go!"http://localhost:2379"]) = (go!"http://" ++ u.Host' = go!"http://localhost:2379") := by
       simp [embed.urlStr]
     simp only [he]

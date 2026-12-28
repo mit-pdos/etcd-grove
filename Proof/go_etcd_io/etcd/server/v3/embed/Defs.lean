@@ -33,9 +33,10 @@ def embed.hostURLOk [GooseExts] (u : _root_.Perennial.net.url.URL) : Prop :=
   u.Scheme' = go!"http" ∧ ∃ h p : GoString, u.Host' = h ++ W8 58 :: p ∧ h ≠ [] ∧
     ∀ c ∈ h ++ p, c ≠ W8 58 ∧ c ≠ W8 91 ∧ c ≠ W8 93
 
-/-- **`checkBindURLs`'s condition on a URL**: scheme `http`, a host `h:p` with `h` a canonical dotted IPv4 address. -/
+/-- **`checkBindURLs`'s condition on a URL**: scheme `http`, a host `h:p` with `h` a canonical dotted IPv4 address; and the URL is plain
+(`http.urlRootPlain`), as `url.URL.String` of the configuration's URLs needs. -/
 def embed.bindURLOk [GooseExts] (u : _root_.Perennial.net.url.URL) : Prop :=
-  u.Scheme' = go!"http" ∧ ∃ h p : GoString, u.Host' = h ++ W8 58 :: p ∧ netutil.ipv4Host h ∧
+  http.urlRootPlain u ∧ ∃ h p : GoString, u.Host' = h ++ W8 58 :: p ∧ netutil.ipv4Host h ∧
     ∀ c ∈ h ++ p, c ≠ W8 58 ∧ c ≠ W8 91 ∧ c ≠ W8 93
 
 /-- A dotted IPv4 address is not `localhost`. -/

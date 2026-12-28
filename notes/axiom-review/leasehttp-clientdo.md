@@ -208,3 +208,27 @@ HTTP requests, which raw protocols would then have to meet). Both for coordinato
 - `TimeToLiveHTTP`'s body is a `*bytes.Reader`; `readerHas` (what `NewRequest_spec` takes of a fixed body) has only
   `nil` and `*bytes.Buffer`, so T3 needs a case for it (Go's `NewRequest` snapshots both alike).
 - No bug in etcd or Go found; F1-F3 are gaps in the trusted text.
+
+## The round tripper's premise once `reqRest` states the URL (2026-12-28)
+
+On branch `zp3-ax-url/2026-12-28`: `reqRest` also says that the request's `URL` is read-only and
+`urlRenders` (a scheme; no user, opaque part or fragment). `roundTripperOk`'s triple takes `reqOwn`, so `ClientDo.implOk` and
+`ClientGet_implOk` then ask less of the round tripper: they hold only if every request they send it has such a URL. A followed
+redirect would break that: its URL comes from `Location` and can have a user and a fragment. Neither axiom follows one:
+
+- `leasehttp.ClientDo.implSpecP`'s pre has `http.clientAt c rt (W64 0) cr ∗ http.redirLastOk cr`, and `ClientGet_implSpecP`'s has
+  `clientAt c rt tmo cr ∗ redirLastOk cr`: the same `cr`, the client's `CheckRedirect` field (`clientAt` owns the whole struct,
+  read-only). `redirLastOk cr` says that `cr r via`, for every `r` and `via`, returns the value of `http.ErrUseLastResponse`.
+- go1.27.3 `client.go`, `do`: on a redirect it builds the new request, calls `c.checkRedirect(req, reqs)`, and at
+  `err == ErrUseLastResponse` returns the last response, before the loop's next `c.send`. So the round tripper is called once.
+- That one request: `Do` sends the caller's, or `send`'s shallow copy with the same `*URL` (`forkReq`), which the axiom's
+  `doReq` (`reqOwn`) covers. `Get` sends `NewRequest("GET", "http://" + a + path)`'s, whose URL renders: `urlHostOk a` (no `@`), `path`
+  starts with `/` and is `urlPathPlain` (no `?`, `#`, `%`).
+- `CheckRedirect` is handed the new request, whose URL need not render. `redirLastOk` quantifies over every `r` and gives `cr`
+  nothing about it: no `reqRest`, no points-to. The request is not returned either. `reqRest` comes only from
+  `NewRequest_implOk` and `WithContext_implOk`; the other axioms return it only of the request they took.
+
+Measured (`examples/premisefix/httphost/redirect_test.go`, 301, 302, 303, 307, 308, `Do` and `Get`, `Location`
+`http://user:pw@b:2/next#frag`): with etcd's `CheckRedirect`, one call of the round tripper, with the caller's URL, while
+`CheckRedirect` gets a URL with the user and the fragment. A client without it does send that URL: without `redirLastOk` the
+two axioms would be false.

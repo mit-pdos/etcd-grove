@@ -25,7 +25,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.embed.Assumptions]
 abbrev embed.Config.defaultPeerHost.spec : Prop :=
   ∀ (p : Loc) (dq dqu : DFrac) (c : go_etcd_io.etcd.server.v3.embed.Config) (us : List _root_.Perennial.net.url.URL),
   (∀ u ∈ us, http.urlRootPlain u) →
-  {{ (embed.varsInit ∗ p ↦{dq} c ∗ c.AdvertisePeerUrls' ↦*{dqu} us : IProp GF) }}
+  {{ (isPkgInit (PROP := IProp GF) pkg_id.net.url ∗ embed.varsInit ∗ p ↦{dq} c ∗ c.AdvertisePeerUrls' ↦*{dqu} us : IProp GF) }}
     (App (Val (p @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.embed.Config.ty @!! go!"defaultPeerHost")) (Val #()))
   {{ RET #(decide (us.map embed.urlStr = [go!"http://localhost:2380"])); p ↦{dq} c ∗ c.AdvertisePeerUrls' ↦*{dqu} us }}
 

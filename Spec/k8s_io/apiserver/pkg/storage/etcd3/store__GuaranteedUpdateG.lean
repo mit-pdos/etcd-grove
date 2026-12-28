@@ -51,7 +51,7 @@ abbrev store.GuaranteedUpdateG.spec : Prop :=
           c.S.storedSizeOk o') ∧
         -- the cached object's scope premise (D1; `issues/k8s-etcd3-cached-noop-skips-preconditions.md`)
         (∀ o r, ca = some (o, r) → pr.rv = none ∧ ∀ n, f o n = f o (uint.nat r))⌝ ∗
-      ctxOk ci cd ∗ ctxErrClient ci cd ∗ k8sctx.k8sCtxOk ci ∗ c.S.objAt dest o0 rv0 ∗ preAt pp pr ∗
+      ctxOk ci cd ∗ ctxErrClient ci cd ∗ k8sctx.k8sCtxOk ci ∗ audit.auditOff ci ∗ c.S.objAt dest o0 rv0 ∗ preAt pp pr ∗
       cachedOk c (c.pathPrefix ++ k) cx ca ∗ W ∗
       ([∗list] γv ∈ c.K.kvs, U γv) ∗
       tryUpdateOk c f uf) }}
