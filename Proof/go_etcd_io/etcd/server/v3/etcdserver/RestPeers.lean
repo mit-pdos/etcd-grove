@@ -112,7 +112,7 @@ theorem bootFold_mem (boot : List EntryM) (hnd : ((bootSaved boot).map (·.id)).
           split
           · next he => rw [← he, memBoot_lookup boot hnd e heb cc hd]
           · exact h f
-        · next hne => exact absurd (hcc cc hd) hne
+        · next hne => exact False.elim (hne (Or.inl (hcc cc hd)))
       · exact h
 
 /-- Attribute writes keep every member's peer URLs. -/

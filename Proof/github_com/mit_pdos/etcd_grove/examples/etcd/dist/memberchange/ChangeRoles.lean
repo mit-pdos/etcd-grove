@@ -70,9 +70,7 @@ theorem MemberImage.remove_step (hi : MemberImage r removed) (hr : HasRoles r.me
       some ⟨GMap.delete cc.nodeId V, ∅, GMap.delete cc.nodeId L, ∅, false⟩ := by
   have hok := hi.remove_valid cc ht hm
   refine ⟨hi.ccRemove cc ht hok, ?_, ?_⟩
-  · unfold ccRest
-    rw [ite_eq_left ⟨rfl, hok⟩, ite_eq_right (show cc.type ≠ W32 0 by
-      rw [ht]; exact (by decide : (W32 1 : w32) ≠ W32 0)), ite_eq_left ht]
+  · rw [ccRest_remove cc r ht hok]
     exact hr.erase cc.nodeId
   · rw [membership.ccRaftEff, ite_eq_left hok]
     exact Membership.applyChange_removeMember cc ht hn hremain hv

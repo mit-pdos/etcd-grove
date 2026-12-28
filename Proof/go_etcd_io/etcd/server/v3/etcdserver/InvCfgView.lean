@@ -272,7 +272,7 @@ theorem srvMemIds_snoc_cc (c0 : w64) (boot : List EntryM) (k0 : Nat) (D : List E
   rw [srvMemIds_elem, hr]
   unfold ccRest
   by_cases hv : membership.ccValidOn (restModelAt c0 boot k0 D).bk cm = true
-  · rw [if_pos ⟨rfl, hv⟩, if_pos hct, if_pos hv, apply.RestM.putIn_mem]
+  · rw [if_pos ⟨rfl, hv⟩, if_pos (Or.inl hct), if_pos hv, apply.RestM.putIn_mem]
     simp only
     show _ ↔ ((<[cm.nodeId := ()]> (srvMemIds c0 boot k0 D) : GSet w64) !! x).isSome = true
     by_cases hkk : cm.nodeId = x
@@ -300,7 +300,7 @@ theorem srvMemIds_snoc_ccIn (c0 : w64) (boot : List EntryM) (k0 : Nat) (D : List
   unfold ccRest
   by_cases hv : (decide (uint.Z c0 < uint.Z m.index) = true ∧
       membership.ccValidOn (restModelAt c0 boot k0 D).bk cm = true)
-  · rw [if_pos hv, if_pos hct, apply.RestM.putIn_mem]
+  · rw [if_pos hv, if_pos (Or.inl hct), apply.RestM.putIn_mem]
     simp only
     by_cases hkk : cm.nodeId = x
     · subst hkk

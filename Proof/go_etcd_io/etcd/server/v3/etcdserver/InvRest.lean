@@ -329,14 +329,14 @@ def membership.removedVal [GooseExts] : GoString := go!"removed"
 
 /-- **What `applyConfChange(cc, ep, v3)` does to the rest buckets and the members** (D22,
 2026-10-23; D43 M5b′, 2026-10-26: with `RemoveNode`): with `v3`, a change that validates
-(`ccValidOn`): an `AddNode` adds the context's member (`ccMemberAt`), in memory and in `members` (`AddMember`'s
+(`ccValidOn`): an ordinary `AddNode` or `AddLearnerNode` adds the context's member (`ccMemberAt`), in memory and in `members` (`AddMember`'s
 `MustSaveMemberToBackend` and `c.members[m.ID] = m`); a `RemoveNode` deletes the member from
 `members` and records it in `members_removed` (`RemoveMember`'s `MustDeleteMemberFromBackend`)
 and from memory (`delete(c.members, id)`). Anything else nothing (a failed validation; without
 `v3`, the writers write nothing; the server's policy admits no other change, `ccApplyOk`). -/
 def ccRest [GooseExts] (v3 : Bool) (m : ConfChangeM) (r : apply.RestM) : apply.RestM :=
   if v3 = true ∧ membership.ccValidOn r.bk m = true then
-    if m.type = W32 0 then
+    if m.type = W32 0 ∨ m.type = W32 3 then
       ({ r with mem := r.mem.insert m.nodeId (membership.ccMemberAt m) } : apply.RestM).putIn
         go!"members" (apply.memberKey m.nodeId) (apply.memberEnc (membership.ccMemberAt m))
     else if m.type = W32 1 then
@@ -345,6 +345,17 @@ def ccRest [GooseExts] (v3 : Bool) (m : ConfChangeM) (r : apply.RestM) : apply.R
         membership.removedVal
     else r
   else r
+
+/-- A validated removal updates the two buckets and the live map together. -/
+theorem ccRest_remove [GooseExts] (m : ConfChangeM) (r : apply.RestM)
+    (ht : m.type = W32 1) (hv : membership.ccValidOn r.bk m = true) :
+    ccRest true m r =
+      (({ r with mem := r.mem.delete m.nodeId } : apply.RestM).delIn go!"members"
+        (apply.memberKey m.nodeId)).putIn go!"members_removed" (apply.memberKey m.nodeId)
+        membership.removedVal := by
+  unfold ccRest
+  rw [ite_eq_left ⟨rfl, hv⟩, ite_eq_right (show ¬ (m.type = W32 0 ∨ m.type = W32 3) by
+    rw [ht]; rintro (h | h) <;> cases h), ite_eq_left ht]
 
 /-! ## The model of the applied log -/
 
@@ -456,7 +467,7 @@ theorem restEntry_bk_congr_boot [GooseExts] (c0 : w64) (m : EntryModel) (hm : re
     (restEntry c0 m r1).bk = (restEntry c0 m r2).bk := by
   obtain ⟨ht, cc, hd, hty, _⟩ := hm
   have ht' : m.typ ≠ W32 0 := by rw [ht]; decide
-  simp only [restEntry, ht', ↓reduceIte, hd, ccRest, hty, h]
+  simp only [restEntry, ht', ↓reduceIte, hd, ccRest, hty, true_or, h]
   split <;> simp only [apply.RestM.putIn_bk, h]
 
 /-- The recovered prefix and a fresh start agree on the buckets throughout

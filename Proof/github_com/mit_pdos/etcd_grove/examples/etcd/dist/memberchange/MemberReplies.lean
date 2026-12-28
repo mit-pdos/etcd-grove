@@ -156,9 +156,7 @@ theorem Tracks.ccRemove [GooseExts] {r : apply.RestM} (cc : ConfChangeM)
     (h : Tracks r.mem (x :: xs)) (hi : cc.nodeId = x.1) (ht : cc.type = W32 1)
     (hv : membership.ccValidOn r.bk cc = true) :
     Tracks (ccRest true cc r).mem xs := by
-  unfold ccRest
-  rw [ite_eq_left ⟨rfl, hv⟩, ite_eq_right (show cc.type ≠ W32 0 by rw [ht]; exact (by decide : (W32 1 : w32) ≠ W32 0)),
-    ite_eq_left ht, hi]
+  rw [ccRest_remove cc r ht hv, hi]
   exact h.remove
 
 /-- Members() can enumerate the map in any order. The conversion to the

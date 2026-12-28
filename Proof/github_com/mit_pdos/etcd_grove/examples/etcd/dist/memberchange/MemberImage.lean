@@ -150,9 +150,7 @@ theorem erase (h : MemberImage r removed) (id : w64) :
 theorem ccRemove (h : MemberImage r removed) (cc : ConfChangeM)
     (ht : cc.type = W32 1) (hv : membership.ccValidOn r.bk cc = true) :
     MemberImage (ccRest true cc r) (cc.nodeId :: removed) := by
-  unfold ccRest
-  rw [ite_eq_left ⟨rfl, hv⟩, ite_eq_right (show cc.type ≠ W32 0 by
-    rw [ht]; exact (by decide : (W32 1 : w32) ≠ W32 0)), ite_eq_left ht]
+  rw [ccRest_remove cc r ht hv]
   exact h.erase cc.nodeId
 
 theorem ccRest_removed (h : MemberImage r removed) (cc : ConfChangeM)

@@ -467,7 +467,7 @@ theorem membersDirOk_ccRest (v3 : Bool) (cm : ConfChangeM) (r : apply.RestM) (ht
     membersDirOk (ccRest v3 cm r).mem ps dir := by
   unfold ccRest
   by_cases hc : v3 = true ∧ membership.ccValidOn r.bk cm = true
-  · rw [if_pos hc, if_pos ht, apply.RestM.putIn_mem]
+  · rw [if_pos hc, if_pos (Or.inl ht), apply.RestM.putIn_mem]
     simp only
     have e := hpu hc.1 hc.2
     obtain ⟨mm0, hm0⟩ : ∃ mm0, r.mem !! cm.nodeId = some mm0 := by
@@ -949,7 +949,7 @@ theorem ccRest_memKeys_mono (v3 : Bool) (cm : ConfChangeM) (r : apply.RestM) (ht
     (k : w64) (h : (r.mem !! k).isSome = true) : ((ccRest v3 cm r).mem !! k).isSome = true := by
   unfold ccRest
   by_cases hc : v3 = true ∧ membership.ccValidOn r.bk cm = true
-  · rw [if_pos hc, if_pos ht, apply.RestM.putIn_mem]
+  · rw [if_pos hc, if_pos (Or.inl ht), apply.RestM.putIn_mem]
     simp only
     by_cases hkk : cm.nodeId = k
     · subst hkk; rw [GMap.lookup_insert]; rfl
@@ -957,10 +957,10 @@ theorem ccRest_memKeys_mono (v3 : Bool) (cm : ConfChangeM) (r : apply.RestM) (ht
   · rw [if_neg hc]; exact h
 
 /-- (2026-12-12, member-start lead 10) **A member after a conf change was one before, or is the node of a validated
-`AddNode`** (`ccRest` inserts it; a `RemoveNode` only deletes). -/
+`AddNode` or `AddLearnerNode`** (`ccRest` inserts it; a `RemoveNode` only deletes). -/
 theorem ccRest_memKeys_new (v3 : Bool) (cm : ConfChangeM) (r : apply.RestM) (k : w64)
     (hk : ((ccRest v3 cm r).mem !! k).isSome = true) :
-    (r.mem !! k).isSome = true ∨ (k = cm.nodeId ∧ membership.ccValidOn r.bk cm = true ∧ cm.type = W32 0) := by
+    (r.mem !! k).isSome = true ∨ (k = cm.nodeId ∧ membership.ccValidOn r.bk cm = true ∧ (cm.type = W32 0 ∨ cm.type = W32 3)) := by
   unfold ccRest at hk
   split at hk
   · rename_i hc
@@ -1068,9 +1068,9 @@ theorem srvApRes_cc (s : Loc) (γr : ReadNames) {k0 : Nat} (A : List EntryModel)
   ipureintro
   refine ⟨⟨fun f hf hne => ?_, hmem⟩, Hl⟩
   rw [← List.append_assoc, restModelAt_append, restEntry_cc _ _ cm _ hty hdec] at hf
-  rcases ccRest_memKeys_new _ cm _ f hf with ho | ⟨rfl, hv, ht0⟩
+  rcases ccRest_memKeys_new _ cm _ f hf with ho | ⟨rfl, hv, -⟩
   · exact ccPeersAfter_sup _ _ _ _ _ hne1 f (Hp.1 f ho hne)
-  · refine ccPeersAfter_add _ _ _ _ _ ht0 (Or.inr hv) ?_ hne
+  · refine ccPeersAfter_add _ _ _ _ _ h0 (Or.inr hv) ?_ hne
     cases hpr : membership.ccIsPromote cm.context
     · rfl
     · rw [hnp hpr] at hv; cases hv

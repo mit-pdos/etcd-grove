@@ -295,7 +295,7 @@ theorem memberBuckets_after (γr : ReadNames) (k0 : Nat) (A : List EntryModel)
   have hlease : mvcc.leaseName ≠ n := by rcases hn with ((rfl | rfl) | rfl) <;> decide
   rw [← List.append_assoc, restModelAt_append, restEntry_cc _ _ cm _ ht hd, decide_eq_true hpos,
     ← restLeasesWith_lookup_other f ids _ _ hlease, ← ccRest_restLeasesWith, ← hr, ccRest,
-    ite_eq_left ⟨rfl, hvalid⟩, ite_eq_left hty]
+    ite_eq_left ⟨rfl, hvalid⟩, ite_eq_left (Or.inl hty)]
   rfl
 
 set_option maxHeartbeats 2600000 in
@@ -1048,7 +1048,7 @@ theorem EtcdServer.apply.wp_proofOnAtTicket (tk : Option (ApplyLeaseTicket GF))
                 rw [hkc]; simp only [decide_eq_true_eq]; rw [hidxA]; word
               rw [hpos]
               unfold ccRest
-              rw [if_pos ⟨rfl, hval⟩, if_pos hty, apply.RestM.putIn_mem]
+              rw [if_pos ⟨rfl, hval⟩, if_pos (Or.inl hty), apply.RestM.putIn_mem]
               simp
             rw [Hpb ⟨γn, hγ⟩ cm.nodeId] at hR
             -- (2026-12-12, ledger 4d3ef33b1ec) the boot member's URLs, which the lock's URL map gives it

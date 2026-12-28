@@ -264,7 +264,7 @@ theorem ccRest_memVoters (ps : List w64) {cov : List w64} (v3 : Bool) (cc : Conf
   split
   · next hv =>
     rcases hctx with ⟨-, hl⟩ | hpr
-    · try rw [if_pos hty]
+    · try rw [if_pos (Or.inl hty)]
       have h1 : memVoters ps cov { r with mem := r.mem.insert cc.nodeId (membership.ccMemberAt cc) } :=
         ⟨memOk_insert ps r.mem _ _ h.1 rfl hin' hl, h.2⟩
       exact memVoters_putMember ps _ (membership.ccMemberAt cc) h1 hin' hl
@@ -377,7 +377,7 @@ theorem boot_step (ps : List w64) (P : List EntryM) (e : EntryM) (r : apply.Rest
   rw [if_neg htyne]
   simp only [EntryModel.ofM, hd]
   unfold ccRest
-  rw [if_pos ⟨hv3, hvalid⟩, if_pos hty0]
+  rw [if_pos ⟨hv3, hvalid⟩, if_pos (Or.inl hty0)]
   refine ⟨memOk_insert ps r.mem _ _ hm rfl hin' hl, fun k v => ?_, ?_⟩
   · rw [memBktOf_putIn_members, GMap.lookup_insert_eq_iff, bootSaved_append,
       bootSaved_single e cc hd]

@@ -122,18 +122,22 @@ theorem ccFold_plain : ∀ (ms : List (List w8 × membership.JVal)) (r r' : memb
       exact ccFold_plain ms r1 r' h (ccSet_plain hs hr)
 
 /-- **A conf change's member, when its context decodes, has valid UTF-8 strings.** -/
+theorem ccMemberAt_utf8Ok (cc : ConfChangeM) {id : w64} {prom : Bool}
+    (h : membership.ccContextOf cc.context = some (id, prom)) :
+    (membership.ccMemberAt cc).utf8Ok := by
+  obtain ⟨r, hd, -, -, hm⟩ := membership.ccContextOf_some h
+  obtain ⟨-, ms, -, -, hf⟩ := membership.ccDecode_some hd
+  have hp := ccFold_plain ms _ r hf (by simp [memPlain, membership.ccZero, membership.plainStr])
+  simp only [apply.MemberM.utf8Ok, membership.ccMemberAt, hm]
+  exact ⟨utf8Valid_of_plain hp.1, fun u hu => utf8Valid_of_plain (hp.2.1 u hu),
+    fun u hu => utf8Valid_of_plain (hp.2.2 u hu)⟩
+
 theorem ccMemberAt_utf8 (cc : ConfChangeM) {id : w64} {prom : Bool}
     (h : membership.ccContextOf cc.context = some (id, prom)) :
     utf8Valid (membership.ccMemberAt cc).name ∧
       ∀ u ∈ (membership.ccMemberAt cc).clientURLs, utf8Valid u := by
-  obtain ⟨r, hd, -, -, hm⟩ := membership.ccContextOf_some h
-  obtain ⟨-, ms, -, -, hf⟩ := membership.ccDecode_some hd
-  have hp := ccFold_plain ms _ r hf (by simp [memPlain, membership.ccZero, membership.plainStr])
-  have h1 : (membership.ccMemberAt cc).name = r.m.name := by simp [membership.ccMemberAt, hm]
-  have h2 : (membership.ccMemberAt cc).clientURLs = r.m.clientURLs := by
-    simp [membership.ccMemberAt, hm]
-  rw [h1, h2]
-  exact ⟨utf8Valid_of_plain hp.1, fun u hu => utf8Valid_of_plain (hp.2.2 u hu)⟩
+  have hv := ccMemberAt_utf8Ok cc h
+  exact ⟨hv.1, hv.2.2⟩
 
 /-! ## The boot members -/
 
@@ -552,7 +556,7 @@ theorem bootFold_at (ps : List w64) (T : List EntryM) (hndT : ((bootSaved T).map
       rw [if_neg htyne]
       simp only [EntryModel.ofM, hd]
       unfold ccRest
-      rw [if_pos ⟨hv3, hvr⟩, if_pos hok.1]
+      rw [if_pos ⟨hv3, hvr⟩, if_pos (Or.inl hok.1)]
     refine ih (P ++ [e]) (fun e' he' => hQT e' (List.mem_cons_of_mem _ he'))
       (fun e' he' => hall e' (List.mem_cons_of_mem _ he')) (hPe ▸ hnd0) (hPe ▸ hurl0) _ _
       (boot_step ps P e r1 h1 hty hidx cc hd hok hnew hndP hu0 hdisj) ?_ ?_
