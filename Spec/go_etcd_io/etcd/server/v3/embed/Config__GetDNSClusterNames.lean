@@ -6,6 +6,7 @@ of `etcd-server-ssl` and `etcd-server` (discovery through DNS, `--discovery-srv`
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.embed.Defs
+public import Proof.go_etcd_io.etcd.server.v3.embed.PkgInit
 public import Proof.go_etcd_io.etcd.client.pkg.v3.srv.Defs
 
 @[expose] public section

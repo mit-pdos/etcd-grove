@@ -44,7 +44,9 @@ local macro "dns_log" : tactic => `(tactic| (
   wp_apply wp_ZString as %f2 -
   wp_apply wp_ZString as %f3 -
   wp_apply wp_ZString as %f4 -
-  wp_apply (wp_Adv p dq dqu c us Hplain) $$ [$Hc $Hus] as %al ⟨Hc, Hus, -⟩
+  wp_apply (wp_Adv p dq dqu c us Hplain) $$ [Hc Hus] as %al ⟨Hc, Hus, -⟩
+  · iframe Hc Hus
+    try iPkgInit
   wp_apply wp_ZStrings as %f5 -
   wp_apply wp_ZStrings as %f6 -
   wp_apply wp_ZError as %f7 -
@@ -52,7 +54,11 @@ local macro "dns_log" : tactic => `(tactic| (
   isplitr
   · ipureintro; rfl
   iintro %fa -
-  wp_apply (wp_Info c.logger') $$ [$Hlg]))
+  try wp_auto
+  wp_apply (wp_Info c.logger') $$ []
+  · iframe Hlg
+    try iPkgInit
+  try wp_auto))
 
 set_option maxHeartbeats 1600000 in
 theorem embed.Config.GetDNSClusterNames.wp_proof
@@ -66,35 +72,101 @@ theorem embed.Config.GetDNSClusterNames.wp_proof
     (wp_Join : errors.Join.spec (GF := GF) (hG := hG)) :
     embed.Config.GetDNSClusterNames.spec (GF := GF) (hG := hG) := by
   intro p dq dqu c us P Hplain
+  have he : stringToGoString "" = [] := by simp [stringToGoString]
   have Hshown : ∀ u ∈ us, srv.urlShown u := by
     intro u hu
     obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12⟩ := Hplain u hu
-    exact ⟨by rw [h1]; decide, h2, h3, h9, h4⟩
+    exact ⟨by rw [h1]; decide, h2.trans he, h3, h9, h4.trans he⟩
   wp_start as ⟨Hc, Hus, Hmu, #Hlg⟩
   ihave #Hgc := go_etcd_io.etcd.server.v3.embed.getClusterInit_of_isPkgInit $$ Hpkg
   iunfold go_etcd_io.etcd.server.v3.embed.getClusterInit at Hgc
   wp_auto
-  wp_bind (if _ then _ else _)
-  iapply wp_wand (Φ := fun v => iprop(⌜v = execute_val⌝ ∗ p ↦{dq} c ∗ ∃ sfx : GoString, serviceNameSuffix_ptr ↦ sfx))
-    $$ [Hc serviceNameSuffix]
-  · wp_if_destruct
-    · wp_auto
-      iframe Hc
+  wp_join iprop(∃ sfx : GoString, p ↦{dq} c ∗ cfg_ptr ↦ p ∗ serviceNameSuffix_ptr ↦ sfx)
+    with [Hc cfg serviceNameSuffix] as ⟨%sfx, Hc, cfg, serviceNameSuffix⟩
+  try wp_auto
+  wp_apply (wp_GetLogger p dq c P) $$ [Hc Hmu] as ⟨Hc, Hmu⟩
+  · iframe Hc Hmu
+    try iPkgInit
+  try wp_auto
+  wp_apply (wp_GetCluster _ _ _ _ _ us dqu Hshown) $$ [Hus] as %sl1 %e1 ⟨Hus, H1⟩
+  · iframe Hus
+    try iPkgInit
+  try wp_auto
+  wp_join iprop(∃ (slA : GoSlice) (ssA : List GoString), clusterStrs_ptr ↦ slA ∗ slA ↦* ssA ∗
+      ownSliceCap GoString slA (DFrac.own 1) ∗ cerr_ptr ↦ e1 ∗ ⌜∀ s ∈ ssA, srv.clusterEntry go!"https" c.Name' s⌝)
+    at next with [H1 clusterStrs cerr] as ⟨%slA, %ssA, clusterStrs, HsA, HcA, cerr, %hA⟩
+  · cases e1 with
+    | nil =>
+      icases H1 with (⟨-, %ss, Hss, Hcap, %hss⟩ | ⟨-, H⟩)
+      · try wp_auto
+        isplitr
+        · ipureintro; rfl
+        iexists sl1, ss
+        iframe
+        ipureintro; exact hss
+      · iunfold errReadable at H
+        icases H with %hf
+        exact hf.elim
+    | ok x1 =>
+      try wp_auto
+      wp_apply wp_slice_make2 (V := GoString) as %out ⟨Hout, Hcap⟩
+      · ipureintro; decide
+      try wp_auto
       isplitr
       · ipureintro; rfl
-      iexists _; iexact serviceNameSuffix
-    · wp_auto
-      iframe Hc
+      iexists out, _
+      iframe
+      ipureintro
+      intro s hs
+      exact absurd hs (by simp)
+  try wp_auto
+  dns_log
+  wp_apply (wp_GetCluster _ _ _ _ _ us dqu Hshown) $$ [Hus] as %sl2 %e2 ⟨Hus, H2⟩
+  · iframe Hus
+    try iPkgInit
+  try wp_auto
+  wp_join iprop(∃ (slB : GoSlice) (ssB : List GoString), clusterStrs_ptr ↦ slB ∗ slB ↦* ssB ∗ httpCerr_ptr ↦ e2 ∗
+      ⌜∀ s ∈ ssB, srv.clusterEntry go!"https" c.Name' s ∨ srv.clusterEntry go!"http" c.Name' s⌝)
+    at next with [H2 clusterStrs defaultHTTPClusterStrs httpCerr HsA HcA] as ⟨%slB, %ssB, clusterStrs, HsB, httpCerr, %hB⟩
+  · cases e2 with
+    | nil =>
+      icases H2 with (⟨-, %ss, Hss, Hcap, %hss⟩ | ⟨-, H⟩)
+      · try wp_auto
+        wp_apply wp_slice_append (V := GoString) _ _ _ _ _ $$ [$HsA $HcA $Hss] as %slB ⟨HsB, -, -⟩
+        try wp_auto
+        isplitr
+        · ipureintro; rfl
+        iexists slB, _
+        iframe
+        ipureintro
+        intro s hs
+        rcases List.mem_append.1 hs with h | h
+        · exact Or.inl (hA s h)
+        · exact Or.inr (hss s h)
+      · iunfold errReadable at H
+        icases H with %hf
+        exact hf.elim
+    | ok x2 =>
+      try wp_auto
       isplitr
       · ipureintro; rfl
-      iexists _; iexact serviceNameSuffix
-  iintro %v ⟨%hv, Hc, %sfx, serviceNameSuffix⟩
-  subst hv
-  wp_auto
-  wp_apply (wp_GetLogger p dq c P) $$ [$Hc $Hmu] as ⟨Hc, Hmu⟩
-  wp_apply (wp_GetCluster _ _ _ _ _ us dqu Hshown) $$ [$Hus] as %sl1 %e1 ⟨Hus, H1⟩
-  trace_state
-  sorry
+      iexists slA, ssA
+      iframe
+      ipureintro
+      exact fun s h => Or.inl (hA s h)
+  try wp_auto
+  dns_log
+  wp_apply (wp_slice_literal (V := GoInterface) [e1, e2])
+  isplitr
+  · ipureintro; rfl
+  iintro %ea ⟨Hea, -⟩
+  try wp_auto
+  wp_apply wp_Join $$ [$Hea] as %e -
+  try wp_auto
+  iapply HΦ
+  iframe
+  ipureintro
+  exact hB
 
 end proof
 
