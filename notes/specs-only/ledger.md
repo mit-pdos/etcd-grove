@@ -68988,3 +68988,16 @@ The two production deployment statements are unchanged.
 - **Change**: a premise, `(strings.split opts ",").head! ≠ "jwt"`. The axiom and its opaque body are deleted. This is a narrower claim, not a proof of the JWT provider: a server configured with JWT tokens is not covered.
 - **What fixes `"simple"`**: the deployment. Its Go code builds every member's configuration with `AuthToken: "simple"` (`examples/lib/etcdstart/common.go`), which `memberCfg` (`examples/etcd/dist/server/MemberDefs.lean`) mirrors as `AuthToken' := "simple"`; it is no premise of a top-level statement. If a deployment ever sets another token type, `NewServer`'s premise `cfg.AuthToken' = "simple"` fails first, and this exclusion must be revisited.
 - **Unchanged**: every top-level statement, and `NewServer`'s premises.
+
+### 2026-12-28: `v3rpc.logUnaryRequestStats` proved over its body (`zp3-textfmt-logstats/2026-12-28`, proposed)
+
+- **Spec**: `v3rpc.logUnaryRequestStats.spec` (unchanged; its frame `reqLogOk` too). Until now the axiom `v3rpc.logUnaryRequestStats.implOk` over an opaque body.
+- **Change**: the function, `logExpensiveRequestStats` and `logGenericRequestStats` are translated with their bodies, with `peer.FromContext`, `DeleteRangeRequest.String` and the
+  three count getters. The axiom and its opaque body are deleted. New specs, all proved: `v3rpc.logExpensiveRequestStats.spec`, `peer.FromContext.spec`, `DeleteRangeRequest.String.spec`,
+  `RangeResponse.GetCount.spec`, `DeleteRangeResponse.GetDeleted.spec`, `TxnResponse.GetSucceeded.spec`.
+- **Weaker premises**: `RangeRequest.String.spec` and `NewLoggableTxnRequest.spec` no longer take the request's logical model (`rangeRequestIs`, `txnRequestIs`), which their proofs did
+  not use and this caller does not have.
+- **`logGenericRequestStats`** has no spec: it runs only when the logger's Debug level is enabled, which the logger's contract excludes.
+- **`HasExt Net.netExt`**: the peer's address is printed by the network model's `TCPAddr.String`, an operation of the net extension. The linked result needs the extension, and so does every
+  linked result over the server (`etc/link_exts.py`), the generic `Main` results of the single-process examples included.
+- **Decision**: proposed; no axiom.

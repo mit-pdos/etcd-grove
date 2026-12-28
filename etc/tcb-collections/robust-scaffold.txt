@@ -54,7 +54,7 @@ axiom etcd_dist.pbStatusResponseT_reg 16964380434352622062
 axiom go_humanize.Bytes.implOk 16295714924032601532
 axiom grpc.ClientConn.Invoke.wp_proof 3586142193776389282
 axiom grpc.ClientConn.NewStream.wp_proof 10915279243873787178
-axiom grpc.WithKeepaliveParams.wp_proof 12727590621379062162
+axiom grpc.WithKeepaliveParams.wp_proof 2566850103318658916
 axiom http.ClientGet_implOk 18444156862348193596
 axiom http.Error_implOk 11035988458888731230
 axiom http.Flush_implOk 16718592034077652022
@@ -145,7 +145,6 @@ opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.snap.NewMessage.impl
 opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.snap.Snapshotter.ReleaseSnapDBs.impl
 opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.snap.Snapshotter.SaveDBFrom.impl
 opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.v3discovery.JoinCluster.impl
-opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.logUnaryRequestStats.impl
 opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.bootstrapExistingClusterNoWAL.impl
 opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.bootstrappedWAL.NewConfigChangeEntries.impl
 opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.init.«0».impl

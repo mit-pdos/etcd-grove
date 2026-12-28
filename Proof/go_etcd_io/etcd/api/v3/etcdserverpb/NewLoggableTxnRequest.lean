@@ -33,8 +33,8 @@ variable [package_sem : go_etcd_io.etcd.api.v3.etcdserverpb.Assumptions]
 theorem NewLoggableTxnRequest.wp_proof
     (wp_String : txnRequestStringer.String.spec (GF := GF) (hG := hG)) :
     NewLoggableTxnRequest.spec (GF := GF) (hG := hG) := by
-  intro r t
-  wp_start as ⟨-, %rc, #HrC, %hsz⟩
+  intro r
+  wp_start as ⟨%rc, #HrC, %hsz⟩
   ihave #HR := txnReqRoC_redact r rc _ (Nat.le_refl _) $$ HrC
   wp_auto
   wp_alloc p as Hp

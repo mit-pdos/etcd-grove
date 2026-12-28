@@ -11,7 +11,7 @@
 roots ^Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/client/Results\.lean$
 axiom grpc.ClientConn.Invoke.wp_proof 3586142193776389282
 axiom grpc.ClientConn.NewStream.wp_proof 10915279243873787178
-axiom grpc.WithKeepaliveParams.wp_proof 12727590621379062162
+axiom grpc.WithKeepaliveParams.wp_proof 2566850103318658916
 axiom proto.EqualStatus.implOk 10522554373769022884
 axiom rand.Float64.implOk 7655886293047999035
 opaque Perennial.compress.gzip.Reader.Close.impl
@@ -48,7 +48,6 @@ opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.snap.NewMessage.impl
 opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.snap.Snapshotter.ReleaseSnapDBs.impl
 opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.snap.Snapshotter.SaveDBFrom.impl
 opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.v3discovery.JoinCluster.impl
-opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.logUnaryRequestStats.impl
 opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.bootstrapExistingClusterNoWAL.impl
 opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.bootstrappedWAL.NewConfigChangeEntries.impl
 opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.init.«0».impl

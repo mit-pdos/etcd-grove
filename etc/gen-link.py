@@ -1275,6 +1275,9 @@ EXTRA_VARS["--mvccfull"] = ("variable [mvcc_sem : go_etcd_io.etcd.server.v3.stor
 # `(*Registry).Register` (`=` callee of v3rpc's `prometheus_Register`)
 EXTRA_IMPORTS.setdefault("--v3rpc", []).append(
     "Proof.github_com.prometheus.client_golang.prometheus.Registry__Register")
+# (2026-12-28) the log interceptor's codecs (`proto.Size`), stringers and address
+EXTRA_IMPORTS["--v3rpc"] += ["Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbRangeRequestCodecOkLinked", "Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbRangeResponseCodecOkLinked", "Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbPutRequestCodecOkLinked", "Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbPutResponseCodecOkLinked", "Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbDeleteRangeRequestCodecOkLinked", "Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbDeleteRangeResponseCodecOkLinked", "Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbTxnRequestCodecOkLinked", "Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbTxnResponseCodecOkLinked",
+                              "Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbText.Linked", "Net.Proof.net.TCPAddr__String"]
 # The section variables a mode's specs take at `HasLC.hasLC` only (the sections after the first,
 # whose heap is at `HasLC.hasLC`). (k8s etcd3's, the premise `ContextReadErrs`, are gone: a theorem
 # since ctx-leaf-fix, 2026-11-25.)

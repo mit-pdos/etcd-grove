@@ -58,7 +58,7 @@ theorem txn.WarnOfExpensiveReadOnlyTxnRequest.wp_proof [HasExt reflectExt]
     iapply HΦ
     iexact HP
   (try wp_auto)
-  wp_apply (hLog r t) $$ [] as %rs #Hrs
+  wp_apply (hLog r) $$ [] as %rs #Hrs
   · iframe #
   (try wp_auto)
   wp_apply hNil.1

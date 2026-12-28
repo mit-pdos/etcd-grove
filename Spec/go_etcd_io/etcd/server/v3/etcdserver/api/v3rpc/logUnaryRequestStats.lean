@@ -1,5 +1,5 @@
 /-
-`v3rpc.logUnaryRequestStats` (`v3rpc/interceptor.go`, names-only: the trust boundary of unit
+`v3rpc.logUnaryRequestStats` (`v3rpc/interceptor.go`; with its body since 2026-12-28, until then the trust boundary of unit
 P3b). Lean-first (no Rocq counterpart); the vocabulary is
 `Proof/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/InvQuota.lean`.
 -/

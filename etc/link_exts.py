@@ -22,7 +22,9 @@ import re
 
 # (axioms, 2026-12-28) `sha256Ext sha256NoFilter`: Perennial's SHA-256 with every hash step allowed, which
 # `auth.redactToken.wp_proof` takes (the etcd deployments' bundle, `etcdNetExts`, has it).
-PROPAGATED = ("reflectExt", "clockExt", "(sha256Ext sha256NoFilter)")
+# (2026-12-28) `Net.netExt`: the v3rpc log interceptor prints the peer's address with the network model's
+# `TCPAddr.String`; a text that has the binder as a section variable already keeps it there.
+PROPAGATED = ("reflectExt", "clockExt", "(sha256Ext sha256NoFilter)", "Net.netExt")
 
 # The binders a result needing an extension takes, where more than its `[HasExt X]`: the clock's
 # proofs are generic in its semantics (`etc/clock-generic-sweep.py`, #90), as the file extension's
@@ -154,6 +156,8 @@ def add_ext_binders(text, root, perennial, force=()):
                     mark.add(n)
                     changed = True
         binder = " " + BINDERS.get(ext, f"[HasExt {ext}]")
+        if ext == "Net.netExt" and re.search(r"^variable .*" + re.escape(binder.strip()), text, re.M):
+            continue
         for n, s, e, stop in reversed(decls):
             if n in mark and binder.strip() not in text[s:text.find(":=", e)]:
                 text = text[:e] + binder + text[e:]
