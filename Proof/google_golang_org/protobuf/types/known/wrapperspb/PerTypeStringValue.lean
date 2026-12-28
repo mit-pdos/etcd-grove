@@ -3,16 +3,17 @@
 `examples/lib/grpcdriver`, whose service carries `StringValue` as every method's request and reply,
 unary and streaming, through grpc's default proto codec): its unary request model `pbStringValueT`
 (`ReqSat`, `wireLen_ok`), its unary reply model `pbStringValueRT` (`RepSat`) and its stream model
-`pbStringValueST` (`ReqSat`, `RepSat`), with
-their registrations in grpc's four role-split registries, in the shape of etcd's (`pb*T_reg`,
-`client/v3/PerType*.lean`, `etcdserverpb/PerTypeLeaseKeepAlive.lean`).
+`pbStringValueST` (`ReqSat`, `RepSat`). Each is
+stated over protobuf's instance (`pbStrValC`, `pbStrValO`), its `enc` the content's encodings
+(`stringValueReqEnc`, `stringValueRepEnc`), and grpc may use it because it is proved to be protobuf's codec
+(`StringValueCodec.lean`, `StringValueReplyCodec.lean`, `StringValueCodecOkLinked.lean`; until 2026-12-28 by four
+registration axioms). A proof that needs that takes `pbStringValueUnaryOk` or `pbStringValueStreamOk`.
 
 The model of a `StringValue` is its `Value`. A sender's message holds it with no unknown fields
 (translated code never sets them; `String`'s literal leaves them `nil`) and a `Value` below
 `stringValueMax`, so its encoding is `Value`'s tag, length and bytes (`stringValueWireLen`), below
 grpc's reply bound. A decoded message holds the `Value` sent, and
-no unknown fields: the store writes a fresh literal over the whole message, as protobuf-go's
-`Unmarshal` resets it first. A unary request decoded is shorter than `2 ^ 32` (its encoding is
+no unknown fields: protobuf-go's `Unmarshal` resets the message first. A unary request decoded is shorter than `2 ^ 32` (its encoding is
 below `grpcMsgMax`); a unary reply decoded, below `stringValueMax`; the stream model's received message is owned, and is a sender's message again
 (a handler may send back what it received, as the driver's `Bidi` does).
 -/
@@ -20,6 +21,7 @@ module
 
 public import Proof.google_golang_org.grpc.InvGrpcStream
 public import GeneratedProof.google_golang_org.protobuf.types.known.wrapperspb
+public import Proof.google_golang_org.protobuf.types.known.wrapperspb.PbOwnFreeze
 
 @[expose] public section
 
@@ -32,7 +34,7 @@ noncomputable section
 namespace Perennial
 namespace EtcdGrove
 
-open Iris Iris.BI google_golang_org.protobuf.types.known
+open Iris Iris.BI google_golang_org.protobuf.types.known EtcdPb WrappersPb
 
 section defs
 variable [GooseExts] [GooseSemantics] [GooseInterp]
@@ -68,160 +70,89 @@ def stringValueSendB (b : Nat) (l : Loc) (s : GoString) : IProp GF :=
 /-- A sender's reply or stream message (below `stringValueMax`). -/
 abbrev stringValueSend : Loc → GoString → IProp GF := stringValueSendB stringValueMax
 
-/-- **A `*wrapperspb.StringValue` as a unary method's request** (a trusted wire model): its `Value`,
-below `stringValueReqMax`; received, not `null` (the generated handler decodes into its own
-`new(Msg)`), its `Value` read-only, below `stringValueReqMax`. -/
-def pbStringValue : ProtoMsg GF where
-  ty := wrapperspb.StringValue.ty
-  M := GoString
-  tree := stringValueTree
-  send := stringValueSendB stringValueReqMax
-  wireLen := stringValueWireLen
-  recv r s := iprop(⌜r ≠ null⌝ ∗ ⌜s.length < stringValueReqMax⌝ ∗
-    structFieldRef wrapperspb.StringValue go!"Value" r ↦□ s)
-  recv_persistent _ _ := inferInstance
-  blank l := iprop(l ↦ (zero_val wrapperspb.StringValue))
-  own l := iprop(∃ v : wrapperspb.StringValue, l ↦ v)
-  blank_own l := by iintro H; iexists _; iexact H
+/-- **The encodings of a unary `StringValue` request holding `s`** (heap-free): `strValEnc` of a content
+whose `Value` is `s`, valid UTF-8 and below `stringValueReqMax`, with no unknown fields. -/
+def stringValueReqEnc : GoString → List w8 → Prop :=
+  wireEncRel (fun c : StrValC => c.value)
+    (fun c => models_lab.pbcodec.utf8Valid c.value = true ∧ ufWire strValSchema c.uf ∧ c.uf = [] ∧
+      c.value.length < stringValueReqMax)
+    strValEnc
 
-/-- **A `*wrapperspb.StringValue` as a unary method's reply** (a trusted wire model): its `Value`;
-received, not `null`, its `Value` read-only, below `stringValueMax`. -/
-def pbStringValueR : ProtoMsg GF where
-  ty := wrapperspb.StringValue.ty
-  M := GoString
-  tree := stringValueTree
-  send := stringValueSend
-  wireLen := stringValueWireLen
-  recv r s := iprop(⌜r ≠ null⌝ ∗ ⌜s.length < stringValueMax⌝ ∗
-    structFieldRef wrapperspb.StringValue go!"Value" r ↦□ s)
-  recv_persistent _ _ := inferInstance
-  blank l := iprop(l ↦ (zero_val wrapperspb.StringValue))
-  own l := iprop(∃ v : wrapperspb.StringValue, l ↦ v)
-  blank_own l := by iintro H; iexists _; iexact H
+/-- **The encodings of a `StringValue` reply or stream message holding `s`** (heap-free): `strValEnc` of a
+content whose `Value` is `s`, valid UTF-8 and below `stringValueMax`, with no unknown fields. -/
+def stringValueRepEnc : GoString → List w8 → Prop :=
+  wireEncRel (fun c : StrValC => c.value)
+    (fun c => models_lab.pbcodec.utf8Valid c.value = true ∧ ufWire strValSchema c.uf ∧ c.uf = [] ∧
+      c.value.length < stringValueMax)
+    strValEnc
 
-/-- **`pbStringValue` with its store.** -/
-def pbStringValueT : ProtoMsgT GF :=
-  { pbStringValue with }
+/-- **A sender's `*wrapperspb.StringValue` holding `s`**: an owned message
+(the instance's `ownC`) whose `Value` is `s`, below the bound `b`, with no unknown fields. -/
+def stringValueSendU (b : Nat) (l : Loc) (s : GoString) : IProp GF :=
+  iprop(∃ c : StrValC, (pbStrValO (GF := GF)).ownC l c ∗ ⌜c.value = s ∧ c.uf = [] ∧ s.length < b⌝)
 
-/-- **`pbStringValueR` with its store.** -/
-def pbStringValueRT : ProtoMsgT GF :=
-  { pbStringValueR with }
+/-- **A received `*wrapperspb.StringValue` holding `s`**: a frozen message (the
+instance's `roC`) whose `Value` is `s`, below the bound `b`. -/
+def stringValueRecvU (b : Nat) (l : Loc) (s : GoString) : IProp GF :=
+  iprop(∃ c : StrValC, (pbStrValC (GF := GF)).data.roC l c ∗ ⌜c.value = s ∧ s.length < b⌝)
 
-/-- A sender's message is not `null`. -/
-theorem stringValueSend_null (b : Nat) (m : GoString) : stringValueSendB (GF := GF) b null m ⊢ False := by
-  unfold stringValueSendB
-  iintro ⟨%v, Hp, -⟩
-  ihave %H := typedPointsto_not_null $$ Hp
-  exact absurd rfl H
+instance stringValueRecvU_persistent (b : Nat) (l : Loc) (s : GoString) :
+    Persistent (stringValueRecvU (GF := GF) b l s) := by
+  unfold stringValueRecvU; simp only [pbStrValC_roC]; infer_instance
 
-/-- **`pbStringValueT`'s request model is satisfiable.** -/
-theorem pbStringValueT_reqSat : (pbStringValueT (GF := GF)).ReqSat := by
-  refine ⟨⟨wrapperspb.StringValue, inferInstance, inferInstance,
-      (inferInstance : IntoValTyped wrapperspb.StringValue wrapperspb.StringValue.ty), fun l => .rfl⟩,
-    ⟨wrapperspb.StringValue, inferInstance, inferInstance,
-      (inferInstance : IntoValTyped wrapperspb.StringValue wrapperspb.StringValue.ty), fun l => .rfl⟩,
-    stringValueSend_null _, ?_⟩
-  intro ls l m
-  change GoString at m
-  simp only [pbStringValueT, pbStringValue, stringValueWireLen]
-  iintro ⟨Hs, %Hw, Hl⟩
-  unfold stringValueSendB
-  icases Hs with ⟨%v0, Hv0, %Hv0⟩
-  iapply wp_fupd
-  iapply (storeInto_wp_typed (V := wrapperspb.StringValue)
-    (ty := wrapperspb.StringValue.ty) l (zero_val wrapperspb.StringValue))
-  simp only [stringValueTree, treeWp, treeWpL]
-  simp [litBody, strctKes, kesσ, envσ]
-  repeat (isplitr; · ipureintro; trivial)
-  wp_auto
-  iexists _
-  isplitr
-  · ipureintro; rfl
-  iframe Hl
-  iintro Hl
-  ihave %Hnn := typedPointsto_not_null $$ Hl
-  icases typedPointsto_split _ _ _ $$ Hl with Hl
-  simp only [TypedPointsto.typedPointstoDef]
-  icases Hl with ⟨-, HN, -, -, -⟩
-  imod (typedPointsto_dfractional (GF := GF) _ m).dfractional_persist _ $$ HN with #HN
-  imodintro
-  isplitl [Hv0]
-  · iexists v0; iframe Hv0; ipureintro; exact Hv0
-  isplitr
-  · isplitr
-    · ipureintro; exact Hnn
-    isplitr
-    · ipureintro; exact Hv0.2.2
-    iframe HN
-  · ipureintro; trivial
+theorem pbStrValO_ownC_eq : (pbStrValO (GF := GF)).ownC = strValOwnC := rfl
 
-theorem pbStringValueT_wireLen_ok :
-    ∃ m, (pbStringValueT (GF := GF)).wireLen m < grpcMsgMax :=
-  ⟨[], by simp [pbStringValueT, pbStringValue, stringValueWireLen, grpcMsgMax]⟩
+open Iris.ProofMode in
+/-- **A sender's literal** (`stringValueSendB`) **is the owned message**: its nil unknown fields hold `[]`. -/
+theorem stringValueSendB_sendU (b : Nat) (l : Loc) (s : GoString) :
+    stringValueSendB (GF := GF) b l s ⊢ stringValueSendU b l s := by
+  unfold stringValueSendB stringValueSendU
+  simp only [pbStrValO_ownC_eq]
+  iintro ⟨%v, Hl, %Hv⟩
+  obtain ⟨rfl, hnil, hlen⟩ := Hv
+  ihave Hu := ownSlice_nil (V := w8) (GF := GF) (DFrac.own 1)
+  rw [← hnil]
+  iexists (⟨v.Value', []⟩ : StrValC)
+  isplitl [Hl Hu]
+  · iapply (strValOwnC_intro l v (DFrac.own 1) [] (ufWire_nil _))
+    isplitl [Hl]
+    · iexact Hl
+    · iexact Hu
+  · ipureintro; exact ⟨rfl, rfl, hlen⟩
 
-/-- A request a sender holds fits gRPC's message bound. -/
-theorem pbStringValueT_send_wire (l : Loc) (m : GoString) :
-    (pbStringValueT (GF := GF)).send l m ⊢
-      (pbStringValueT (GF := GF)).send l m ∗ ⌜(pbStringValueT (GF := GF)).wireLen m < grpcMsgMax⌝ := by
-  simp only [pbStringValueT, pbStringValue, stringValueSendB, stringValueWireLen, grpcMsgMax,
-    stringValueReqMax]
-  iintro ⟨%v, Hv, %Hv⟩
-  isplitl [Hv]
-  · iexists v; iframe; ipureintro; exact Hv
-  ipureintro; omega
-
-/-- **`pbStringValueRT`'s reply model is satisfiable.** -/
-theorem pbStringValueRT_repSat : (pbStringValueRT (GF := GF)).RepSat := by
-  apply ProtoMsgT.repSat_of_recvOwn_true _ (fun _ _ => rfl)
-  refine ⟨⟨wrapperspb.StringValue, inferInstance, inferInstance,
-      (inferInstance : IntoValTyped wrapperspb.StringValue wrapperspb.StringValue.ty), fun l => .rfl⟩,
-    ⟨wrapperspb.StringValue, inferInstance, inferInstance,
-      (inferInstance : IntoValTyped wrapperspb.StringValue wrapperspb.StringValue.ty), fun l => .rfl⟩,
-    stringValueSend_null _, ?_⟩
-  intro ls l m
-  change GoString at m
-  simp only [pbStringValueRT, pbStringValueR]
-  iintro ⟨Hs, ⟨%x0, Hl⟩⟩
-  unfold stringValueSend stringValueSendB
-  icases Hs with ⟨%v0, Hv0, %Hv0⟩
-  iapply wp_fupd
-  iapply (storeInto_wp_typed (V := wrapperspb.StringValue)
-    (ty := wrapperspb.StringValue.ty) l x0)
-  simp only [stringValueTree, treeWp, treeWpL]
-  simp [litBody, strctKes, kesσ, envσ]
-  repeat (isplitr; · ipureintro; trivial)
-  wp_auto
-  iexists _
-  isplitr
-  · ipureintro; rfl
-  iframe Hl
-  iintro Hl
-  ihave %Hnn := typedPointsto_not_null $$ Hl
-  icases typedPointsto_split _ _ _ $$ Hl with Hl
-  simp only [TypedPointsto.typedPointstoDef]
-  icases Hl with ⟨-, HN, -, -, -⟩
-  imod (typedPointsto_dfractional (GF := GF) _ m).dfractional_persist _ $$ HN with #HN
-  imodintro
-  isplitl [Hv0]
-  · iexists v0; iframe Hv0; ipureintro; exact Hv0
+open Iris.ProofMode in
+/-- **A received message's `Value`**, read-only: the frozen message's cell. -/
+theorem stringValueRecvU_recv (b : Nat) (l : Loc) (s : GoString) :
+    stringValueRecvU (GF := GF) b l s ⊢
+      iprop(⌜l ≠ null⌝ ∗ ⌜s.length < b⌝ ∗ structFieldRef wrapperspb.StringValue go!"Value" l ↦□ s) := by
+  unfold stringValueRecvU
+  simp only [pbStrValC_roC]
+  unfold strValRoC strValCells strValFields
+  iintro ⟨%c, ⟨%Hnn, #Hc, -, -⟩, %Hc⟩
+  obtain ⟨rfl, hlen⟩ := Hc
   isplitr
   · ipureintro; exact Hnn
   isplitr
-  · ipureintro; exact Hv0.2.2
-  iframe HN
+  · ipureintro; exact hlen
+  iexact Hc
 
-/-- **A `*wrapperspb.StringValue` on a stream** (a trusted wire model): its `Value`, sent below
-`stringValueMax` with no unknown fields; received, the whole message owned, again with no unknown
-fields (a sender's message: `recv` is `send`). -/
-abbrev pbStringValueS : StreamMsg GF where
-  ty := wrapperspb.StringValue.ty
-  M := GoString
-  cnt := inferInstance
-  tree := stringValueTree
-  send := stringValueSend
-  wireLen := stringValueWireLen
-  recv := stringValueSend
-  own l := iprop(∃ v : wrapperspb.StringValue, l ↦ v)
+open Iris.ProofMode in
+/-- **An owned message's struct**: its `Value`, below the bound, its unknown fields a slice holding no bytes
+(not `slice.nil`: an empty non-nil slice holds `[]` too). -/
+theorem stringValueSendU_fields (b : Nat) (l : Loc) (s : GoString) :
+    stringValueSendU (GF := GF) b l s ⊢
+      ∃ v : wrapperspb.StringValue, l ↦ v ∗ (∃ du, v.unknownFields' ↦*{du} ([] : List w8)) ∗
+        ⌜v.Value' = s ∧ s.length < b⌝ := by
+  unfold stringValueSendU
+  simp only [pbStrValO_ownC_eq]
+  unfold strValOwnC strValOwnAt strValOwnV
+  iintro ⟨%c, ⟨%sc, %v, Hl, ⟨Hu, %Hv⟩, -⟩, %Hc⟩
+  obtain ⟨hval, huf, hlen⟩ := Hc
+  iexists v
+  iframe Hl
+  isplitl [Hu]
+  · rw [← huf]; iexact Hu
+  · ipureintro; exact ⟨Hv.1.trans hval, hlen⟩
 
 /-- **A `StringValue` whose `Value` is below `stringValueMax` fits gRPC's message bound** (what a
 sender's reply or stream message, `stringValueSend`, gives; `pbStringValueS`'s and `pbStringValueRT`'s
@@ -232,18 +163,98 @@ theorem stringValueWireLen_lt {m : GoString} (h : m.length < stringValueMax) :
   simp only [stringValueMax] at h
   omega
 
+open Iris.ProofMode
+
+/-- **A `*wrapperspb.StringValue` as a unary method's request**: its `Value`, below `stringValueReqMax`;
+received, a frozen message (not `null`: the generated handler decodes into its own `new(Msg)`). -/
+def pbStringValue : ProtoMsg GF where
+  ty := wrapperspb.StringValue.ty
+  M := GoString
+  tree := stringValueTree
+  enc := some stringValueReqEnc
+  send := stringValueSendU stringValueReqMax
+  wireLen := stringValueWireLen
+  recv := stringValueRecvU stringValueReqMax
+  recv_persistent l m := stringValueRecvU_persistent _ l m
+  blank l := iprop(l ↦ (zero_val wrapperspb.StringValue))
+  own l := iprop(∃ v : wrapperspb.StringValue, l ↦ v)
+  blank_own l := by iintro H; iexists _; iexact H
+
+/-- **A `*wrapperspb.StringValue` as a unary method's reply**: its `Value`, below `stringValueMax`;
+received, a frozen message. -/
+def pbStringValueR : ProtoMsg GF where
+  ty := wrapperspb.StringValue.ty
+  M := GoString
+  tree := stringValueTree
+  enc := some stringValueRepEnc
+  send := stringValueSendU stringValueMax
+  wireLen := stringValueWireLen
+  recv := stringValueRecvU stringValueMax
+  recv_persistent l m := stringValueRecvU_persistent _ l m
+  blank l := iprop(l ↦ (zero_val wrapperspb.StringValue))
+  own l := iprop(∃ v : wrapperspb.StringValue, l ↦ v)
+  blank_own l := by iintro H; iexists _; iexact H
+
+/-- **A `*wrapperspb.StringValue` on a stream**: its `Value`, sent below `stringValueMax` with no unknown
+fields; received, the whole message owned, again with no unknown fields (a sender's message: `recv` is
+`send`). -/
+abbrev pbStringValueS : StreamMsg GF where
+  ty := wrapperspb.StringValue.ty
+  M := GoString
+  cnt := inferInstance
+  tree := stringValueTree
+  enc := some stringValueRepEnc
+  send := stringValueSendU stringValueMax
+  wireLen := stringValueWireLen
+  recv := stringValueSendU stringValueMax
+  own l := iprop(∃ v : wrapperspb.StringValue, l ↦ v)
+
+/-- **`pbStringValue` with its store.** -/
+def pbStringValueT : ProtoMsgT GF :=
+  { pbStringValue with }
+
+/-- **`pbStringValueR` with its store.** -/
+def pbStringValueRT : ProtoMsgT GF :=
+  { pbStringValueR with }
+
 /-- **`pbStringValueS` with its store.** -/
 def pbStringValueST : StreamMsgT GF :=
   { pbStringValueS with }
 
-/-- **`pbStringValueST`'s store gives its decoded model** (with or without the request's bound). -/
-theorem pbStringValueST_store (ls l : Loc) (m : GoString) :
-    stringValueSend (GF := GF) ls m ∗ (∃ v : wrapperspb.StringValue, l ↦ v) ⊢
+/-- **grpc may use the unary models** (proved in `StringValueCodecOkLinked.lean`; a proof takes it as a
+premise). -/
+abbrev pbStringValueUnaryOk : Prop :=
+  grpcReqOk (pbStringValueT (GF := GF)) ∧ grpcRepOk (pbStringValueRT (GF := GF))
+
+/-- **grpc may use the stream model** (as `pbStringValueUnaryOk`). -/
+abbrev pbStringValueStreamOk : Prop :=
+  streamReqOk (pbStringValueST (GF := GF)) ∧ streamRepOk (pbStringValueST (GF := GF))
+
+/-! ## The models are satisfiable -/
+
+/-- A sender's message is not `null`. -/
+theorem stringValueSendU_null (b : Nat) (m : GoString) : stringValueSendU (GF := GF) b null m ⊢ False := by
+  refine (stringValueSendU_fields b null m).trans ?_
+  iintro ⟨%v, Hp, -⟩
+  ihave %H := typedPointsto_not_null $$ Hp
+  exact absurd rfl H
+
+/-- A sender's message is below its bound. -/
+theorem stringValueSendU_len (b : Nat) (l : Loc) (m : GoString) :
+    stringValueSendU (GF := GF) b l m ⊢ stringValueSendU b l m ∗ ⌜m.length < b⌝ := by
+  unfold stringValueSendU
+  iintro ⟨%c, Hc, %Hc⟩
+  isplitl [Hc]
+  · iexists c; iframe Hc; ipureintro; exact Hc
+  · ipureintro; exact Hc.2.2
+
+/-- **The store gives the decoded message, owned.** -/
+theorem stringValue_store (b : Nat) (ls l : Loc) (m : GoString) :
+    stringValueSendU (GF := GF) b ls m ∗ (∃ v : wrapperspb.StringValue, l ↦ v) ⊢
       WP (storeInto wrapperspb.StringValue.ty l (stringValueTree m))
-        {{ _v, stringValueSend ls m ∗ stringValueSend l m }} := by
+        {{ _v, stringValueSendU b ls m ∗ stringValueSendU b l m }} := by
   iintro ⟨Hs, ⟨%x0, Hl⟩⟩
-  unfold stringValueSend stringValueSendB
-  icases Hs with ⟨%v0, Hv0, %Hv0⟩
+  icases stringValueSendU_len b ls m $$ Hs with ⟨Hs, %Hlen⟩
   iapply wp_fupd
   iapply (storeInto_wp_typed (V := wrapperspb.StringValue)
     (ty := wrapperspb.StringValue.ty) l x0)
@@ -257,21 +268,85 @@ theorem pbStringValueST_store (ls l : Loc) (m : GoString) :
   iframe Hl
   iintro Hl
   imodintro
-  isplitl [Hv0]
-  · iexists v0; iframe Hv0; ipureintro; exact Hv0
+  iframe Hs
+  iapply stringValueSendB_sendU
+  unfold stringValueSendB
   iexists _
   iframe Hl
-  ipureintro; exact ⟨rfl, rfl, Hv0.2.2⟩
+  ipureintro; exact ⟨rfl, rfl, Hlen⟩
+
+/-- An owned message freezes. -/
+theorem stringValueSendU_freeze (b : Nat) (l : Loc) (m : GoString) :
+    stringValueSendU (GF := GF) b l m ⊢ |={⊤}=> stringValueRecvU b l m := by
+  unfold stringValueSendU stringValueRecvU
+  iintro ⟨%c, Hc, %Hc⟩
+  imod strValOwnC_freeze l c ⊤ $$ Hc with Hr
+  imodintro
+  iexists c
+  iframe Hr
+  ipureintro; exact ⟨Hc.1, Hc.2.2⟩
+
+/-- **The store gives the decoded message, frozen.** -/
+theorem stringValue_storeRo (b : Nat) (ls l : Loc) (m : GoString) :
+    stringValueSendU (GF := GF) b ls m ∗ (∃ v : wrapperspb.StringValue, l ↦ v) ⊢
+      WP (storeInto wrapperspb.StringValue.ty l (stringValueTree m))
+        {{ _v, stringValueSendU b ls m ∗ stringValueRecvU b l m }} := by
+  have h : stringValueSendU (GF := GF) b ls m ∗ stringValueSendU b l m ⊢
+      |={⊤}=> (stringValueSendU b ls m ∗ stringValueRecvU b l m) := by
+    iintro ⟨Hs, Hl⟩
+    imod stringValueSendU_freeze b l m $$ Hl with Hl
+    imodintro
+    iframe
+  iintro H
+  iapply wp_fupd
+  iapply ((stringValue_store b ls l m).trans (wp_mono fun _ => h))
+  iexact H
+
+/-- **`pbStringValueT`'s request model is satisfiable.** -/
+theorem pbStringValueT_reqSat : (pbStringValueT (GF := GF)).ReqSat := by
+  refine ⟨⟨wrapperspb.StringValue, inferInstance, inferInstance,
+      (inferInstance : IntoValTyped wrapperspb.StringValue wrapperspb.StringValue.ty), fun l => .rfl⟩,
+    ⟨wrapperspb.StringValue, inferInstance, inferInstance,
+      (inferInstance : IntoValTyped wrapperspb.StringValue wrapperspb.StringValue.ty), fun l => .rfl⟩,
+    stringValueSendU_null _, ?_⟩
+  intro ls l m
+  change GoString at m
+  have h : stringValueSendU (GF := GF) stringValueReqMax ls m ∗ ⌜stringValueWireLen m < grpcMsgMax⌝ ∗
+      l ↦ (zero_val wrapperspb.StringValue) ⊢
+      stringValueSendU stringValueReqMax ls m ∗ (∃ v : wrapperspb.StringValue, l ↦ v) := by
+    iintro ⟨Hs, -, Hl⟩
+    iframe Hs
+    iexists _; iexact Hl
+  refine h.trans ((stringValue_storeRo stringValueReqMax ls l m).trans (wp_mono fun _ => ?_))
+  change stringValueSendU stringValueReqMax ls m ∗ stringValueRecvU stringValueReqMax l m ⊢
+    stringValueSendU stringValueReqMax ls m ∗ stringValueRecvU stringValueReqMax l m ∗ iprop(True)
+  iintro ⟨Hs, Hr⟩
+  iframe
+
+theorem pbStringValueT_wireLen_ok :
+    ∃ m, (pbStringValueT (GF := GF)).wireLen m < grpcMsgMax :=
+  ⟨[], by simp [pbStringValueT, pbStringValue, stringValueWireLen, grpcMsgMax]⟩
+
+/-- **`pbStringValueRT`'s reply model is satisfiable.** -/
+theorem pbStringValueRT_repSat : (pbStringValueRT (GF := GF)).RepSat := by
+  apply ProtoMsgT.repSat_of_recvOwn_true _ (fun _ _ => rfl)
+  refine ⟨⟨wrapperspb.StringValue, inferInstance, inferInstance,
+      (inferInstance : IntoValTyped wrapperspb.StringValue wrapperspb.StringValue.ty), fun l => .rfl⟩,
+    ⟨wrapperspb.StringValue, inferInstance, inferInstance,
+      (inferInstance : IntoValTyped wrapperspb.StringValue wrapperspb.StringValue.ty), fun l => .rfl⟩,
+    stringValueSendU_null _, ?_⟩
+  intro ls l m
+  exact stringValue_storeRo stringValueMax ls l m
 
 /-- **`pbStringValueST`'s request model is satisfiable.** -/
 theorem pbStringValueST_reqSat : (pbStringValueST (GF := GF)).ReqSat := by
   refine ⟨⟨wrapperspb.StringValue, inferInstance, inferInstance,
       (inferInstance : IntoValTyped wrapperspb.StringValue wrapperspb.StringValue.ty), fun l => .rfl⟩,
-    stringValueSend_null _, ?_⟩
+    stringValueSendU_null _, ?_⟩
   intro ls l m
   change GoString at m
-  refine .trans ?_ (pbStringValueST_store ls l m)
-  change stringValueSend ls m ∗ ⌜_⌝ ∗ (∃ v : wrapperspb.StringValue, l ↦ v) ⊢ _
+  refine .trans ?_ (stringValue_store stringValueMax ls l m)
+  change stringValueSendU stringValueMax ls m ∗ ⌜_⌝ ∗ (∃ v : wrapperspb.StringValue, l ↦ v) ⊢ _
   iintro ⟨Hs, -, Hl⟩
   iframe
 
@@ -285,50 +360,9 @@ theorem pbStringValueST_wireLen_ok :
 theorem pbStringValueST_repSat : (pbStringValueST (GF := GF)).RepSat := by
   refine ⟨⟨wrapperspb.StringValue, inferInstance, inferInstance,
       (inferInstance : IntoValTyped wrapperspb.StringValue wrapperspb.StringValue.ty), fun l => .rfl⟩,
-    stringValueSend_null _, ?_⟩
+    stringValueSendU_null _, ?_⟩
   intro ls l m
-  exact pbStringValueST_store ls l m
-
-/-! ## The registration
-
-Interim, retired by #37's S3 (its per-type `PbCodecOk`, from which S4 derives grpc's registries). One
-Go type, registered in each of grpc's four role-split registries it plays a role in. -/
-
-/-- **`StringValue`'s registration as a unary method's request** (the one model of the Go type
-`wrapperspb.StringValue` as a method's request). Interim, retired by #37's S3. -/
-axiom pbStringValueT_reqReg :
-    grpcReqModelOf GF wrapperspb.StringValue.ty = some (pbStringValueT (GF := GF))
-
-omit pkg_wr in
-/-- `pbStringValueT` may be used (registered). -/
-theorem pbStringValueT_reqOk : grpcReqOk (pbStringValueT (GF := GF)) := .of_reg rfl pbStringValueT_reqReg
-
-/-- **`StringValue`'s registration as a unary method's reply** (the one model of the Go type
-`wrapperspb.StringValue` as a method's reply). Interim, retired by #37's S3. -/
-axiom pbStringValueRT_repReg :
-    grpcRepModelOf GF wrapperspb.StringValue.ty = some (pbStringValueRT (GF := GF))
-
-omit pkg_wr in
-/-- `pbStringValueRT` may be used (registered). -/
-theorem pbStringValueRT_repOk : grpcRepOk (pbStringValueRT (GF := GF)) := .of_reg rfl pbStringValueRT_repReg
-
-/-- **`StringValue`'s registration as a stream's request** (the one model of the Go type
-`wrapperspb.StringValue` as a stream's request). Interim, retired by #37's S3. -/
-axiom pbStringValueST_reqReg :
-    streamReqModelOf GF wrapperspb.StringValue.ty = some (pbStringValueST (GF := GF))
-
-omit pkg_wr in
-/-- `pbStringValueST` may be used (registered). -/
-theorem pbStringValueST_reqOk : streamReqOk (pbStringValueST (GF := GF)) := .of_reg rfl pbStringValueST_reqReg
-
-/-- **`StringValue`'s registration as a stream's reply** (the one model of the Go type
-`wrapperspb.StringValue` as a stream's reply). Interim, retired by #37's S3. -/
-axiom pbStringValueST_repReg :
-    streamRepModelOf GF wrapperspb.StringValue.ty = some (pbStringValueST (GF := GF))
-
-omit pkg_wr in
-/-- `pbStringValueST` may be used (registered). -/
-theorem pbStringValueST_repOk : streamRepOk (pbStringValueST (GF := GF)) := .of_reg rfl pbStringValueST_repReg
+  exact stringValue_store stringValueMax ls l m
 
 end defs
 

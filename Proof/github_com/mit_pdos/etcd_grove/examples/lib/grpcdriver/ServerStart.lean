@@ -129,6 +129,7 @@ variable [package_sem : Assumptions]
 
 /-- **The server's registrations serve the driver's table, every reply bounded** (no interceptors). -/
 theorem drv_serves
+    (hok : pbStringValueUnaryOk (GF := GF)) (hsok : pbStringValueStreamOk (GF := GF))
     (wp_Echo : server.Echo.spec (GF := GF) (hG := hG)) (wp_Fail : server.Fail.spec (GF := GF) (hG := hG))
     (wp_Meta : server.Meta.spec (GF := GF) (hG := hG))
     (wp_SS : server.ServerStream.spec (GF := GF) (hG := hG))
@@ -162,7 +163,7 @@ theorem drv_serves
   iintro !> %name %ent %he
   by_cases h1 : name = echoName
   · subst h1; rw [drvSvc_echo] at he; cases he
-    iapply (echo_servesEnt wp_Echo wp_HE γid s [] _ _ (by rw [hsn]; decide)
+    iapply (echo_servesEnt hok wp_Echo wp_HE γid s [] _ _ (by rw [hsn]; decide)
       (fun mh srv hin => by
         obtain ⟨hsrv, hc⟩ := drv_regs_mem hm hin
         rcases hc with ⟨-, h⟩ | ⟨h, -⟩ | ⟨h, -⟩
@@ -172,7 +173,7 @@ theorem drv_serves
     iframe #
   by_cases h2 : name = failName
   · subst h2; rw [drvSvc_fail] at he; cases he
-    iapply (fail_servesEnt wp_Fail wp_HF s [] _ _ (by rw [hsn]; decide)
+    iapply (fail_servesEnt hok wp_Fail wp_HF s [] _ _ (by rw [hsn]; decide)
       (fun mh srv hin => by
         obtain ⟨hsrv, hc⟩ := drv_regs_mem hm hin
         rcases hc with ⟨h, -⟩ | ⟨-, h⟩ | ⟨h, -⟩
@@ -182,7 +183,7 @@ theorem drv_serves
     iframe #
   by_cases h3 : name = metaName
   · subst h3; rw [drvSvc_meta] at he; cases he
-    iapply (meta_servesEnt wp_Meta wp_HM s [] _ _ (by rw [hsn]; decide)
+    iapply (meta_servesEnt hok wp_Meta wp_HM s [] _ _ (by rw [hsn]; decide)
       (fun mh srv hin => by
         obtain ⟨hsrv, hc⟩ := drv_regs_mem hm hin
         rcases hc with ⟨h, -⟩ | ⟨h, -⟩ | ⟨-, h⟩
@@ -192,7 +193,7 @@ theorem drv_serves
     iframe #
   by_cases h4 : name = serverStreamName
   · subst h4; rw [drvSvc_serverStream] at he; cases he
-    iapply (serverStream_servesEnt wp_SS wp_HSS s _ _ (by rw [hrn]; decide)
+    iapply (serverStream_servesEnt hsok wp_SS wp_HSS s _ _ (by rw [hrn]; decide)
       (fun mh srv hin => by
         obtain ⟨hsrv, hc⟩ := drv_sregs_mem hs hin
         rcases hc with ⟨-, h⟩ | ⟨h, -⟩ | ⟨h, -⟩
@@ -202,7 +203,7 @@ theorem drv_serves
     iframe #
   by_cases h5 : name = clientStreamName
   · subst h5; rw [drvSvc_clientStream] at he; cases he
-    iapply (clientStream_servesEnt wp_CS wp_HCS s _ _ (by rw [hrn]; decide)
+    iapply (clientStream_servesEnt hsok wp_CS wp_HCS s _ _ (by rw [hrn]; decide)
       (fun mh srv hin => by
         obtain ⟨hsrv, hc⟩ := drv_sregs_mem hs hin
         rcases hc with ⟨h, -⟩ | ⟨-, h⟩ | ⟨h, -⟩
@@ -212,7 +213,7 @@ theorem drv_serves
     iframe #
   by_cases h6 : name = bidiName
   · subst h6; rw [drvSvc_bidi] at he; cases he
-    iapply (bidi_servesEnt wp_Bi wp_HBi s _ _ (by rw [hrn]; decide)
+    iapply (bidi_servesEnt hsok wp_Bi wp_HBi s _ _ (by rw [hrn]; decide)
       (fun mh srv hin => by
         obtain ⟨hsrv, hc⟩ := drv_sregs_mem hs hin
         rcases hc with ⟨h, -⟩ | ⟨h, -⟩ | ⟨-, h⟩

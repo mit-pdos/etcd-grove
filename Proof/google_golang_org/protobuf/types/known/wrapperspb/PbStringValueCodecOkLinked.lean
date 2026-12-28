@@ -92,11 +92,19 @@ theorem pbStrValC_marshalFailOk_linked : PbMarshalFailOk (pbStrValC (GF := GF)) 
   pbStrValC_marshalFailOk StringValue.wp_PbModelSize StringValue.wp_PbModelAppendFail
     StringValue.PbModelIsInit.wp_proof
 
+/-- **`wrapperspb.StringValue`'s generated marshal writes the content's encoding at every size** (`PbExactOk`),
+over the linked proofs. -/
+theorem pbStrValC_exactOk_linked : PbExactOk (pbStrValC (GF := GF)) pbStrValO
+    (fun c => (pbStrValC (GF := GF)).data.marshals ((pbStrValC (GF := GF)).data.modelOf c)) :=
+  pbStrValC_exactOk StringValue.wp_PbModelSize StringValue.wp_PbModelSizeOwned StringValue.wp_PbModelAppend
+    StringValue.wp_PbModelAppendFail
+
 end linked
 
 -- the axioms of the checks: Lean's only
 #print axioms pbStrValC_codecOk_linked
 #print axioms pbStrValC_ownedOk_linked
+#print axioms pbStrValC_exactOk_linked
 #print axioms pbStrValC_marshalFailOk_linked
 
 end EtcdGrove

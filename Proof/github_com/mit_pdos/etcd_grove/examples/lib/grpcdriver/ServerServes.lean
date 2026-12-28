@@ -249,7 +249,8 @@ theorem drv_unaryBound : (pbStringValueRT (GF := GF)).SendBounded := by
 /-- **The server's registrations serve the table's `Echo` entry** (`grpcServesEnt`): for
 registrations that put under `echoName` the generated handler on `s` and no stream, at
 `StringValue`'s registered models. -/
-theorem echo_servesEnt (wp_Echo : server.Echo.spec (GF := GF) (hG := hG))
+theorem echo_servesEnt (hok : pbStringValueUnaryOk (GF := GF))
+    (wp_Echo : server.Echo.spec (GF := GF) (hG := hG))
     (wp_H : svc._Driver_Echo_Handler.spec (GF := GF) (hG := hG)) (γid : GName) (s : Loc)
     (sics : List GoFunc) (regs sregs : List (GoString × GoFunc × GoInterface))
     (hsr : echoName ∉ sregs.map Prod.fst)
@@ -270,14 +271,15 @@ theorem echo_servesEnt (wp_Echo : server.Echo.spec (GF := GF) (hG := hG))
   iexists (pbStringValueT (GF := GF)), (pbStringValueRT (GF := GF)), echoSpec γid, false
   isplitr
   · ipureintro
-    exact ⟨pbStringValueT_reqOk, pbStringValueRT_repOk, rfl, fun _ => drv_unaryBound⟩
+    exact ⟨hok.1, hok.2, rfl, fun _ => drv_unaryBound⟩
   simp only [Bool.false_eq_true, ↓reduceIte]
   iapply echo_runOk wp_Echo wp_H γid s
   iframe #
 
 /-- **The server's registrations serve the table's `Fail` entry** (`grpcServesEnt`), as
 `echo_servesEnt`. -/
-theorem fail_servesEnt (wp_Fail : server.Fail.spec (GF := GF) (hG := hG))
+theorem fail_servesEnt (hok : pbStringValueUnaryOk (GF := GF))
+    (wp_Fail : server.Fail.spec (GF := GF) (hG := hG))
     (wp_H : svc._Driver_Fail_Handler.spec (GF := GF) (hG := hG)) (s : Loc)
     (sics : List GoFunc) (regs sregs : List (GoString × GoFunc × GoInterface))
     (hsr : failName ∉ sregs.map Prod.fst)
@@ -298,7 +300,7 @@ theorem fail_servesEnt (wp_Fail : server.Fail.spec (GF := GF) (hG := hG))
   iexists (pbStringValueT (GF := GF)), (pbStringValueRT (GF := GF)), (failSpec (GF := GF)), false
   isplitr
   · ipureintro
-    exact ⟨pbStringValueT_reqOk, pbStringValueRT_repOk, rfl, fun _ => drv_unaryBound⟩
+    exact ⟨hok.1, hok.2, rfl, fun _ => drv_unaryBound⟩
   simp only [Bool.false_eq_true, ↓reduceIte]
   iapply fail_runOk wp_Fail wp_H s
   iframe #
@@ -350,7 +352,8 @@ theorem meta_runOk (wp_Meta : server.Meta.spec (GF := GF) (hG := hG))
 
 /-- **The server's registrations serve the table's `Meta` entry** (`grpcServesEnt`), as
 `echo_servesEnt`. -/
-theorem meta_servesEnt (wp_Meta : server.Meta.spec (GF := GF) (hG := hG))
+theorem meta_servesEnt (hok : pbStringValueUnaryOk (GF := GF))
+    (wp_Meta : server.Meta.spec (GF := GF) (hG := hG))
     (wp_H : svc._Driver_Meta_Handler.spec (GF := GF) (hG := hG)) (s : Loc)
     (sics : List GoFunc) (regs sregs : List (GoString × GoFunc × GoInterface))
     (hsr : metaName ∉ sregs.map Prod.fst)
@@ -371,7 +374,7 @@ theorem meta_servesEnt (wp_Meta : server.Meta.spec (GF := GF) (hG := hG))
   iexists (pbStringValueT (GF := GF)), (pbStringValueRT (GF := GF)), (metaSpec (GF := GF)), false
   isplitr
   · ipureintro
-    exact ⟨pbStringValueT_reqOk, pbStringValueRT_repOk, rfl, fun _ => drv_unaryBound⟩
+    exact ⟨hok.1, hok.2, rfl, fun _ => drv_unaryBound⟩
   simp only [Bool.false_eq_true, ↓reduceIte]
   iapply meta_runOk wp_Meta wp_H s
   iframe #

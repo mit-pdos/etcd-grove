@@ -32,7 +32,8 @@ variable [pkg_wr : google_golang_org.protobuf.types.known.wrapperspb.Assumptions
 
 theorem driverClient.unary.wp_proof
     (wp_StaticMethod : grpc.StaticMethod.spec (GF := GF) (hG := hG))
-    (wp_Invoke : grpc.ClientConn.Invoke.spec (GF := GF) (hG := hG)) :
+    (wp_Invoke : grpc.ClientConn.Invoke.spec (GF := GF) (hG := hG))
+    (hok : pbStringValueUnaryOk (GF := GF)) :
     driverClient.unary.spec (GF := GF) (hG := hG) := by
   intro dc conn addrs Spec m Φr Ψe ctx cd om inp opts vs method
   wp_start as ⟨#Hcc, #Hconn, #Hrpc, #Hom, Hspec, #Hctx, Hsend, #Hopts, %Hvs⟩
@@ -56,7 +57,7 @@ theorem driverClient.unary.wp_proof
   icases pbStringValueT_send_wire inp m $$ Hsend with ⟨Hsend, %hw⟩
   ihave Hown := pbStringValueRT_own_intro (GF := GF) «$r0_ptr» _ $$ «$r0»
   have hI := plain_Invoke wp_Invoke conn addrs method pbStringValueT pbStringValueRT
-    pbStringValueT_reqOk pbStringValueRT_repOk Spec m Φr Ψe ctx cd om inp «$r0_ptr» copts ([sm] ++ vs)
+    hok.1 hok.2 Spec m Φr Ψe ctx cd om inp «$r0_ptr» copts ([sm] ++ vs)
     Msg.ty Msg.ty rfl rfl
   wp_apply hI $$ [Hspec Hsend Hown] as %err ⟨-, Hout⟩
   · iframe #

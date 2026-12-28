@@ -20,8 +20,7 @@ each witness.
 QuePaxa's registrations (`QuePaxa/Proof/raxos/replica/src/PerTypeConsensus.lean`) have their own table of the
 same names in that tree, which never imports this module (one environment loads one or the other).
 
-The Go message types (etcd: the fork's `api/etcdserverpb/rpc.pb.go` at the pin of `etc/goose.py`'s project
-`etcd`; protobuf: `google.golang.org/protobuf` v1.36.12, `types/known/wrapperspb/wrappers.pb.go`):
+The Go message types: the fork's `api/etcdserverpb/rpc.pb.go` at the pin of `etc/goose.py`'s project `etcd`.
 -/
 module
 
@@ -35,7 +34,6 @@ public import Proof.go_etcd_io.etcd.client.v3.PerTypeKVRest
 public import Proof.go_etcd_io.etcd.client.v3.PerTypeLease
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.MaintMsg
 public import Proof.go_etcd_io.etcd.client.v3.PerTypeTxn
-public import Proof.google_golang_org.protobuf.types.known.wrapperspb.PerTypeStringValue
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PerTypeLeaseKeepAlive
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.SnapshotModels
 
@@ -53,52 +51,29 @@ open Iris Iris.BI
 section interp
 
 
-/-- **The main tree's `grpcReqModelOf`**: the one model of each Go type registered as
-a unary method's request (convention G-6; one registration per type, `etc/ModelParamCheck.lean`'s rule 3),
-`none` for every other type:
-- `wrapperspb.StringValue` (google.golang.org/protobuf v1.36.12 `types/known/wrapperspb/wrappers.pb.go:459`)
-  to `pbStringValueT` (`PerTypeStringValue.lean`, `pbStringValueT_reqReg`).
-Each record's `ReqSat` is proved beside its registration. -/
+/-- **The main tree's `grpcReqModelOf`**: no Go type is registered as a unary method's request (every model is
+proved to be protobuf's codec, K-a2). -/
 def grpcReqModelOf.interp {hlc : HasLC} (GF : BundledGFunctors) [GooseExts] [GooseSemantics] [GooseInterp]
     [GoGlobalContext] [hG : HeapGS hlc GF] [sem : go.Semantics] : go.GoType → Option (ProtoMsgT GF) :=
-  match hlc, hG, sem with
-  | .hasLC, h, s => fun T =>
-    if T = google_golang_org.protobuf.types.known.wrapperspb.StringValue.ty then
-      some (pbStringValueT (GF := GF) (hG := h) (sem := s))
-    else none
-  | _, _, _ => fun _ => none
+  fun _ => none
 
-open Classical in
-/-- **The main tree's `grpcRepModelOf`**: the one model of each Go type registered as
-a unary method's reply (convention G-6; one registration per type, `etc/ModelParamCheck.lean`'s rule 3),
-`none` for every other type:
-- `wrapperspb.StringValue` (google.golang.org/protobuf v1.36.12 `types/known/wrapperspb/wrappers.pb.go:459`)
-  to `pbStringValueRT` (`PerTypeStringValue.lean`, `pbStringValueRT_repReg`).
-Each record's `RepSat` is proved beside its registration. -/
+/-- **The main tree's `grpcRepModelOf`**: no Go type is registered as a unary method's reply (every model is
+proved to be protobuf's codec, K-a2). -/
 def grpcRepModelOf.interp {hlc : HasLC} (GF : BundledGFunctors) [GooseExts] [GooseSemantics] [GooseInterp]
     [GoGlobalContext] [hG : HeapGS hlc GF] [sem : go.Semantics] : go.GoType → Option (ProtoMsgT GF) :=
-  match hlc, hG, sem with
-  | .hasLC, h, s => fun T =>
-    if T = google_golang_org.protobuf.types.known.wrapperspb.StringValue.ty then
-      some (pbStringValueRT (GF := GF) (hG := h) (sem := s))
-    else none
-  | _, _, _ => fun _ => none
+  fun _ => none
 
 
 /-- **The main tree's `streamReqModelOf`**: the one model of each Go type registered as
 a stream's request (convention G-6; one registration per type, `etc/ModelParamCheck.lean`'s rule 3),
 `none` for every other type:
-- `wrapperspb.StringValue` (google.golang.org/protobuf v1.36.12 `types/known/wrapperspb/wrappers.pb.go:459`)
-  to `pbStringValueST` (`PerTypeStringValue.lean`, `pbStringValueST_reqReg`);
 - `etcdserverpb.SnapshotRequest` to `pbSnapshotRequestT` (`PerTypeSnapshotLinked.lean`, `pbSnapshotRequestT_reg`).
 Each record's `StreamMsgT.ReqSat` is proved beside it. -/
 def streamReqModelOf.interp {hlc : HasLC} (GF : BundledGFunctors) [GooseExts] [GooseSemantics] [GooseInterp]
     [GoGlobalContext] [hG : HeapGS hlc GF] [sem : go.Semantics] : go.GoType → Option (StreamMsgT GF) :=
   match hlc, hG, sem with
   | .hasLC, h, s => fun T =>
-    if T = google_golang_org.protobuf.types.known.wrapperspb.StringValue.ty then
-      some (pbStringValueST (GF := GF) (hG := h) (sem := s))
-    else if T = go_etcd_io.etcd.api.v3.etcdserverpb.SnapshotRequest.ty then
+    if T = go_etcd_io.etcd.api.v3.etcdserverpb.SnapshotRequest.ty then
       some (pbSnapshotRequestT (GF := GF) (hG := h))
     else none
   | _, _, _ => fun _ => none
@@ -107,17 +82,13 @@ def streamReqModelOf.interp {hlc : HasLC} (GF : BundledGFunctors) [GooseExts] [G
 /-- **The main tree's `streamRepModelOf`**: the one model of each Go type registered as
 a stream's reply (convention G-6; one registration per type, `etc/ModelParamCheck.lean`'s rule 3),
 `none` for every other type:
-- `wrapperspb.StringValue` (google.golang.org/protobuf v1.36.12 `types/known/wrapperspb/wrappers.pb.go:459`)
-  to `pbStringValueST` (`PerTypeStringValue.lean`, `pbStringValueST_repReg`);
 - `etcdserverpb.SnapshotResponse` to `pbSnapshotResponseT` (`PerTypeSnapshotLinked.lean`, `pbSnapshotResponseT_reg`).
 Each record's `StreamMsgT.RepSat` is proved beside it. -/
 def streamRepModelOf.interp {hlc : HasLC} (GF : BundledGFunctors) [GooseExts] [GooseSemantics] [GooseInterp]
     [GoGlobalContext] [hG : HeapGS hlc GF] [sem : go.Semantics] : go.GoType → Option (StreamMsgT GF) :=
   match hlc, hG, sem with
   | .hasLC, h, s => fun T =>
-    if T = google_golang_org.protobuf.types.known.wrapperspb.StringValue.ty then
-      some (pbStringValueST (GF := GF) (hG := h) (sem := s))
-    else if T = go_etcd_io.etcd.api.v3.etcdserverpb.SnapshotResponse.ty then
+    if T = go_etcd_io.etcd.api.v3.etcdserverpb.SnapshotResponse.ty then
       some (pbSnapshotResponseT (GF := GF) (hG := h))
     else none
   | _, _, _ => fun _ => none
@@ -131,53 +102,19 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 
 
-/-- `pbStringValueT_reqReg` with the registry read as `grpcReqModelOf.interp`. -/
-theorem pbStringValueT_reqReg_witness :
-    grpcReqModelOf.interp GF google_golang_org.protobuf.types.known.wrapperspb.StringValue.ty =
-      some (pbStringValueT (GF := GF)) := by
-  simp (config := { decide := true }) only [grpcReqModelOf.interp,
-    google_golang_org.protobuf.types.known.wrapperspb.StringValue.ty.eq_1,
-    go.GoType.Named.injEq, ↓reduceIte]
-
-/-- `pbStringValueRT_repReg` with the registry read as `grpcRepModelOf.interp`. -/
-theorem pbStringValueRT_repReg_witness :
-    grpcRepModelOf.interp GF google_golang_org.protobuf.types.known.wrapperspb.StringValue.ty =
-      some (pbStringValueRT (GF := GF)) := by
-  simp (config := { decide := true }) only [grpcRepModelOf.interp,
-    google_golang_org.protobuf.types.known.wrapperspb.StringValue.ty.eq_1,
-    go.GoType.Named.injEq, ↓reduceIte]
-
-/-- `pbStringValueST_reqReg` with the registry read as `streamReqModelOf.interp`. -/
-theorem pbStringValueST_reqReg_witness :
-    streamReqModelOf.interp GF google_golang_org.protobuf.types.known.wrapperspb.StringValue.ty =
-      some (pbStringValueST (GF := GF)) := by
-  simp (config := { decide := true }) only [streamReqModelOf.interp,
-    google_golang_org.protobuf.types.known.wrapperspb.StringValue.ty.eq_1,
-    ↓reduceIte]
-
 /-- `pbSnapshotRequestT_reg` with the registry read as `streamReqModelOf.interp`. -/
 theorem pbSnapshotRequestT_reg_witness :
     streamReqModelOf.interp GF go_etcd_io.etcd.api.v3.etcdserverpb.SnapshotRequest.ty =
       some (pbSnapshotRequestT (GF := GF)) := by
   simp (config := { decide := true }) only [streamReqModelOf.interp,
-    google_golang_org.protobuf.types.known.wrapperspb.StringValue.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.SnapshotRequest.ty.eq_1,
     go.GoType.Named.injEq, ↓reduceIte]
-
-/-- `pbStringValueST_repReg` with the registry read as `streamRepModelOf.interp`. -/
-theorem pbStringValueST_repReg_witness :
-    streamRepModelOf.interp GF google_golang_org.protobuf.types.known.wrapperspb.StringValue.ty =
-      some (pbStringValueST (GF := GF)) := by
-  simp (config := { decide := true }) only [streamRepModelOf.interp,
-    google_golang_org.protobuf.types.known.wrapperspb.StringValue.ty.eq_1,
-    ↓reduceIte]
 
 /-- `pbSnapshotResponseT_reg` with the registry read as `streamRepModelOf.interp`. -/
 theorem pbSnapshotResponseT_reg_witness :
     streamRepModelOf.interp GF go_etcd_io.etcd.api.v3.etcdserverpb.SnapshotResponse.ty =
       some (pbSnapshotResponseT (GF := GF)) := by
   simp (config := { decide := true }) only [streamRepModelOf.interp,
-    google_golang_org.protobuf.types.known.wrapperspb.StringValue.ty.eq_1,
     go_etcd_io.etcd.api.v3.etcdserverpb.SnapshotResponse.ty.eq_1,
     go.GoType.Named.injEq, ↓reduceIte]
 
