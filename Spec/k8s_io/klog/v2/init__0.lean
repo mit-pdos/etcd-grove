@@ -1,9 +1,9 @@
 /-
 klog's `init` at `klog.go:426` (goose's `init.0`; klog v2.140.0), which sets the default settings and registers klog's
 fifteen flags in its package variable `commandLine`: on the zero `logging` and the zero `commandLine` it returns, with
-`verbosity` and `filterLength` 0 and `logger` and `loggerOptions.contextualLogger` as they were, the zero values. (The
-other settings it writes, among them `toStderr` and `contextualLoggingEnabled`, are not in the postcondition: no spec
-uses them.) It is called by klog's `initialize'`, before klog is initialized: so no `isPkgInit` of klog.
+the settings klog's package fact `klogInit` speaks of as it
+states them: `verbosity` and `filterLength` 0, `logger`, `loggerOptions.contextualLogger`, `filter`, `skipHeaders`,
+`addDirHeader` and `traceLocation` zero, `toStderr` and `legacyStderrThresholdBehavior` `true`. It is called by klog's `initialize'`, before klog is initialized: so no `isPkgInit` of klog.
 Lean-first (no Rocq counterpart).
 -/
 module
@@ -38,7 +38,13 @@ abbrev klog.init_0.spec : Prop :=
       k8s_io.apiserver.pkg.storage.etcd3.klogSettingsField (GF := GF) go!"filterLength" ↦ W32 0 ∗
       k8s_io.apiserver.pkg.storage.etcd3.klogSettingsField (GF := GF) go!"logger" ↦ null ∗
       structFieldRef k8s_io.klog.v2.loggerOptions go!"contextualLogger"
-        (k8s_io.apiserver.pkg.storage.etcd3.klogSettingsField (GF := GF) go!"loggerOptions") ↦ false }}
+        (k8s_io.apiserver.pkg.storage.etcd3.klogSettingsField (GF := GF) go!"loggerOptions") ↦ false ∗
+      k8s_io.apiserver.pkg.storage.etcd3.klogSettingsField (GF := GF) go!"filter" ↦ GoInterface.nil ∗
+      k8s_io.apiserver.pkg.storage.etcd3.klogSettingsField (GF := GF) go!"skipHeaders" ↦ false ∗
+      k8s_io.apiserver.pkg.storage.etcd3.klogSettingsField (GF := GF) go!"addDirHeader" ↦ false ∗
+      k8s_io.apiserver.pkg.storage.etcd3.klogSettingsField (GF := GF) go!"toStderr" ↦ true ∗
+      k8s_io.apiserver.pkg.storage.etcd3.klogSettingsField (GF := GF) go!"legacyStderrThresholdBehavior" ↦ true ∗
+      k8s_io.apiserver.pkg.storage.etcd3.klogSettingsField (GF := GF) go!"traceLocation" ↦ (zero_val k8s_io.klog.v2.traceLocation) }}
 
 end spec
 

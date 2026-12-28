@@ -126,7 +126,12 @@ theorem klog.init_0.wp_proof
     iexact filterLength
   isplitl [logger]
   · iexact logger
+  isplitl [contextualLogger]
   · iexact contextualLogger
+  isplitl [filter]
+  · iexact filter
+  iframe skipHeaders addDirHeader toStderr legacyStderrThresholdBehavior
+  iexact traceLocation
 
 end proof
 

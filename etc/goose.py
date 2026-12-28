@@ -2946,6 +2946,8 @@ PROJECTS = [
             "k8s.io/klog/v2/internal/severity",
             # (2026-12-28) names only: the clock klog's `init` stores in its flush daemon
             "k8s.io/klog/v2/internal/clock",
+            # (2026-12-28) klog's line buffers, what `Errorf` and `Warningf` format into
+            "k8s.io/klog/v2/internal/buffer",
             # (logr: the target of klog's alias `Logger`, notes/k8s-clientgo-goose.md)
             "github.com/go-logr/logr",
             "k8s.io/utils/clock",

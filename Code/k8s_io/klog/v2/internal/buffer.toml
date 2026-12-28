@@ -1,0 +1,23 @@
+# (2026-12-28) klog's pool of line buffers, for `Errorf` and `Warningf` (Code/k8s_io/klog/v2.toml): the type `Buffer`, the
+# pool `buffers` and `GetBuffer`/`PutBuffer` with their bodies, and the `Write` that `*Buffer` promotes from its embedded
+# `bytes.Buffer`, which `fmt.Fprintf` calls through `io.Writer`.
+translate = ["!*", "Buffer", "Buffer.Write", "buffers", "GetBuffer", "PutBuffer"]
+imports = ["!*", "bytes", "sync", "time", "k8s.io/klog/v2/internal/severity"]
+
+# translate the definitions of all type declarations goose supports
+translate_types = true
+
+# `FormatHeader`: an `opaque` body (TrustedCode/k8s_io/klog/v2/internal/buffer.lean), of the trust-boundary axiom
+# `klog.Buffer.FormatHeader.implOk`: it calls `time.Time.Date` and `Clock`, which Perennial does not translate.
+trusted = ["Buffer.FormatHeader"]
+
+[[skip]]
+names = ["Pid"]
+reason = """
+Its initializer calls `os.Getpid`, which reads the process id. So it terminates, cannot panic and has no effect beyond its
+variable, which only `FormatHeader`, trusted, reads."""
+
+[[skip]]
+names = ["Time"]
+reason = """
+No initializer (`nil`). Only `FormatHeader` and `SprintHeader`, not translated, read it."""

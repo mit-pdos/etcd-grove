@@ -8,10 +8,12 @@ public import GeneratedProof.flag
 public import Perennial.GeneratedProof.fmt
 public import GeneratedProof.github_com.go_logr.logr
 public import Perennial.GeneratedProof.io
+public import GeneratedProof.k8s_io.klog.v2.internal.buffer
 public import GeneratedProof.k8s_io.klog.v2.internal.clock
 public import GeneratedProof.k8s_io.klog.v2.internal.severity
 public import Perennial.GeneratedProof.runtime
 public import Perennial.GeneratedProof.strconv
+public import Perennial.GeneratedProof.strings
 public import Perennial.GeneratedProof.sync
 public import Perennial.GeneratedProof.sync.atomic
 public import Perennial.GeneratedProof.time

@@ -1,16 +1,16 @@
 /-
-`klog.Errorf(format, args...)` (names-only; 2026-11-04, K4 of `notes/k8s-compactor-plan.md`:
-Kubernetes' compactor loop logs a failed round): logging, a no-op for the compactor's results. The
-trust boundary: an axiom, `Proof/k8s_io/klog/v2/Errorf.lean`. Lean-first (no Rocq counterpart).
+`klog.Errorf(format, args...)`: logging (Kubernetes' compactor loop logs a failed round). Proved over its translated body
+(`Proof/k8s_io/klog/v2/Errorf.lean`) since 2026-12-28; until then an axiom. The trust boundary is two methods it calls,
+`loggingT.output` and `buffer.Buffer.FormatHeader` (`Proof/k8s_io/klog/v2/ImplOk.lean`). Lean-first (no Rocq counterpart).
 
 **Restricted to the arguments klog formats returning** (klog-args-fix, 2026-11-14,
 `notes/klog-args-fix.md`): until then the spec took any format and any arguments, which Go refutes
 (`examples/premisefix/klogargs`): klog formats them with `fmt.Fprintf` and recovers no panic, so an
 argument whose `Error()` panics with a value whose `String()` panics escapes, and a map written
 concurrently makes the runtime throw. Now the arguments' slice, at any fraction, and the arguments
-`klog.argsOk` under the format (`Spec/k8s_io/klog/v2/Args.lean`), both given back. What klog does
-beyond formatting (with its default flags, `logtostderr`, and no `SetLogFilter`: the line written
-to standard error, a failed write ignored) is the boundary's assumption, as before.
+`klog.argsOk` under the format (`Spec/k8s_io/klog/v2/Args.lean`), both given back. With klog's default
+settings (`klogInit`, `storage/etcd3/Base.lean`) the line goes to standard error only; that this write returns is what the
+axiom of `loggingT.output` assumes.
 -/
 module
 

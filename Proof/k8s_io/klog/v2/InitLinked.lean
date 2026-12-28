@@ -11,11 +11,13 @@ public import Perennial.Proof.bytes.Link
 public import Perennial.Proof.fmt.Link
 public import Perennial.Proof.io.Link
 public import Perennial.Proof.strconv.Link
+public import Perennial.Proof.strings.Link
 public import Perennial.Proof.sync.Link
 public import Perennial.Proof.sync.atomic.Link
 public import Perennial.Proof.time.Link
 public import Proof.flag.Init
 public import Proof.github_com.go_logr.logr.Init
+public import Proof.k8s_io.klog.v2.internal.buffer.Init
 public import Proof.k8s_io.klog.v2.internal.clock.Init
 public import Proof.k8s_io.klog.v2.internal.severity.Init
 public import Proof.runtime.Init
@@ -67,23 +69,27 @@ theorem wp_initialize'_lb [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
   iintro Hown
   wp_auto
   iapply wp_fupd
+  wp_apply wp_GlobalAlloc (V := GoFunc) timeNow _ as HtimeNow
   wp_apply wp_GlobalAlloc (V := _root_.Perennial.flag.FlagSet) commandLine _ as HcommandLine
   wp_apply wp_GlobalAlloc (V := k8s_io.klog.v2.loggingT) logging _ as Hlogging
   wp_apply wp_GlobalAlloc (V := github_com.go_logr.logr.Logger) klogLogger _ as HklogLogger
-  wp_apply (_root_.Perennial.k8s_io.klog.v2.internal.severity.wp_initialize'_lb _ Hinit.2.2.2.2.2.2.2.2.2.2.2.2.1) _ $$ Hown as ⟨Hown, #Hd12⟩
-  wp_apply (_root_.Perennial.k8s_io.klog.v2.internal.clock.wp_initialize'_lb _ Hinit.2.2.2.2.2.2.2.2.2.2.2.1) _ $$ Hown as ⟨Hown, #Hd11⟩
+  wp_apply (_root_.Perennial.k8s_io.klog.v2.internal.severity.wp_initialize'_lb _ Hinit.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1) _ $$ Hown as ⟨Hown, #Hd14⟩
+  wp_apply (_root_.Perennial.k8s_io.klog.v2.internal.clock.wp_initialize'_lb _ Hinit.2.2.2.2.2.2.2.2.2.2.2.2.2.1) _ $$ Hown as ⟨Hown, #Hd13⟩
+  wp_apply (_root_.Perennial.k8s_io.klog.v2.internal.buffer.wp_initialize'_lb _ Hinit.2.2.2.2.2.2.2.2.2.2.2.2.1) _ $$ Hown as ⟨Hown, #Hd12⟩
   wp_apply (EtcdGrove.initLb_of_spec pkg_id.sync.atomic _root_.Perennial.sync.atomic.initialize'
-      EtcdGrove.ExternalInit.sync_atomic _root_.Perennial.sync.atomic.wp_initialize' _ Hinit.2.2.2.2.2.2.2.2.2.2.1) _ $$ Hown as ⟨Hown, #Hd10⟩
+      EtcdGrove.ExternalInit.sync_atomic _root_.Perennial.sync.atomic.wp_initialize' _ Hinit.2.2.2.2.2.2.2.2.2.2.2.1) _ $$ Hown as ⟨Hown, #Hd11⟩
   wp_apply (EtcdGrove.initLb_of_spec pkg_id.sync _root_.Perennial.sync.initialize'
-      EtcdGrove.ExternalInit.sync _root_.Perennial.sync.wp_initialize' _ Hinit.2.2.2.2.2.2.2.2.2.1) _ $$ Hown as ⟨Hown, #Hd9⟩
+      EtcdGrove.ExternalInit.sync _root_.Perennial.sync.wp_initialize' _ Hinit.2.2.2.2.2.2.2.2.2.2.1) _ $$ Hown as ⟨Hown, #Hd10⟩
   wp_apply (EtcdGrove.initLb_of_spec pkg_id.strconv _root_.Perennial.strconv.initialize'
-      EtcdGrove.ExternalInit.strconv _root_.Perennial.strconv.wp_initialize' _ Hinit.2.2.2.2.2.2.2.2.1) _ $$ Hown as ⟨Hown, #Hd8⟩
-  wp_apply (_root_.Perennial.runtime.wp_initialize'_lb _ Hinit.2.2.2.2.2.2.2.1) _ $$ Hown as ⟨Hown, #Hd7⟩
+      EtcdGrove.ExternalInit.strconv _root_.Perennial.strconv.wp_initialize' _ Hinit.2.2.2.2.2.2.2.2.2.1) _ $$ Hown as ⟨Hown, #Hd9⟩
+  wp_apply (_root_.Perennial.runtime.wp_initialize'_lb _ Hinit.2.2.2.2.2.2.2.2.1) _ $$ Hown as ⟨Hown, #Hd8⟩
   wp_apply (EtcdGrove.initLb_of_spec pkg_id.io _root_.Perennial.io.initialize'
-      EtcdGrove.ExternalInit.io _root_.Perennial.io.wp_initialize' _ Hinit.2.2.2.2.2.2.1) _ $$ Hown as ⟨Hown, #Hd6⟩
-  wp_apply (_root_.Perennial.flag.wp_initialize'_lb _ Hinit.2.2.2.2.2.1) _ $$ Hown as ⟨Hown, #Hd5⟩
+      EtcdGrove.ExternalInit.io _root_.Perennial.io.wp_initialize' _ Hinit.2.2.2.2.2.2.2.1) _ $$ Hown as ⟨Hown, #Hd7⟩
+  wp_apply (_root_.Perennial.flag.wp_initialize'_lb _ Hinit.2.2.2.2.2.2.1) _ $$ Hown as ⟨Hown, #Hd6⟩
   wp_apply (EtcdGrove.initLb_of_spec pkg_id.bytes _root_.Perennial.bytes.initialize'
-      EtcdGrove.ExternalInit.bytes _root_.Perennial.bytes.wp_initialize' _ Hinit.2.2.2.2.1) _ $$ Hown as ⟨Hown, #Hd4⟩
+      EtcdGrove.ExternalInit.bytes _root_.Perennial.bytes.wp_initialize' _ Hinit.2.2.2.2.2.1) _ $$ Hown as ⟨Hown, #Hd5⟩
+  wp_apply (EtcdGrove.initLb_of_spec pkg_id.strings _root_.Perennial.strings.initialize'
+      EtcdGrove.ExternalInit.strings _root_.Perennial.strings.wp_initialize' _ Hinit.2.2.2.2.1) _ $$ Hown as ⟨Hown, #Hd4⟩
   wp_apply (EtcdGrove.initLb_of_spec pkg_id.time _root_.Perennial.time.initialize'
       EtcdGrove.ExternalInit.time _root_.Perennial.time.wp_initialize' _ Hinit.2.2.2.1) _ $$ Hown as ⟨Hown, #Hd3⟩
   wp_apply (EtcdGrove.initLb_of_spec pkg_id.fmt _root_.Perennial.fmt.initialize'
@@ -105,13 +111,14 @@ theorem wp_initialize'_lb [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
   wp_method_call
   wp_call
   wp_auto
+  -- translated initializer of timeNow))
   -- the translated init.«0», by its spec
   wp_apply (EtcdGrove.klog.init_0.wp_proof EtcdGrove.klog.loggingT.setVState.wp_proof
       EtcdGrove.klog.newFlushDaemon.wp_proof EtcdGrove.klog.Level.String.wp_proof
       EtcdGrove.klog.severityValue.String.wp_proof EtcdGrove.klog.moduleSpec.String.wp_proof
       EtcdGrove.klog.traceLocation.String.wp_proof EtcdGrove.flag.FlagSet.wp_StringVar
       EtcdGrove.flag.FlagSet.wp_Uint64Var EtcdGrove.flag.FlagSet.wp_BoolVar EtcdGrove.flag.FlagSet.wp_VarText)
-    $$ [Hlogging HcommandLine] as ⟨verbosity, filterLength, logger, contextualLogger⟩
+    $$ [Hlogging HcommandLine] as ⟨verbosity, filterLength, logger, contextualLogger, filter,    skipHeaders, addDirHeader, toStderr, legacyStderrThresholdBehavior, traceLocation⟩
   · iframe Hlogging HcommandLine
   try wp_auto
   -- the translated init.«1»
@@ -122,6 +129,13 @@ theorem wp_initialize'_lb [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
   ipersist filterLength
   ipersist logger
   ipersist contextualLogger
+  ipersist filter
+  ipersist skipHeaders
+  ipersist addDirHeader
+  ipersist toStderr
+  ipersist legacyStderrThresholdBehavior
+  ipersist traceLocation
+  ipersist HtimeNow
   ipersist HklogLogger
   iframe Hown
   imodintro
@@ -139,6 +153,20 @@ theorem wp_initialize'_lb [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
   · iexact logger
   isplitl []
   · iexact contextualLogger
+  isplitl []
+  · iexact filter
+  isplitl []
+  · iexact skipHeaders
+  isplitl []
+  · iexact addDirHeader
+  isplitl []
+  · iexact toStderr
+  isplitl []
+  · iexact legacyStderrThresholdBehavior
+  isplitl []
+  · iexact traceLocation
+  isplitl []
+  · iexact HtimeNow
   · iexists _; iexact HklogLogger
 
 /-- Perennial's form, from `wp_initialize'_lb`. -/

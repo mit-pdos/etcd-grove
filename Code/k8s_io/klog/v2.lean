@@ -4,6 +4,7 @@ module
 public import Code.github_com.go_logr.logr
 public import Perennial.Code.fmt
 public import Perennial.Code.time
+public import Perennial.Code.strings
 public import Perennial.Code.bytes
 public import Code.flag
 public import Perennial.Code.io
@@ -11,6 +12,7 @@ public import Perennial.Code.runtime
 public import Perennial.Code.strconv
 public import Perennial.Code.sync
 public import Perennial.Code.sync.atomic
+public import Code.k8s_io.klog.v2.internal.buffer
 public import Code.k8s_io.klog.v2.internal.clock
 public import Code.k8s_io.klog.v2.internal.severity
 public import Perennial.Golang.Defn
@@ -183,6 +185,9 @@ noncomputable def logging [GooseExts] [GoGlobalContext] : GoString :=
 
 noncomputable def commandLine [GooseExts] [GoGlobalContext] : GoString :=
   go!"k8s.io/klog/v2.commandLine"
+
+noncomputable def timeNow [GooseExts] [GoGlobalContext] : GoString :=
+  go!"k8s.io/klog/v2.timeNow"
 
 noncomputable def logExitFunc [GooseExts] [GoGlobalContext] : GoString :=
   go!"k8s.io/klog/v2.logExitFunc"
@@ -827,6 +832,298 @@ noncomputable def loggingT.setVState.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Level.ty) go!"set"))) (App (Val (GoInstruction (StructFieldRef settings.ty go!"verbosity"))) (App (Val (GoInstruction (StructFieldRef loggingT.ty go!"settings"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType loggingT.ty)))) (Var "l"))))) (Var "$a0"))))))))))
   (Val #()))))))
 
+/-- header formats a log header as defined by the C++ implementation.
+    It returns a buffer containing the formatted header and the user's file and line number.
+    The depth specifies how many stack frames above lives the source line to be identified in the log message.
+
+    Log lines have this form:
+
+    	Lmmdd hh:mm:ss.uuuuuu threadid file:line] msg...
+
+    where the fields are defined as follows:
+
+    	L                A single character, representing the log level (eg 'I' for INFO)
+    	mm               The month (zero padded; ie May is '05')
+    	dd               The day (zero padded)
+    	hh:mm:ss.uuuuuu  Time in hours, minutes and fractional seconds
+    	threadid         The space-padded thread ID as returned by GetTID()
+    	file             The file name
+    	line             The line number
+    	msg              The user-supplied message
+
+    go: klog.go:676:20 -/
+noncomputable def loggingT.header.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "l"
+  (Lam "s"
+  (Lam "depth"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.k8s_io.klog.v2.internal.buffer.Buffer.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType _root_.Perennial.k8s_io.klog.v2.internal.buffer.Buffer.ty)))) (Val #())))
+  (Let "$res1" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
+  (Let "$res2" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "l" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType loggingT.ty)))) (Var "l"))
+  (Let "depth" (App (Val (GoInstruction (GoAlloc go.int))) (Var "depth"))
+  (Let "s" (App (Val (GoInstruction (GoAlloc _root_.Perennial.k8s_io.klog.v2.internal.severity.Severity.ty))) (Var "s"))
+  (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (Val #(W64 3)) (App (Val (GoInstruction (GoLoad go.int))) (Var "depth"))))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.runtime.Caller []))) (Val #())) (Var "$a0")))
+  (Let "$ret0" (Fst (Fst (Fst (Var "__p"))))
+  (Let "$ret1" (Snd (Fst (Fst (Var "__p"))))
+  (Let "$ret2" (Snd (Fst (Var "__p")))
+  (Let "$ret3" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (Let "$r2" (Var "$ret2")
+  (Let "$r3" (Var "$ret3")
+  (Let "ok" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
+  (Let "line" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
+  (Let "file" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.k8s_io.klog.v2.internal.severity.Severity.ty))) (Var "s"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad go.string))) (Var "file"))
+  (Let "$a2" (App (Val (GoInstruction (GoLoad go.int))) (Var "line"))
+  (Let "$a3" (App (App (Val (GoInstruction (GoLoad (go.GoType.FunctionType (go.signature.Signature [] false [_root_.Perennial.time.Time.ty]))))) (App (Val (GoInstruction (GlobalVarAddr timeNow))) (Val #()))) (Val #()))
+  (App (App (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType loggingT.ty) go!"formatHeader"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType loggingT.ty)))) (Var "l"))) (Var "$a0")) (Var "$a1")) (Var "$a2")) (Var "$a3"))))))
+  (Let "$r1" (App (Val (GoInstruction (GoLoad go.string))) (Var "file"))
+  (Let "$r2" (App (Val (GoInstruction (GoLoad go.int))) (Var "line"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "$res2") (Var "$r2")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.k8s_io.klog.v2.internal.buffer.Buffer.ty)))) (Pair (Var "$res0") (Var "$r0"))))))))))
+  (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoLoad go.bool))) (Var "ok")))
+  (Let "$r0" (Val #(go!"???"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Val #(W64 1))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "line") (Var "$r0")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "file") (Var "$r0"))))))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (Var "file"))
+  (Let "$a1" (Val #(go!"/"))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.strings.LastIndex []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (Let "slash" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoGe go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "slash")) (Val #(W64 0)))))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad go.string))) (Var "file"))
+  (Let "path" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$s" (App (Val (GoInstruction (GoLoad go.string))) (Var "path"))
+  (App (Val (GoInstruction (Slice go.string))) (Pair (Pair (Var "$s") (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "slash")) (Val #(W64 1))))) (App (App (Val (GoInstruction (FuncResolve go.len [go.string]))) (Val #())) (Var "$s")))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (If (App (Val (GoInstruction (GoLoad go.bool))) (App (Val (GoInstruction (StructFieldRef settings.ty go!"addDirHeader"))) (App (Val (GoInstruction (StructFieldRef loggingT.ty go!"settings"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType loggingT.ty)))) (Var "l")))))
+  (Let "$r0" (Let "$a0" (Let "$s" (App (Val (GoInstruction (GoLoad go.string))) (Var "path"))
+  (App (Val (GoInstruction (Slice go.string))) (Pair (Pair (Var "$s") (Val #(W64 0))) (App (Val (GoInstruction (GoLoad go.int))) (Var "slash")))))
+  (Let "$a1" (Val #(go!"/"))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.strings.LastIndex []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (Let "dirsep" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoGe go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "dirsep")) (Val #(W64 0)))))
+  (Let "$r0" (Let "$s" (App (Val (GoInstruction (GoLoad go.string))) (Var "path"))
+  (App (Val (GoInstruction (Slice go.string))) (Pair (Pair (Var "$s") (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "dirsep")) (Val #(W64 1))))) (App (App (Val (GoInstruction (FuncResolve go.len [go.string]))) (Val #())) (Var "$s")))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "file") (Var "$r0")))))
+  (App (Val doExecute)
+  (Val #())))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "dirsep") (Var "$r0")))))))
+  (App (Val doExecute)
+  (Val #())))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "file") (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "path") (Var "$r0")))))))
+  (App (Val doExecute)
+  (Val #())))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "slash") (Var "$r0")))))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "ok") (Var "$r3")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "line") (Var "$r2")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "file") (Var "$r1")))))))
+  (App (Val doExecute)
+  (Var "$r0")))))))))))))))))))
+  (Pair (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.k8s_io.klog.v2.internal.buffer.Buffer.ty)))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.string))) (Var "$res1"))) (App (Val (GoInstruction (GoLoad go.int))) (Var "$res2"))))))))))
+
+/-- formatHeader formats a log header using the provided file name and line number.
+
+    go: klog.go:696:20 -/
+noncomputable def loggingT.formatHeader.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "l"
+  (Lam "s"
+  (Lam "file"
+  (Lam "line"
+  (Lam "now"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.k8s_io.klog.v2.internal.buffer.Buffer.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType _root_.Perennial.k8s_io.klog.v2.internal.buffer.Buffer.ty)))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "l" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType loggingT.ty)))) (Var "l"))
+  (Let "now" (App (Val (GoInstruction (GoAlloc _root_.Perennial.time.Time.ty))) (Var "now"))
+  (Let "line" (App (Val (GoInstruction (GoAlloc go.int))) (Var "line"))
+  (Let "file" (App (Val (GoInstruction (GoAlloc go.string))) (Var "file"))
+  (Let "s" (App (Val (GoInstruction (GoAlloc _root_.Perennial.k8s_io.klog.v2.internal.severity.Severity.ty))) (Var "s"))
+  (Let "$r0" (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.k8s_io.klog.v2.internal.buffer.GetBuffer []))) (Val #())) (Val #()))
+  (Let "buf" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.k8s_io.klog.v2.internal.buffer.Buffer.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType _root_.Perennial.k8s_io.klog.v2.internal.buffer.Buffer.ty)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.k8s_io.klog.v2.internal.buffer.Buffer.ty)))) (Var "buf"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.k8s_io.klog.v2.internal.buffer.Buffer.ty)))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.k8s_io.klog.v2.internal.severity.Severity.ty))) (Var "s"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad go.string))) (Var "file"))
+  (Let "$a2" (App (Val (GoInstruction (GoLoad go.int))) (Var "line"))
+  (Let "$a3" (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Time.ty))) (Var "now"))
+  (App (App (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.k8s_io.klog.v2.internal.buffer.Buffer.ty) go!"FormatHeader"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.k8s_io.klog.v2.internal.buffer.Buffer.ty)))) (Var "buf"))) (Var "$a0")) (Var "$a1")) (Var "$a2")) (Var "$a3"))))))))))
+  (If (App (Val (GoInstruction (GoLoad go.bool))) (App (Val (GoInstruction (StructFieldRef settings.ty go!"skipHeaders"))) (App (Val (GoInstruction (StructFieldRef loggingT.ty go!"settings"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType loggingT.ty)))) (Var "l")))))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.k8s_io.klog.v2.internal.buffer.Buffer.ty)))) (Var "buf"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.k8s_io.klog.v2.internal.buffer.Buffer.ty)))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.k8s_io.klog.v2.internal.buffer.Buffer.ty)))) (Pair (Var "buf") (Var "$r0")))))))))))))
+  (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.k8s_io.klog.v2.internal.buffer.Buffer.ty)))) (Var "$res0")))))))))
+
+/-- go: klog.go:760:20 -/
+noncomputable def loggingT.printf.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "l"
+  (Lam "s"
+  (Lam "logger"
+  (Lam "filter"
+  (Lam "format"
+  (Lam "args"
+  (Seq (App (Val exceptionDo)
+  (Let "l" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType loggingT.ty)))) (Var "l"))
+  (Let "args" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType (go.GoType.InterfaceType []))))) (Var "args"))
+  (Let "format" (App (Val (GoInstruction (GoAlloc go.string))) (Var "format"))
+  (Let "filter" (App (Val (GoInstruction (GoAlloc LogFilter.ty))) (Var "filter"))
+  (Let "logger" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType logWriter.ty)))) (Var "logger"))
+  (Let "s" (App (Val (GoInstruction (GoAlloc _root_.Perennial.k8s_io.klog.v2.internal.severity.Severity.ty))) (Var "s"))
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.k8s_io.klog.v2.internal.severity.Severity.ty))) (Var "s"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType logWriter.ty)))) (Var "logger"))
+  (Let "$a2" (App (Val (GoInstruction (GoLoad LogFilter.ty))) (Var "filter"))
+  (Let "$a3" (Val #(W64 1))
+  (Let "$a4" (App (Val (GoInstruction (GoLoad go.string))) (Var "format"))
+  (Let "$a5" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.InterfaceType []))))) (Var "args"))
+  (App (App (App (App (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType loggingT.ty) go!"printfDepth"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType loggingT.ty)))) (Var "l"))) (Var "$a0")) (Var "$a1")) (Var "$a2")) (Var "$a3")) (Var "$a4")) (Var "$a5"))))))))))))))))
+  (Val #()))))))))
+
+/-- go: klog.go:764:20 -/
+noncomputable def loggingT.printfDepth.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "l"
+  (Lam "s"
+  (Lam "logger"
+  (Lam "filter"
+  (Lam "depth"
+  (Lam "format"
+  (Lam "args"
+  (Seq (App (Val exceptionDo)
+  (Let "l" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType loggingT.ty)))) (Var "l"))
+  (Let "args" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType (go.GoType.InterfaceType []))))) (Var "args"))
+  (Let "format" (App (Val (GoInstruction (GoAlloc go.string))) (Var "format"))
+  (Let "depth" (App (Val (GoInstruction (GoAlloc go.int))) (Var "depth"))
+  (Let "filter" (App (Val (GoInstruction (GoAlloc LogFilter.ty))) (Var "filter"))
+  (Let "logger" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType logWriter.ty)))) (Var "logger"))
+  (Let "s" (App (Val (GoInstruction (GoAlloc _root_.Perennial.k8s_io.klog.v2.internal.severity.Severity.ty))) (Var "s"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.k8s_io.klog.v2.internal.severity.Severity.ty))) (Var "s"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad go.int))) (Var "depth"))
+  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType loggingT.ty) go!"header"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType loggingT.ty)))) (Var "l"))) (Var "$a0")) (Var "$a1"))))
+  (Let "$ret0" (Fst (Fst (Var "__p")))
+  (Let "$ret1" (Snd (Fst (Var "__p")))
+  (Let "$ret2" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (Let "$r2" (Var "$ret2")
+  (Let "line" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
+  (Let "file" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
+  (Let "buf" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.k8s_io.klog.v2.internal.buffer.Buffer.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType _root_.Perennial.k8s_io.klog.v2.internal.buffer.Buffer.ty)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.k8s_io.klog.v2.internal.severity.Severity.ty))) (Var "s"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType logWriter.ty)))) (Var "logger"))
+  (Let "$a2" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.k8s_io.klog.v2.internal.buffer.Buffer.ty)))) (Var "buf"))
+  (Let "$a3" (App (Val (GoInstruction (GoLoad go.int))) (Var "depth"))
+  (Let "$a4" (App (Val (GoInstruction (GoLoad go.string))) (Var "file"))
+  (Let "$a5" (App (Val (GoInstruction (GoLoad go.int))) (Var "line"))
+  (Let "$a6" (Val #false)
+  (App (App (App (App (App (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType loggingT.ty) go!"output"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType loggingT.ty)))) (Var "l"))) (Var "$a0")) (Var "$a1")) (Var "$a2")) (Var "$a3")) (Var "$a4")) (Var "$a5")) (Var "$a6"))))))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.byte))) (Pair (App (Val (GoInstruction (GoLoad go.byte))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType go.byte)))) (Pair (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.bytes.Buffer.ty) go!"Bytes"))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.k8s_io.klog.v2.internal.buffer.Buffer.ty go!"Buffer"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.k8s_io.klog.v2.internal.buffer.Buffer.ty)))) (Var "buf")))) (Val #())) (App (Val (GoInstruction (GoOp GoSub go.int))) (Pair (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.bytes.Buffer.ty) go!"Len"))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.k8s_io.klog.v2.internal.buffer.Buffer.ty go!"Buffer"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.k8s_io.klog.v2.internal.buffer.Buffer.ty)))) (Var "buf")))) (Val #())) (Val #(W64 1))))))) (Val #(W8 10))))))
+  (App (Val doExecute)
+  (Let "$a0" (Val #(W8 10))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.bytes.Buffer.ty) go!"WriteByte"))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.k8s_io.klog.v2.internal.buffer.Buffer.ty go!"Buffer"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.k8s_io.klog.v2.internal.buffer.Buffer.ty)))) (Var "buf")))) (Var "$a0"))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (Convert (go.GoType.PointerType _root_.Perennial.k8s_io.klog.v2.internal.buffer.Buffer.ty) _root_.Perennial.io.Writer.ty))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.k8s_io.klog.v2.internal.buffer.Buffer.ty)))) (Var "buf")))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad go.string))) (Var "format"))
+  (Let "$a2" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.InterfaceType []))))) (Var "args"))
+  (App (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.fmt.Fprintf []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals LogFilter.ty))) (Pair (App (Val (GoInstruction (GoLoad LogFilter.ty))) (Var "filter")) (App (Val (GoInstruction (Convert go.untypedNil LogFilter.ty))) (Val UntypedNil))))))
+  (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (Var "format"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.InterfaceType []))))) (Var "args"))
+  (App (App (App (Val (GoInstruction (MethodResolve LogFilter.ty go!"FilterF"))) (App (Val (GoInstruction (GoLoad LogFilter.ty))) (Var "filter"))) (Var "$a0")) (Var "$a1"))))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType (go.GoType.InterfaceType []))))) (Pair (Var "args") (Var "$r1"))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "format") (Var "$r0"))))))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.PointerType logWriter.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType logWriter.ty)))) (Var "logger")) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType logWriter.ty)))) (Val UntypedNil))))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.FunctionType (go.signature.Signature [(go.GoType.SliceType go.byte)] false []))))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.FunctionType (go.signature.Signature [(go.GoType.SliceType go.byte)] false []))))) (App (Val (GoInstruction (StructFieldRef logWriter.ty go!"writeKlogBuffer"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType logWriter.ty)))) (Var "logger")))) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.FunctionType (go.signature.Signature [(go.GoType.SliceType go.byte)] false []))))) (Val UntypedNil)))) (Val #false)))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.k8s_io.klog.v2.internal.buffer.GetBuffer []))) (Val #())) (Val #()))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.k8s_io.klog.v2.internal.buffer.Buffer.ty)))) (Pair (Var "buf") (Var "$r0")))))))
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.k8s_io.klog.v2.internal.buffer.Buffer.ty)))) (Var "buf"))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.k8s_io.klog.v2.internal.buffer.PutBuffer []))) (Val #())) (Var "$a0")))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "line") (Var "$r2")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "file") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.k8s_io.klog.v2.internal.buffer.Buffer.ty)))) (Pair (Var "buf") (Var "$r0")))))))))))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (Val #false))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (Var "format"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.InterfaceType []))))) (Var "args"))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.fmt.Sprintf []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (Val doExecute)
+  (Var "$r0")))
+  (App (Val doExecute)
+  (Val #()))))))))))))
+  (Val #())))))))))
+
 /-- newFlushDaemon returns a new flushDaemon. If the passed clock is nil, a
     clock.RealClock is used.
 
@@ -1076,6 +1373,44 @@ noncomputable def Verbose.InfoS.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #())))))))
   (Val #())))))
 
+/-- Warningf logs to the WARNING and INFO logs.
+    Arguments are handled in the manner of fmt.Printf; a newline is appended if missing.
+
+    go: klog.go:1605:6 -/
+noncomputable def Warningf.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "format"
+  (Lam "args"
+  (Seq (App (Val exceptionDo)
+  (Let "args" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType (go.GoType.InterfaceType []))))) (Var "args"))
+  (Let "format" (App (Val (GoInstruction (GoAlloc go.string))) (Var "format"))
+  (App (Val doExecute)
+  (Let "$a0" (Val #(W32 1))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType logWriter.ty)))) (App (Val (GoInstruction (StructFieldRef settings.ty go!"logger"))) (App (Val (GoInstruction (StructFieldRef loggingT.ty go!"settings"))) (App (Val (GoInstruction (GlobalVarAddr logging))) (Val #())))))
+  (Let "$a2" (App (Val (GoInstruction (GoLoad LogFilter.ty))) (App (Val (GoInstruction (StructFieldRef settings.ty go!"filter"))) (App (Val (GoInstruction (StructFieldRef loggingT.ty go!"settings"))) (App (Val (GoInstruction (GlobalVarAddr logging))) (Val #())))))
+  (Let "$a3" (App (Val (GoInstruction (GoLoad go.string))) (Var "format"))
+  (Let "$a4" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.InterfaceType []))))) (Var "args"))
+  (App (App (App (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType loggingT.ty) go!"printf"))) (App (Val (GoInstruction (GlobalVarAddr logging))) (Val #()))) (Var "$a0")) (Var "$a1")) (Var "$a2")) (Var "$a3")) (Var "$a4")))))))))))
+  (Val #()))))
+
+/-- Errorf logs to the ERROR, WARNING, and INFO logs.
+    Arguments are handled in the manner of fmt.Printf; a newline is appended if missing.
+
+    go: klog.go:1641:6 -/
+noncomputable def Errorf.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "format"
+  (Lam "args"
+  (Seq (App (Val exceptionDo)
+  (Let "args" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType (go.GoType.InterfaceType []))))) (Var "args"))
+  (Let "format" (App (Val (GoInstruction (GoAlloc go.string))) (Var "format"))
+  (App (Val doExecute)
+  (Let "$a0" (Val #(W32 2))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType logWriter.ty)))) (App (Val (GoInstruction (StructFieldRef settings.ty go!"logger"))) (App (Val (GoInstruction (StructFieldRef loggingT.ty go!"settings"))) (App (Val (GoInstruction (GlobalVarAddr logging))) (Val #())))))
+  (Let "$a2" (App (Val (GoInstruction (GoLoad LogFilter.ty))) (App (Val (GoInstruction (StructFieldRef settings.ty go!"filter"))) (App (Val (GoInstruction (StructFieldRef loggingT.ty go!"settings"))) (App (Val (GoInstruction (GlobalVarAddr logging))) (Val #())))))
+  (Let "$a3" (App (Val (GoInstruction (GoLoad go.string))) (Var "format"))
+  (Let "$a4" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.InterfaceType []))))) (Var "args"))
+  (App (App (App (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType loggingT.ty) go!"printf"))) (App (Val (GoInstruction (GlobalVarAddr logging))) (Val #()))) (Var "$a0")) (Var "$a1")) (Var "$a2")) (Var "$a3")) (Var "$a4")))))))))))
+  (Val #()))))
+
 /-- go: klogr.go:51:19 -/
 noncomputable def klogger.Init.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "l"
@@ -1126,10 +1461,6 @@ its variable.
 - `errTraceSyntax` (`var errTraceSyntax = errors.New("syntax error: expect file.go:234")`): Their initializers call, besides literals of constants and other variables' values: `errors.New` of
 a constant allocates an `*errorString`. So each terminates, cannot panic and has no effect beyond
 its variable.
-- `timeNow` (`var timeNow = time.Now // Stubbed out for testing.`): Literals: composite literals, conversions and allocations (`make`, `new`, `&T{}`) of constants,
-function values (built, not called) and other package variables' values or addresses, with no call.
-Each terminates, cannot panic (its sizes, indices and keys are constants the compiler checks) and
-has no effect beyond its variable.
 - `MaxSize` (`var MaxSize uint64 = 1024 * 1024 * 1800`): Literals: composite literals, conversions and allocations (`make`, `new`, `&T{}`) of constants,
 function values (built, not called) and other package variables' values or addresses, with no call.
 Each terminates, cannot panic (its sizes, indices and keys are constants the compiler checks) and
@@ -1166,7 +1497,6 @@ noncomputable def skipped' : List go.SkippedVar := [
   ⟨"k8s.io/klog/v2.severityStats", "Literals: composite literals, conversions and allocations (`make`, `new`, `&T{}`) of constants,\nfunction values (built, not called) and other package variables' values or addresses, with no call.\nEach terminates, cannot panic (its sizes, indices and keys are constants the compiler checks) and\nhas no effect beyond its variable.", "var severityStats = [severity.NumSeverity]*OutputStats{ severity.InfoLog: &Stats.Info, severity.WarningLog: &Stats.Warni … [sha256:2f9d469602400c08]"⟩,
   ⟨"k8s.io/klog/v2.errVmoduleSyntax", "Their initializers call, besides literals of constants and other variables' values: `errors.New` of\na constant allocates an `*errorString`. So each terminates, cannot panic and has no effect beyond\nits variable.", "var errVmoduleSyntax = errors.New(\"syntax error: expect comma-separated list of filename=N\")"⟩,
   ⟨"k8s.io/klog/v2.errTraceSyntax", "Their initializers call, besides literals of constants and other variables' values: `errors.New` of\na constant allocates an `*errorString`. So each terminates, cannot panic and has no effect beyond\nits variable.", "var errTraceSyntax = errors.New(\"syntax error: expect file.go:234\")"⟩,
-  ⟨"k8s.io/klog/v2.timeNow", "Literals: composite literals, conversions and allocations (`make`, `new`, `&T{}`) of constants,\nfunction values (built, not called) and other package variables' values or addresses, with no call.\nEach terminates, cannot panic (its sizes, indices and keys are constants the compiler checks) and\nhas no effect beyond its variable.", "var timeNow = time.Now // Stubbed out for testing."⟩,
   ⟨"k8s.io/klog/v2.MaxSize", "Literals: composite literals, conversions and allocations (`make`, `new`, `&T{}`) of constants,\nfunction values (built, not called) and other package variables' values or addresses, with no call.\nEach terminates, cannot panic (its sizes, indices and keys are constants the compiler checks) and\nhas no effect beyond its variable.", "var MaxSize uint64 = 1024 * 1024 * 1800"⟩,
   ⟨"k8s.io/klog/v2.pid", "Its initializer calls, besides literals of constants and other variables' values: `os.Getpid` reads\nthe process id. So it terminates, cannot panic and has no effect beyond its variable.", "var pid = os.Getpid()"⟩,
   ⟨"k8s.io/klog/v2.program", "Its initializer calls, besides literals of constants and other variables' values: `filepath.Base`\ncomputes a string (of `os.Args[0]`, which exists: Linux gives every process a non-empty argv since\n5.18). So it terminates, cannot panic and has no effect beyond its variable.", "var program = filepath.Base(os.Args[0])"⟩,
@@ -1177,7 +1507,7 @@ noncomputable def skipped' : List go.SkippedVar := [
   ⟨"k8s.io/klog/v2._@klogr_slog.go:101", "An interface check: `&klogger{}` converted to `logr.SlogSink`. No call, no panic, no effect.", "var _ logr.SlogSink = &klogger{}"⟩]
 
 noncomputable instance info' : PkgInfo pkg_id.k8s_io.klog.v2 where
-  pkgImportedPkgs := [pkg_id.github_com.go_logr.logr, pkg_id.fmt, pkg_id.time, pkg_id.bytes, pkg_id.flag, pkg_id.io, pkg_id.runtime, pkg_id.strconv, pkg_id.sync, pkg_id.sync.atomic, pkg_id.k8s_io.klog.v2.internal.clock, pkg_id.k8s_io.klog.v2.internal.severity]
+  pkgImportedPkgs := [pkg_id.github_com.go_logr.logr, pkg_id.fmt, pkg_id.time, pkg_id.strings, pkg_id.bytes, pkg_id.flag, pkg_id.io, pkg_id.runtime, pkg_id.strconv, pkg_id.sync, pkg_id.sync.atomic, pkg_id.k8s_io.klog.v2.internal.buffer, pkg_id.k8s_io.klog.v2.internal.clock, pkg_id.k8s_io.klog.v2.internal.severity]
 
 noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
@@ -1198,14 +1528,21 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (Let "$a0" (App (Val (GoInstruction (Convert (go.GoType.PointerType klogger.ty) _root_.Perennial.github_com.go_logr.logr.LogSink.ty))) (App (Val (GoInstruction (GoAlloc klogger.ty))) (App (Val (GoInstruction (CompositeLiteral klogger.ty))) (LiteralValue []))))
   (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.github_com.go_logr.logr.New []))) (Val #())) (Var "$a0")))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (FuncResolve _root_.Perennial.time.Now []))) (Val #()))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doExecute)
   (App (App (Val (GoInstruction (FuncResolve init.«1» []))) (Val #())) (Val #())))))
   (App (Val doExecute)
   (App (App (Val (GoInstruction (FuncResolve init.«0» []))) (Val #())) (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.FunctionType (go.signature.Signature [] false [_root_.Perennial.time.Time.ty]))))) (Pair (App (Val (GoInstruction (GlobalVarAddr timeNow))) (Val #())) (Var "$r0"))))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore _root_.Perennial.github_com.go_logr.logr.Logger.ty))) (Pair (App (Val (GoInstruction (GlobalVarAddr klogLogger))) (Val #())) (Var "$r0"))))))))
   (App (Val doExecute)
@@ -1214,6 +1551,8 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (App (Val _root_.Perennial.fmt.initialize') (Val #()))))))
   (App (Val doExecute)
   (App (Val _root_.Perennial.time.initialize') (Val #()))))))
+  (App (Val doExecute)
+  (App (Val _root_.Perennial.strings.initialize') (Val #()))))))
   (App (Val doExecute)
   (App (Val _root_.Perennial.bytes.initialize') (Val #()))))))
   (App (Val doExecute)
@@ -1229,6 +1568,8 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val _root_.Perennial.sync.atomic.initialize') (Val #()))))))
   (App (Val doExecute)
+  (App (Val _root_.Perennial.k8s_io.klog.v2.internal.buffer.initialize') (Val #()))))))
+  (App (Val doExecute)
   (App (Val _root_.Perennial.k8s_io.klog.v2.internal.clock.initialize') (Val #()))))))
   (App (Val doExecute)
   (App (Val _root_.Perennial.k8s_io.klog.v2.internal.severity.initialize') (Val #()))))))
@@ -1237,7 +1578,9 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val (go.GlobalAlloc logging loggingT.ty)) (Val #()))))))
   (App (Val doExecute)
-  (App (Val (go.GlobalAlloc commandLine _root_.Perennial.flag.FlagSet.ty)) (Val #()))))))))
+  (App (Val (go.GlobalAlloc commandLine _root_.Perennial.flag.FlagSet.ty)) (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (go.GlobalAlloc timeNow (go.GoType.FunctionType (go.signature.Signature [] false [_root_.Perennial.time.Time.ty])))) (Val #()))))))))
 
 abbrev LoggerOption [GooseExts] : Type := GoFunc
 
@@ -1910,7 +2253,12 @@ class loggingT.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [G
   get_vmap : ∀ (x : loggingT), go.IsGoStepPureDetTagged under (StructFieldGet loggingT.underlying go!"vmap") #x (Val #(x.vmap'))
   set_vmap : ∀ (x : loggingT) (y : GoMap), go.IsGoStepPureDetTagged under (StructFieldSet loggingT.underlying go!"vmap") (PairV #x #y) (Val #(({ x with vmap' := y } : loggingT)))
   method_set : go.MethodSetIs loggingT.ty [(go!"k8s.io/klog/v2.deepCopy", (some (go.signature.Signature [] false [settings.ty])))]
-  ptr_method_set : go.MethodSetIs (go.GoType.PointerType loggingT.ty) [(go!"k8s.io/klog/v2.createFiles", (some (go.signature.Signature [_root_.Perennial.k8s_io.klog.v2.internal.severity.Severity.ty] false [go.error]))), (go!"k8s.io/klog/v2.deepCopy", (some (go.signature.Signature [] false [settings.ty]))), (go!"k8s.io/klog/v2.errorS", (some (go.signature.Signature [go.error, (go.GoType.PointerType logWriter.ty), LogFilter.ty, go.int, go.string, (go.GoType.SliceType (go.GoType.InterfaceType []))] true []))), (go!"k8s.io/klog/v2.exit", (some (go.signature.Signature [go.error] false []))), (go!"k8s.io/klog/v2.flushAll", (some (go.signature.Signature [] false [fileArray.ty]))), (go!"k8s.io/klog/v2.formatHeader", (some (go.signature.Signature [_root_.Perennial.k8s_io.klog.v2.internal.severity.Severity.ty, go.string, go.int, _root_.Perennial.time.Time.ty] false [(go.GoType.PointerType (go.GoType.Named go!"k8s.io/klog/v2/internal/buffer.Buffer" []))]))), (go!"k8s.io/klog/v2.header", (some (go.signature.Signature [_root_.Perennial.k8s_io.klog.v2.internal.severity.Severity.ty, go.int] false [(go.GoType.PointerType (go.GoType.Named go!"k8s.io/klog/v2/internal/buffer.Buffer" [])), go.string, go.int]))), (go!"k8s.io/klog/v2.infoS", (some (go.signature.Signature [(go.GoType.PointerType logWriter.ty), LogFilter.ty, go.int, go.string, (go.GoType.SliceType (go.GoType.InterfaceType []))] true []))), (go!"k8s.io/klog/v2.lockAndFlushAll", (some (go.signature.Signature [] false []))), (go!"k8s.io/klog/v2.output", (some (go.signature.Signature [_root_.Perennial.k8s_io.klog.v2.internal.severity.Severity.ty, (go.GoType.PointerType logWriter.ty), (go.GoType.PointerType (go.GoType.Named go!"k8s.io/klog/v2/internal/buffer.Buffer" [])), go.int, go.string, go.int, go.bool] false []))), (go!"k8s.io/klog/v2.print", (some (go.signature.Signature [_root_.Perennial.k8s_io.klog.v2.internal.severity.Severity.ty, (go.GoType.PointerType logWriter.ty), LogFilter.ty, (go.GoType.SliceType (go.GoType.InterfaceType []))] true []))), (go!"k8s.io/klog/v2.printDepth", (some (go.signature.Signature [_root_.Perennial.k8s_io.klog.v2.internal.severity.Severity.ty, (go.GoType.PointerType logWriter.ty), LogFilter.ty, go.int, (go.GoType.SliceType (go.GoType.InterfaceType []))] true []))), (go!"k8s.io/klog/v2.printS", (some (go.signature.Signature [go.error, _root_.Perennial.k8s_io.klog.v2.internal.severity.Severity.ty, go.int, go.string, (go.GoType.SliceType (go.GoType.InterfaceType []))] true []))), (go!"k8s.io/klog/v2.printWithFileLine", (some (go.signature.Signature [_root_.Perennial.k8s_io.klog.v2.internal.severity.Severity.ty, (go.GoType.PointerType logWriter.ty), LogFilter.ty, go.string, go.int, go.bool, (go.GoType.SliceType (go.GoType.InterfaceType []))] true []))), (go!"k8s.io/klog/v2.printWithInfos", (some (go.signature.Signature [(go.GoType.PointerType (go.GoType.Named go!"k8s.io/klog/v2/internal/buffer.Buffer" [])), go.string, go.int, _root_.Perennial.k8s_io.klog.v2.internal.severity.Severity.ty, (go.GoType.PointerType logWriter.ty), LogFilter.ty, go.int, (go.GoType.SliceType (go.GoType.InterfaceType []))] true []))), (go!"k8s.io/klog/v2.printf", (some (go.signature.Signature [_root_.Perennial.k8s_io.klog.v2.internal.severity.Severity.ty, (go.GoType.PointerType logWriter.ty), LogFilter.ty, go.string, (go.GoType.SliceType (go.GoType.InterfaceType []))] true []))), (go!"k8s.io/klog/v2.printfDepth", (some (go.signature.Signature [_root_.Perennial.k8s_io.klog.v2.internal.severity.Severity.ty, (go.GoType.PointerType logWriter.ty), LogFilter.ty, go.int, go.string, (go.GoType.SliceType (go.GoType.InterfaceType []))] true []))), (go!"k8s.io/klog/v2.println", (some (go.signature.Signature [_root_.Perennial.k8s_io.klog.v2.internal.severity.Severity.ty, (go.GoType.PointerType logWriter.ty), LogFilter.ty, (go.GoType.SliceType (go.GoType.InterfaceType []))] true []))), (go!"k8s.io/klog/v2.printlnDepth", (some (go.signature.Signature [_root_.Perennial.k8s_io.klog.v2.internal.severity.Severity.ty, (go.GoType.PointerType logWriter.ty), LogFilter.ty, go.int, (go.GoType.SliceType (go.GoType.InterfaceType []))] true []))), (go!"k8s.io/klog/v2.setV", (some (go.signature.Signature [go.uintptr] false [Level.ty]))), (go!"k8s.io/klog/v2.setVState", (some (go.signature.Signature [Level.ty, (go.GoType.SliceType modulePat.ty), go.bool] false []))), (go!"k8s.io/klog/v2.syncAll", (some (go.signature.Signature [fileArray.ty] false [])))]
+  ptr_method_set : go.MethodSetIs (go.GoType.PointerType loggingT.ty) [(go!"k8s.io/klog/v2.createFiles", (some (go.signature.Signature [_root_.Perennial.k8s_io.klog.v2.internal.severity.Severity.ty] false [go.error]))), (go!"k8s.io/klog/v2.deepCopy", (some (go.signature.Signature [] false [settings.ty]))), (go!"k8s.io/klog/v2.errorS", (some (go.signature.Signature [go.error, (go.GoType.PointerType logWriter.ty), LogFilter.ty, go.int, go.string, (go.GoType.SliceType (go.GoType.InterfaceType []))] true []))), (go!"k8s.io/klog/v2.exit", (some (go.signature.Signature [go.error] false []))), (go!"k8s.io/klog/v2.flushAll", (some (go.signature.Signature [] false [fileArray.ty]))), (go!"k8s.io/klog/v2.formatHeader", (some (go.signature.Signature [_root_.Perennial.k8s_io.klog.v2.internal.severity.Severity.ty, go.string, go.int, _root_.Perennial.time.Time.ty] false [(go.GoType.PointerType _root_.Perennial.k8s_io.klog.v2.internal.buffer.Buffer.ty)]))), (go!"k8s.io/klog/v2.header", (some (go.signature.Signature [_root_.Perennial.k8s_io.klog.v2.internal.severity.Severity.ty, go.int] false [(go.GoType.PointerType _root_.Perennial.k8s_io.klog.v2.internal.buffer.Buffer.ty), go.string, go.int]))), (go!"k8s.io/klog/v2.infoS", (some (go.signature.Signature [(go.GoType.PointerType logWriter.ty), LogFilter.ty, go.int, go.string, (go.GoType.SliceType (go.GoType.InterfaceType []))] true []))), (go!"k8s.io/klog/v2.lockAndFlushAll", (some (go.signature.Signature [] false []))), (go!"k8s.io/klog/v2.output", (some (go.signature.Signature [_root_.Perennial.k8s_io.klog.v2.internal.severity.Severity.ty, (go.GoType.PointerType logWriter.ty), (go.GoType.PointerType _root_.Perennial.k8s_io.klog.v2.internal.buffer.Buffer.ty), go.int, go.string, go.int, go.bool] false []))), (go!"k8s.io/klog/v2.print", (some (go.signature.Signature [_root_.Perennial.k8s_io.klog.v2.internal.severity.Severity.ty, (go.GoType.PointerType logWriter.ty), LogFilter.ty, (go.GoType.SliceType (go.GoType.InterfaceType []))] true []))), (go!"k8s.io/klog/v2.printDepth", (some (go.signature.Signature [_root_.Perennial.k8s_io.klog.v2.internal.severity.Severity.ty, (go.GoType.PointerType logWriter.ty), LogFilter.ty, go.int, (go.GoType.SliceType (go.GoType.InterfaceType []))] true []))), (go!"k8s.io/klog/v2.printS", (some (go.signature.Signature [go.error, _root_.Perennial.k8s_io.klog.v2.internal.severity.Severity.ty, go.int, go.string, (go.GoType.SliceType (go.GoType.InterfaceType []))] true []))), (go!"k8s.io/klog/v2.printWithFileLine", (some (go.signature.Signature [_root_.Perennial.k8s_io.klog.v2.internal.severity.Severity.ty, (go.GoType.PointerType logWriter.ty), LogFilter.ty, go.string, go.int, go.bool, (go.GoType.SliceType (go.GoType.InterfaceType []))] true []))), (go!"k8s.io/klog/v2.printWithInfos", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.k8s_io.klog.v2.internal.buffer.Buffer.ty), go.string, go.int, _root_.Perennial.k8s_io.klog.v2.internal.severity.Severity.ty, (go.GoType.PointerType logWriter.ty), LogFilter.ty, go.int, (go.GoType.SliceType (go.GoType.InterfaceType []))] true []))), (go!"k8s.io/klog/v2.printf", (some (go.signature.Signature [_root_.Perennial.k8s_io.klog.v2.internal.severity.Severity.ty, (go.GoType.PointerType logWriter.ty), LogFilter.ty, go.string, (go.GoType.SliceType (go.GoType.InterfaceType []))] true []))), (go!"k8s.io/klog/v2.printfDepth", (some (go.signature.Signature [_root_.Perennial.k8s_io.klog.v2.internal.severity.Severity.ty, (go.GoType.PointerType logWriter.ty), LogFilter.ty, go.int, go.string, (go.GoType.SliceType (go.GoType.InterfaceType []))] true []))), (go!"k8s.io/klog/v2.println", (some (go.signature.Signature [_root_.Perennial.k8s_io.klog.v2.internal.severity.Severity.ty, (go.GoType.PointerType logWriter.ty), LogFilter.ty, (go.GoType.SliceType (go.GoType.InterfaceType []))] true []))), (go!"k8s.io/klog/v2.printlnDepth", (some (go.signature.Signature [_root_.Perennial.k8s_io.klog.v2.internal.severity.Severity.ty, (go.GoType.PointerType logWriter.ty), LogFilter.ty, go.int, (go.GoType.SliceType (go.GoType.InterfaceType []))] true []))), (go!"k8s.io/klog/v2.setV", (some (go.signature.Signature [go.uintptr] false [Level.ty]))), (go!"k8s.io/klog/v2.setVState", (some (go.signature.Signature [Level.ty, (go.GoType.SliceType modulePat.ty), go.bool] false []))), (go!"k8s.io/klog/v2.syncAll", (some (go.signature.Signature [fileArray.ty] false [])))]
+  ptr_formatHeader_unfold : MethodUnfold (go.GoType.PointerType loggingT.ty) go!"formatHeader" loggingT.formatHeader.impl
+  ptr_header_unfold : MethodUnfold (go.GoType.PointerType loggingT.ty) go!"header" loggingT.header.impl
+  ptr_output_unfold : MethodUnfold (go.GoType.PointerType loggingT.ty) go!"output" loggingT.output.impl
+  ptr_printf_unfold : MethodUnfold (go.GoType.PointerType loggingT.ty) go!"printf" loggingT.printf.impl
+  ptr_printfDepth_unfold : MethodUnfold (go.GoType.PointerType loggingT.ty) go!"printfDepth" loggingT.printfDepth.impl
   ptr_setVState_unfold : MethodUnfold (go.GoType.PointerType loggingT.ty) go!"setVState" loggingT.setVState.impl
 
 attribute [instance] loggingT.TypeAssumptions.type_repr
@@ -1927,6 +2275,11 @@ attribute [instance] loggingT.TypeAssumptions.type_repr
   loggingT.TypeAssumptions.set_vmap
   loggingT.TypeAssumptions.method_set
   loggingT.TypeAssumptions.ptr_method_set
+  loggingT.TypeAssumptions.ptr_formatHeader_unfold
+  loggingT.TypeAssumptions.ptr_header_unfold
+  loggingT.TypeAssumptions.ptr_output_unfold
+  loggingT.TypeAssumptions.ptr_printf_unfold
+  loggingT.TypeAssumptions.ptr_printfDepth_unfold
   loggingT.TypeAssumptions.ptr_setVState_unfold
 
 abbrev State [GooseExts] : Type := GoInterface
@@ -2244,6 +2597,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   import_logr_Assumption : _root_.Perennial.github_com.go_logr.logr.Assumptions
   import_fmt_Assumption : _root_.Perennial.fmt.Assumptions
   import_time_Assumption : _root_.Perennial.time.Assumptions
+  import_strings_Assumption : _root_.Perennial.strings.Assumptions
   import_bytes_Assumption : _root_.Perennial.bytes.Assumptions
   import_flag_Assumption : _root_.Perennial.flag.Assumptions
   import_io_Assumption : _root_.Perennial.io.Assumptions
@@ -2251,6 +2605,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   import_strconv_Assumption : _root_.Perennial.strconv.Assumptions
   import_sync_Assumption : _root_.Perennial.sync.Assumptions
   import_atomic_Assumption : _root_.Perennial.sync.atomic.Assumptions
+  import_buffer_Assumption : _root_.Perennial.k8s_io.klog.v2.internal.buffer.Assumptions
   import_clock_Assumption : _root_.Perennial.k8s_io.klog.v2.internal.clock.Assumptions
   import_severity_Assumption : _root_.Perennial.k8s_io.klog.v2.internal.severity.Assumptions
 
@@ -2290,6 +2645,7 @@ attribute [instance] Assumptions.LoggerOption_instance
   Assumptions.import_logr_Assumption
   Assumptions.import_fmt_Assumption
   Assumptions.import_time_Assumption
+  Assumptions.import_strings_Assumption
   Assumptions.import_bytes_Assumption
   Assumptions.import_flag_Assumption
   Assumptions.import_io_Assumption
@@ -2297,6 +2653,7 @@ attribute [instance] Assumptions.LoggerOption_instance
   Assumptions.import_strconv_Assumption
   Assumptions.import_sync_Assumption
   Assumptions.import_atomic_Assumption
+  Assumptions.import_buffer_Assumption
   Assumptions.import_clock_Assumption
   Assumptions.import_severity_Assumption
 

@@ -44,6 +44,8 @@ public import Proof.math.rand.Base
 public import Proof.path.PkgInit
 public import Proof.flag.PkgInit
 public import Perennial.Proof.bytes.Base
+public import Perennial.Proof.bytes.BufferBasics
+public import Perennial.Proof.sync.PoolDefs
 public import Perennial.Proof.fmt.Base
 public import Perennial.Proof.strconv.Base
 
@@ -240,6 +242,32 @@ instance k8s_io_klog_v2_internal_severity_get_is_pkg_init_wf_inst :
     GetIsPkgInitWf (IProp GF) pkg_id.k8s_io.klog.v2.internal.severity :=
   build_get_is_pkg_init_wf
 
+/-- klog's line buffer at `b` (`internal/buffer`'s `Buffer`), holding the bytes `bs`: its `bytes.Buffer`, and its scratch
+array `Tmp`, of any contents (2026-12-28). -/
+def klogBufferOwn (b : Loc) (bs : List w8) : IProp GF :=
+  iprop(bytes.ownBuffer (structFieldRef k8s_io.klog.v2.internal.buffer.Buffer go!"Buffer" b) bs ∗
+    ∃ t : GoArray w8 64, structFieldRef k8s_io.klog.v2.internal.buffer.Buffer go!"Tmp" b ↦ t)
+
+/-- What the pool `buffers` holds: a `*Buffer` nobody else has, of any contents. -/
+def klogPooled (x : GoAny) : IProp GF :=
+  iprop(∃ (b : Loc) (bs : List w8),
+    ⌜x = interface.mkOk (go.GoType.PointerType k8s_io.klog.v2.internal.buffer.Buffer.ty) #b⌝ ∗ klogBufferOwn b bs)
+
+/-- **`internal/buffer`'s fact** (2026-12-28): `buffers` is a pool of line buffers, with a `New`. -/
+def klogBufferInit : IProp GF :=
+  iprop(∃ f : GoFunc, ⌜f ≠ func.nil⌝ ∗
+    sync.isPool (globalAddr k8s_io.klog.v2.internal.buffer.buffers) f iprop(True) klogPooled)
+
+instance klogBufferInit_persistent : Persistent (klogBufferInit (GF := GF)) := by
+  unfold klogBufferInit; infer_instance
+
+instance k8s_io_klog_v2_internal_buffer_is_pkg_init_inst :
+    IsPkgInit (IProp GF) pkg_id.k8s_io.klog.v2.internal.buffer :=
+  define_is_pkg_init klogBufferInit
+instance k8s_io_klog_v2_internal_buffer_get_is_pkg_init_wf_inst :
+    GetIsPkgInitWf (IProp GF) pkg_id.k8s_io.klog.v2.internal.buffer :=
+  build_get_is_pkg_init_wf
+
 /-- The address of the field `f` of `logging.settings` (klog's global `loggingT`, which embeds
 `settings`). -/
 abbrev klogSettingsField (f : GoString) : Loc :=
@@ -262,14 +290,33 @@ not klog in general.** What breaks it, so that nothing proved from it holds of a
 `ClearLogger` writes `logger` and `loggerOptions` too, but the values stated here. `EnableContextualLogging` writes only
 `contextualLoggingEnabled`, which this does not speak of.
 
-The last two conjuncts are what `Background` reads (`contextual.go:177`; 2026-12-28): `loggerOptions.contextualLogger` is
-`false`, the zero value, and `klogLogger` holds some fixed logger (`logr.New(&klogger{})`, whose translated initializer runs). -/
+`loggerOptions.contextualLogger` and `klogLogger` are what `Background` reads (`contextual.go:177`; 2026-12-28): `loggerOptions.contextualLogger` is
+`false`, the zero value, and `klogLogger` holds some fixed logger (`logr.New(&klogger{})`, whose translated initializer runs).
+
+The seven in between are what `Errorf` and `Warningf` read (2026-12-28), each as klog's `init` or the variable's own
+initializer leaves it:
+* `filter` is `nil`: no `SetLogFilter`;
+* `skipHeaders` is `false`: every line has a header, so the buffer `printfDepth` reads the last byte of is not empty (with
+  `-skip_headers` an empty message panics, `issues/klog-printf-empty-message-panic.md`; with a logger set too);
+* `addDirHeader` is `false`: the header names the file without its directory;
+* `toStderr` and `legacyStderrThresholdBehavior` are `true`: a line goes to standard error and nowhere else, so no log file is
+  created (a failure to create one exits the process);
+* `traceLocation` is zero: no `-log_backtrace_at`, so no stack is dumped;
+* `timeNow` is `time.Now` (klog's tests alone replace it).
+`InitFlags` with one of these flags given, `SetLogFilter`, `LogToStderr` and `State.Restore` break them. -/
 def klogInit : IProp GF :=
   iprop(klogSettingsField (GF := GF) go!"verbosity" ↦□ (W32 0) ∗
     klogSettingsField (GF := GF) go!"filterLength" ↦□ (W32 0) ∗
     klogSettingsField (GF := GF) go!"logger" ↦□ null ∗
     structFieldRef k8s_io.klog.v2.loggerOptions go!"contextualLogger"
       (klogSettingsField (GF := GF) go!"loggerOptions") ↦□ false ∗
+    klogSettingsField (GF := GF) go!"filter" ↦□ GoInterface.nil ∗
+    klogSettingsField (GF := GF) go!"skipHeaders" ↦□ false ∗
+    klogSettingsField (GF := GF) go!"addDirHeader" ↦□ false ∗
+    klogSettingsField (GF := GF) go!"toStderr" ↦□ true ∗
+    klogSettingsField (GF := GF) go!"legacyStderrThresholdBehavior" ↦□ true ∗
+    klogSettingsField (GF := GF) go!"traceLocation" ↦□ (zero_val k8s_io.klog.v2.traceLocation) ∗
+    globalAddr k8s_io.klog.v2.timeNow ↦□ (functions _root_.Perennial.time.Now [] : GoFunc) ∗
     ∃ l : github_com.go_logr.logr.Logger, globalAddr k8s_io.klog.v2.klogLogger ↦□ l)
 
 instance klogInit_persistent : Persistent (klogInit (GF := GF)) := by

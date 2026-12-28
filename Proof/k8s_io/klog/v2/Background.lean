@@ -29,7 +29,7 @@ theorem klog.Background.wp_proof : klog.Background.spec (GF := GF) (hG := hG) :=
   ihave Hk : (k8s_io.apiserver.pkg.storage.etcd3.klogInit : IProp GF) $$ []
   · iapply isPkgInit_access $$ Hpkg
   iunfold k8s_io.apiserver.pkg.storage.etcd3.klogInit at Hk
-  icases Hk with ⟨-, -, -, #Hctx, %l, #Hl⟩
+  icases Hk with ⟨-, -, -, #Hctx, -, -, -, -, -, -, -, %l, #Hl⟩
   wp_auto
   iapply HΦ
   itrivial

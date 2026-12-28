@@ -20,11 +20,13 @@ public import Perennial.Proof.bytes.Link
 public import Perennial.Proof.fmt.Link
 public import Perennial.Proof.io.Link
 public import Perennial.Proof.strconv.Link
+public import Perennial.Proof.strings.Link
 public import Perennial.Proof.sync.Link
 public import Perennial.Proof.sync.atomic.Link
 public import Perennial.Proof.time.Link
 public import Proof.flag.Init
 public import Proof.github_com.go_logr.logr.Init
+public import Proof.k8s_io.klog.v2.internal.buffer.Init
 public import Proof.k8s_io.klog.v2.internal.clock.Init
 public import Proof.k8s_io.klog.v2.internal.severity.Init
 public import Proof.runtime.Init

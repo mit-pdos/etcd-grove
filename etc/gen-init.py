@@ -6370,6 +6370,22 @@ for good. Its initializer allocates it and runs its translated initializer, a li
            ['isplitl []', '· imodintro; itrivial',
             'imodintro', 'unfold k8s_io.apiserver.pkg.storage.etcd3.logrInit', 'iexact HruntimeInfo'],
 )
+# (2026-12-28) klog's line buffers: the pool `buffers`, whose `New` returns `new(Buffer)`
+SPECIAL['k8s_io.klog.v2.internal.buffer'] = dict(doc='''Its fact (`klogBufferInit`, `storage/etcd3/Base.lean`): `buffers` is a
+`sync.Pool` of line buffers, each owned by whoever takes it. Its initializer allocates `buffers` and stores a
+`sync.Pool` literal whose `New` returns `new(Buffer)` (2026-12-28).''',
+    alloc_types={'buffers': '_root_.Perennial.sync.Pool'},
+    imports=['Perennial.Proof.bytes.BufferBasics'],
+    before={'buffers': ['repeat (first | (rw [recv_eq_func_mk BAnon BAnon]; wp_auto) | (wp_func_lits; wp_auto) | wp_auto)']},
+    finish=['imod sync.init_Pool _ _ iprop(True) k8s_io.apiserver.pkg.storage.etcd3.klogPooled ⊤ ?_ $$ [Hbuffers] with #Hpool',
+            'rotate_left',
+            '· iframe Hbuffers', '  iapply sync.newSpec_of_true', '  iright', '  wp_start', '  try wp_auto',
+            '  wp_alloc b as Hb', '  try wp_auto', '  iStructNamed Hb', '  iapply HΦ',
+            '  unfold k8s_io.apiserver.pkg.storage.etcd3.klogPooled k8s_io.apiserver.pkg.storage.etcd3.klogBufferOwn', '  iexists b, []',
+            '  isplitr', '  · ipureintro; rfl', '  isplitl [Buffer]', '  · iapply bytes.ownBuffer_new; iexact Buffer',
+            '  · iexists _; iexact Tmp'] + FIN_PRE[:6] +
+           ['try imodintro', 'unfold k8s_io.apiserver.pkg.storage.etcd3.klogBufferInit', '· iexists _; iframe #; ipureintro; simp [func.nil]', 'rfl'],
+)
 # (klog-leaves, 2026-11-23; etcd-grove#25) klog's `logging`, translated (zero: no initializer) for `V`
 SPECIAL['k8s_io.klog.v2'] = dict(doc='''Its fact (`klogInit`, `storage/etcd3/Base.lean`): of the global `logging`, `verbosity` and
 `filterLength` are 0, `logger` is `nil` and `loggerOptions.contextualLogger` is `false`, read-only for good, and
@@ -6382,7 +6398,7 @@ translated initializer, `logr.New(&klogger{})` (2026-12-28), stepping into `logr
     imports=['Proof.flag.Link', 'Proof.k8s_io.klog.v2.init__0'] +
             [f'Proof.k8s_io.klog.v2.{f}' for f in ('Level__String', 'severityValue__String', 'moduleSpec__String',
                                                    'traceLocation__String', 'loggingT__setVState', 'newFlushDaemon')],
-    alloc_types={'logging': 'k8s_io.klog.v2.loggingT', 'commandLine': '_root_.Perennial.flag.FlagSet',
+    alloc_types={'timeNow': 'GoFunc', 'logging': 'k8s_io.klog.v2.loggingT', 'commandLine': '_root_.Perennial.flag.FlagSet',
                  'klogLogger': 'github_com.go_logr.logr.Logger'},
     before={'klogLogger': [
         'try wp_auto',
@@ -6399,13 +6415,23 @@ translated initializer, `logr.New(&klogger{})` (2026-12-28), stepping into `logr
         '    EtcdGrove.klog.severityValue.String.wp_proof EtcdGrove.klog.moduleSpec.String.wp_proof',
         '    EtcdGrove.klog.traceLocation.String.wp_proof EtcdGrove.flag.FlagSet.wp_StringVar',
         '    EtcdGrove.flag.FlagSet.wp_Uint64Var EtcdGrove.flag.FlagSet.wp_BoolVar EtcdGrove.flag.FlagSet.wp_VarText)',
-        '  $$ [Hlogging HcommandLine] as ⟨verbosity, filterLength, logger, contextualLogger⟩',
+        '  $$ [Hlogging HcommandLine] as ⟨verbosity, filterLength, logger, contextualLogger, filter,'
+        '    skipHeaders, addDirHeader, toStderr, legacyStderrThresholdBehavior, traceLocation⟩',
         '· iframe Hlogging HcommandLine', 'try wp_auto']},
     finish=['ipersist verbosity', 'ipersist filterLength', 'ipersist logger', 'ipersist contextualLogger',
-            'ipersist HklogLogger'] + FIN_PRE[:6] +
+            'ipersist filter', 'ipersist skipHeaders', 'ipersist addDirHeader',
+            'ipersist toStderr', 'ipersist legacyStderrThresholdBehavior', 'ipersist traceLocation',
+            'ipersist HtimeNow', 'ipersist HklogLogger'] + FIN_PRE[:6] +
            ['imodintro', 'unfold k8s_io.apiserver.pkg.storage.etcd3.klogInit',
             'isplitl []', '· iexact verbosity', 'isplitl []', '· iexact filterLength',
             'isplitl []', '· iexact logger', 'isplitl []', '· iexact contextualLogger',
+            'isplitl []', '· iexact filter',
+            'isplitl []', '· iexact skipHeaders',
+            'isplitl []', '· iexact addDirHeader',
+            'isplitl []', '· iexact toStderr',
+            'isplitl []', '· iexact legacyStderrThresholdBehavior',
+            'isplitl []', '· iexact traceLocation',
+            'isplitl []', '· iexact HtimeNow',
             '· iexists _; iexact HklogLogger'],
 )
 # (prove-k8s, 2026-11-20) more k8s lists translated (until then each package's `opaqueInitsOk`); their
