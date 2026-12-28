@@ -450,9 +450,9 @@ Set by a reviewer:
   (coordinator-E, 8153410300) by B7's decision: a member with a health address always runs `MainLogger` (`server.go:128`, decision 2a), so under main `Args`
   has no `--listen-metrics-urls` and `serveMetrics` starts nothing.
 - **B4**, the other lines of `etc/omitted-inits.txt` with class `OTHER` and `old` (Frans, #102 8047631011): each translated, or given a reason of an accepted class that was checked.
-  **Open** (Frans's call, via etcd-grove-03). Produced for it: `notes/axiom-review/omitted-inits-b4.md`. 121 lines (118 packages, 3 `skip`s), all already
+  **Settled** for this landing (Frans, #91 8154108124: the 121 lines may stay out for it; the lines themselves are not approved). Produced for it: `notes/axiom-review/omitted-inits-b4.md`. 121 lines (118 packages, 3 `skip`s), all already
   left out of the program today's theorems run; for 104 every Go importer is in the earlier main's closure (main adds no import path), 17 have an importer
-  only in main's closure, each with a proposed class there.
+  only in main's closure, each with a proposed class there; those 17 are tracked follow-ups (that file, "Follow-ups").
 
 Waiting for a person's decision (all four decided):
 

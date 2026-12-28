@@ -1,6 +1,6 @@
 # B4: the `OTHER` and `old` lines of `etc/omitted-inits.txt`, against the program that runs etcd's main
 
-For Frans's condition (#102 8047631011; `notes/real-startup-plan.md` section 17, B4). Produced, not decided (2026-12-28, p2-mainarm-gdh, lean `e7a0d47daf3`).
+For Frans's condition (#102 8047631011; `notes/real-startup-plan.md` section 17, B4). Produced 2026-12-28 (p2-mainarm-gdh, lean `e7a0d47daf3`). Frans's decision (#91 8154108124): the 121 lines may stay out for the landing that first runs etcd's main; that, not the lines, is approved.
 Computed from `etc/omitted-inits.py`'s closures (the deployed program `examples/etcd/dist/server`, which imports etcdmain, and the earlier main, its
 imports but etcdmain; `go list -deps`, the pins of `examples/go.mod`): for each line, the packages of the deployed program that import it, split
 into those of the earlier main's closure and those only in main's. A package's initializer runs in the binary whichever start a member takes;
@@ -31,6 +31,26 @@ newly calls is not seen.)
 | `mime` | `*` | `github.com/grpc-ecosystem/grpc-gateway/v2/runtime` | translate (11 variables, 1 `init`); its importer in main's closure, grpc-gateway's `runtime`, serves nothing under `--enable-grpc-gateway=false` |
 | `runtime/pprof` | `*` | `net/http/pprof` | translate (11 variables); its importer is `net/http/pprof`, whose pages are 404 under `Args` |
 | `text/template` | `*` | `github.com/spf13/cobra` | translate the rest (the line's proposal); `reflect.TypeFor` variables `goose`; its importer cobra runs only for the subcommands |
+
+## Follow-ups (Frans, 8154108124)
+
+The 17 lines with an importer only in main's closure, tracked: each to be translated, or given a reason of an accepted class that is checked.
+
+- `github.com/spf13/pflag` `ErrHelp`, `Usage`, `CommandLine` (3 lines)
+- `crypto/md5`
+- `database/sql/driver`
+- `go.opentelemetry.io/otel/semconv/internal/metricpool`
+- `go.opentelemetry.io/otel/semconv/v1.43.0`
+- `golang.org/x/net/http2`
+- `golang.org/x/net/http2/hpack`
+- `html`
+- `internal/trace/tracev2`
+- `math/rand/v2`
+- `mime`
+- `runtime/pprof`
+- `text/template`
+- `crypto/x509`
+- `go.opentelemetry.io/otel/internal/global`
 
 The other lines (every importer in the earlier main's closure):
 
