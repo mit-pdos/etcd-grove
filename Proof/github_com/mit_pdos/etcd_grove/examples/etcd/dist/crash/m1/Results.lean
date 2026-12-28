@@ -8,6 +8,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.A
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.LeaseBootMonoLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DistCorruptLinksLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.BootBad
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.backup.WriterLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.MemberCrashBoot
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.EtcdMainArmLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.MainArmMaintLinked
@@ -88,7 +89,21 @@ translated names-only). `etcd_safe` is this theorem at that law's proof. -/
 theorem etcd_safe_of_hostLaw (hhost : netutil.GetDefaultHost.law) : etcd_robust.spec := by
   have hEM : Skel.distMainArm.law := Skel.Stage1.distMainArm_law_holds
   have hEMm : distMainArmMaint.law := distMainArmMaint_law_holds
-  intro _ _ _ _ _ _ d boot Hbf Henv σs σc σn g plan Hplan Hσs Hσc Hσn HEnv Hbinlog Hfips Hmux
+  intro _ _ _ _ _ _ d boot Hbf Henv σs σc σn g plan Hplan useBackup Hbackup Hσs Hσc Hσn HEnv Hbinlog Hfips Hmux
+  unfold stablePrograms
+  split
+  · rename_i h
+    obtain ⟨pkg, new, write, sum, hconn, hread⟩ := Hbackup h.1 h.2
+    obtain ⟨hm, ha, hw, Hd⟩ := h.2
+    obtain ⟨m, hm⟩ := List.length_eq_one_iff.mp hm
+    have hc : σc.length = 1 := by
+      rw [Hσc.1, ← List.length_map (f := Workload.kind), hw]
+      rfl
+    obtain ⟨σ, rfl⟩ := List.length_eq_one_iff.mp hc
+    rw [hm]
+    exact etcd_robust_backup_putget hconn hread d Hd ha m hm boot Hbf Henv σ
+      (Hσc.2 σ (by simp)) (Hbinlog σ (by simp)) σs g Hσs HEnv
+      (fun σ' hs => Hbinlog σ' (by simp [hs])) Hfips Hmux hhost
   have hd := directSafe hhost hEM hEMm d boot Hbf Henv σs σc σn g Hσs Hσc Hσn HEnv Hbinlog Hfips Hmux
   cases plan with
   | none => exact hd
