@@ -23,9 +23,7 @@ public import SpecPlan.Spec.PkgInit.encoding.hex
 public import Perennial.Proof.sort.Base
 public import Perennial.Proof.sync.atomic.Base
 public import SpecPlan.Spec.PkgInit.golang_org.x.crypto.bcrypt
-public import SpecPlan.Spec.PkgInit.google_golang_org.grpc.credentials
 public import SpecPlan.Spec.PkgInit.google_golang_org.grpc.metadata
-public import SpecPlan.Spec.PkgInit.google_golang_org.grpc.peer
 public import SpecPlan.Spec.PkgInit.go_etcd_io.etcd.api.v3.etcdserverpb
 public import SpecPlan.Spec.PkgInit.go_etcd_io.etcd.api.v3.v3rpc.rpctypes
 public import SpecPlan.Spec.PkgInit.go_etcd_io.etcd.server.v3.etcdserver.errors

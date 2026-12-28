@@ -41,9 +41,7 @@ public import Proof.go_etcd_io.etcd.pkg.v3.adt.Init
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.errors.Init
 public import Proof.go_uber_org.zap.Init
 public import Proof.golang_org.x.crypto.bcrypt.Init
-public import Proof.google_golang_org.grpc.credentials.Init
 public import Proof.google_golang_org.grpc.metadata.Init
-public import Proof.google_golang_org.grpc.peer.Init
 public import Proof.errors.NewVar
 public import Proof.errors.NewVarCell
 public import Perennial.Proof.context.NewErrorString

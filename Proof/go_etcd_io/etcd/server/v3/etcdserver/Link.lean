@@ -1110,7 +1110,6 @@ public import Proof.bytes.BufferLinked
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.QueryEntryLinked
 public import Proof.net.url.Results
 public import Proof.encoding.hex.Link
-public import Proof.google_golang_org.grpc.peer.FromContext
 public import Proof.time.ClockAtomicLinked
 public import Proof.time.AddMonoInterim
 public import Perennial.Proof.math.bits.Link
@@ -4568,7 +4567,7 @@ theorem auth.authStore.wp_AuthInfoFromCtx [HasExt (sha256Ext sha256NoFilter)] [E
 
 theorem auth.authStore.wp_AuthInfoFromTLS :
     auth.authStore.AuthInfoFromTLS.spec (GF := GF) (hG := hG) :=
-  auth.authStore.AuthInfoFromTLS.wp_proof peer.FromContext.wp_proof
+  auth.authStore.AuthInfoFromTLS.wp_proof
 
 theorem auth.authStore.wp_Authenticate [HasExt (sha256Ext sha256NoFilter)] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     auth.authStore.Authenticate.spec (GF := GF) (hG := hG) :=

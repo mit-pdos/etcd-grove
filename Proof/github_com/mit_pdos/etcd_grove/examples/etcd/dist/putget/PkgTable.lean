@@ -720,7 +720,7 @@ theorem getIsPkgInit_wf : GetIsPkgInitProp pkg_id.github_com.mit_pdos.etcd_grove
   have h109 : GetIsPkgInitProp pkg_id.google_golang_org.grpc.credentials (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl
-    exact ⟨h12, h56, h57, h54, h75, True.intro⟩
+    exact ⟨h12, h56, h75, True.intro⟩
   have h110 : GetIsPkgInitProp pkg_id.google_golang_org.grpc.experimental.stats (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl
@@ -1020,7 +1020,7 @@ theorem getIsPkgInit_wf : GetIsPkgInitProp pkg_id.github_com.mit_pdos.etcd_grove
   have h184 : GetIsPkgInitProp pkg_id.go_etcd_io.etcd.server.v3.auth (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl
-    exact ⟨h12, h5, h11, h55, h10, h170, h25, h141, h172, h181, h180, h18, h48, h26, h182, h130, h87, h64, h6, h183, h109, h78, h133, h145, h146, h161, True.intro⟩
+    exact ⟨h12, h5, h11, h55, h10, h170, h25, h141, h172, h181, h180, h18, h48, h26, h182, h130, h87, h64, h6, h183, h78, h145, h146, h161, True.intro⟩
   have h185 : GetIsPkgInitProp pkg_id.encoding.json (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl

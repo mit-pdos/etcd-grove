@@ -3,8 +3,6 @@ module
 
 public import Perennial.Code.context
 public import Net.Code.net
-public import Code.crypto.tls
-public import Code.net.url
 public import Code.google_golang_org.grpc.grpclog
 public import Perennial.Golang.Defn
 public import TrustedCode.google_golang_org.grpc.credentials
@@ -115,6 +113,10 @@ opaque ClientHandshakeInfo.underlying [GooseExts] [GoGlobalContext] : go.GoType
 
 opaque OtherChannelzSecurityValue.underlying [GooseExts] [GoGlobalContext] : go.GoType
 
+opaque TLSInfo.underlying [GooseExts] [GoGlobalContext] : go.GoType
+
+opaque tlsCreds.underlying [GooseExts] [GoGlobalContext] : go.GoType
+
 opaque InvalidSecurityLevel [GooseExts] [GoGlobalContext] : val
 
 opaque NoSecurity [GooseExts] [GoGlobalContext] : val
@@ -209,7 +211,7 @@ noncomputable def skipped' : List go.SkippedVar := [
   ⟨"google.golang.org/grpc/credentials.tls12ForbiddenCipherSuites", "Literals: composite literals, conversions and allocations (`make`, `new`, `&T{}`) of constants,\nfunction values (built, not called) and other package variables' values or addresses, with no call.\nEach terminates, cannot panic (its sizes, indices and keys are constants the compiler checks) and\nhas no effect beyond its variable.", "var tls12ForbiddenCipherSuites = map[uint16]struct{}{ tls.TLS_RSA_WITH_AES_128_CBC_SHA: {}, tls.TLS_RSA_WITH_AES_256_CBC … [sha256:72e235067be72921]"⟩]
 
 noncomputable instance info' : PkgInfo pkg_id.google_golang_org.grpc.credentials where
-  pkgImportedPkgs := [pkg_id.context, pkg_id.net, pkg_id.crypto.tls, pkg_id.net.url, pkg_id.google_golang_org.grpc.grpclog]
+  pkgImportedPkgs := [pkg_id.context, pkg_id.net, pkg_id.google_golang_org.grpc.grpclog]
 
 opaque «_».init [GooseExts] [GoGlobalContext] : val
 
@@ -217,8 +219,6 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
   (App (Val (package.init pkg_id.google_golang_org.grpc.credentials)) (Lam BAnon
   (App (Val exceptionDo)
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -231,10 +231,6 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (App (Val _root_.Perennial.context.initialize') (Val #()))))))
   (App (Val doExecute)
   (App (Val _root_.Perennial.net.initialize') (Val #()))))))
-  (App (Val doExecute)
-  (App (Val _root_.Perennial.crypto.tls.initialize') (Val #()))))))
-  (App (Val doExecute)
-  (App (Val _root_.Perennial.net.url.initialize') (Val #()))))))
   (App (Val doExecute)
   (App (Val _root_.Perennial.google_golang_org.grpc.grpclog.initialize') (Val #()))))))
   (App (Val doExecute)
@@ -549,85 +545,41 @@ attribute [instance] OtherChannelzSecurityValue.TypeAssumptions.type_repr
   OtherChannelzSecurityValue.TypeAssumptions.method_set
   OtherChannelzSecurityValue.TypeAssumptions.ptr_method_set
 
-structure TLSInfo [GooseExts] where
-  mk ::
-  State' : _root_.Perennial.crypto.tls.ConnectionState
-  CommonAuthInfo' : CommonAuthInfo
-  SPIFFEID' : Loc
-
-noncomputable instance TLSInfo.zero_val [GooseExts] : ZeroVal TLSInfo :=
-  ⟨TLSInfo.mk zeroValDef zeroValDef zeroValDef⟩
-
-@[reducible] noncomputable def TLSInfo.fieldsUnsealed [GooseExts] [GoGlobalContext] : List go.field_decl :=
-  [(go.field_decl.FieldDecl go!"State" _root_.Perennial.crypto.tls.ConnectionState.ty),
-(go.field_decl.EmbeddedField go!"CommonAuthInfo" CommonAuthInfo.ty),
-(go.field_decl.FieldDecl go!"SPIFFEID" (go.GoType.PointerType _root_.Perennial.net.url.URL.ty))]
-
-@[irreducible] noncomputable def TLSInfo.fields [GooseExts] [GoGlobalContext] : List go.field_decl :=
-  TLSInfo.fieldsUnsealed
-
-noncomputable instance equals_unfold_TLSInfo [GooseExts] [GoGlobalContext] :
-    EqualsUnfold TLSInfo.fields TLSInfo.fieldsUnsealed :=
-  ⟨by unfold TLSInfo.fields; rfl⟩
-
-@[reducible] noncomputable def TLSInfo.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
-  (go.GoType.StructType TLSInfo.fields)
+opaque TLSInfo.nonempty_type : NonemptyType.{0}
+def TLSInfo : Type := TLSInfo.nonempty_type.type
+instance TLSInfo.nonempty : Nonempty TLSInfo := TLSInfo.nonempty_type.property
+opaque TLSInfo.zero_val : ZeroVal TLSInfo := ⟨Classical.ofNonempty⟩
+attribute [instance] TLSInfo.zero_val
 
 class TLSInfo.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
   type_repr : go.TypeReprUnderlying TLSInfo.underlying TLSInfo
   underlying : go.UnderlyingDirectedEq TLSInfo.ty TLSInfo.underlying
-  get_State : ∀ (x : TLSInfo), go.IsGoStepPureDetTagged under (StructFieldGet TLSInfo.underlying go!"State") #x (Val #(x.State'))
-  set_State : ∀ (x : TLSInfo) (y : _root_.Perennial.crypto.tls.ConnectionState), go.IsGoStepPureDetTagged under (StructFieldSet TLSInfo.underlying go!"State") (PairV #x #y) (Val #(({ x with State' := y } : TLSInfo)))
-  get_CommonAuthInfo : ∀ (x : TLSInfo), go.IsGoStepPureDetTagged under (StructFieldGet TLSInfo.underlying go!"CommonAuthInfo") #x (Val #(x.CommonAuthInfo'))
-  set_CommonAuthInfo : ∀ (x : TLSInfo) (y : CommonAuthInfo), go.IsGoStepPureDetTagged under (StructFieldSet TLSInfo.underlying go!"CommonAuthInfo") (PairV #x #y) (Val #(({ x with CommonAuthInfo' := y } : TLSInfo)))
-  get_SPIFFEID : ∀ (x : TLSInfo), go.IsGoStepPureDetTagged under (StructFieldGet TLSInfo.underlying go!"SPIFFEID") #x (Val #(x.SPIFFEID'))
-  set_SPIFFEID : ∀ (x : TLSInfo) (y : Loc), go.IsGoStepPureDetTagged under (StructFieldSet TLSInfo.underlying go!"SPIFFEID") (PairV #x #y) (Val #(({ x with SPIFFEID' := y } : TLSInfo)))
+  isUnderlying : go.IsUnderlying TLSInfo.underlying TLSInfo.underlying
   method_set : go.MethodSetIs TLSInfo.ty [(go!"AuthType", (some (go.signature.Signature [] false [go.string]))), (go!"GetCommonAuthInfo", (some (go.signature.Signature [] false [CommonAuthInfo.ty]))), (go!"GetSecurityValue", (some (go.signature.Signature [] false [ChannelzSecurityValue.ty]))), (go!"ValidateAuthority", (some (go.signature.Signature [go.string] false [go.error])))]
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType TLSInfo.ty) [(go!"AuthType", (some (go.signature.Signature [] false [go.string]))), (go!"GetCommonAuthInfo", (some (go.signature.Signature [] false [CommonAuthInfo.ty]))), (go!"GetSecurityValue", (some (go.signature.Signature [] false [ChannelzSecurityValue.ty]))), (go!"ValidateAuthority", (some (go.signature.Signature [go.string] false [go.error])))]
 
 attribute [instance] TLSInfo.TypeAssumptions.type_repr
   TLSInfo.TypeAssumptions.underlying
-  TLSInfo.TypeAssumptions.get_State
-  TLSInfo.TypeAssumptions.set_State
-  TLSInfo.TypeAssumptions.get_CommonAuthInfo
-  TLSInfo.TypeAssumptions.set_CommonAuthInfo
-  TLSInfo.TypeAssumptions.get_SPIFFEID
-  TLSInfo.TypeAssumptions.set_SPIFFEID
+  TLSInfo.TypeAssumptions.isUnderlying
   TLSInfo.TypeAssumptions.method_set
   TLSInfo.TypeAssumptions.ptr_method_set
 
-structure tlsCreds [GooseExts] where
-  mk ::
-  config' : Loc
-
-noncomputable instance tlsCreds.zero_val [GooseExts] : ZeroVal tlsCreds :=
-  ⟨tlsCreds.mk zeroValDef⟩
-
-@[reducible] noncomputable def tlsCreds.fieldsUnsealed [GooseExts] [GoGlobalContext] : List go.field_decl :=
-  [(go.field_decl.FieldDecl go!"config" (go.GoType.PointerType _root_.Perennial.crypto.tls.Config.ty))]
-
-@[irreducible] noncomputable def tlsCreds.fields [GooseExts] [GoGlobalContext] : List go.field_decl :=
-  tlsCreds.fieldsUnsealed
-
-noncomputable instance equals_unfold_tlsCreds [GooseExts] [GoGlobalContext] :
-    EqualsUnfold tlsCreds.fields tlsCreds.fieldsUnsealed :=
-  ⟨by unfold tlsCreds.fields; rfl⟩
-
-@[reducible] noncomputable def tlsCreds.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
-  (go.GoType.StructType tlsCreds.fields)
+opaque tlsCreds.nonempty_type : NonemptyType.{0}
+def tlsCreds : Type := tlsCreds.nonempty_type.type
+instance tlsCreds.nonempty : Nonempty tlsCreds := tlsCreds.nonempty_type.property
+opaque tlsCreds.zero_val : ZeroVal tlsCreds := ⟨Classical.ofNonempty⟩
+attribute [instance] tlsCreds.zero_val
 
 class tlsCreds.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
   type_repr : go.TypeReprUnderlying tlsCreds.underlying tlsCreds
   underlying : go.UnderlyingDirectedEq tlsCreds.ty tlsCreds.underlying
-  get_config : ∀ (x : tlsCreds), go.IsGoStepPureDetTagged under (StructFieldGet tlsCreds.underlying go!"config") #x (Val #(x.config'))
-  set_config : ∀ (x : tlsCreds) (y : Loc), go.IsGoStepPureDetTagged under (StructFieldSet tlsCreds.underlying go!"config") (PairV #x #y) (Val #(({ x with config' := y } : tlsCreds)))
+  isUnderlying : go.IsUnderlying tlsCreds.underlying tlsCreds.underlying
   method_set : go.MethodSetIs tlsCreds.ty [(go!"Info", (some (go.signature.Signature [] false [ProtocolInfo.ty])))]
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType tlsCreds.ty) [(go!"ClientHandshake", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, go.string, _root_.Perennial.net.Conn.ty] false [_root_.Perennial.net.Conn.ty, AuthInfo.ty, go.error]))), (go!"Clone", (some (go.signature.Signature [] false [TransportCredentials.ty]))), (go!"Info", (some (go.signature.Signature [] false [ProtocolInfo.ty]))), (go!"OverrideServerName", (some (go.signature.Signature [go.string] false [go.error]))), (go!"ServerHandshake", (some (go.signature.Signature [_root_.Perennial.net.Conn.ty] false [_root_.Perennial.net.Conn.ty, AuthInfo.ty, go.error])))]
 
 attribute [instance] tlsCreds.TypeAssumptions.type_repr
   tlsCreds.TypeAssumptions.underlying
-  tlsCreds.TypeAssumptions.get_config
-  tlsCreds.TypeAssumptions.set_config
+  tlsCreds.TypeAssumptions.isUnderlying
   tlsCreds.TypeAssumptions.method_set
   tlsCreds.TypeAssumptions.ptr_method_set
 
@@ -706,8 +658,6 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   NewTLS_unfold : FuncUnfold NewTLS [] NewTLS.impl
   import_context_Assumption : _root_.Perennial.context.Assumptions
   import_net_Assumption : _root_.Perennial.net.Assumptions
-  import_tls_Assumption : _root_.Perennial.crypto.tls.Assumptions
-  import_url_Assumption : _root_.Perennial.net.url.Assumptions
   import_grpclog_Assumption : _root_.Perennial.google_golang_org.grpc.grpclog.Assumptions
 
 attribute [instance] Assumptions.PerRPCCredentials_instance
@@ -731,8 +681,6 @@ attribute [instance] Assumptions.PerRPCCredentials_instance
   Assumptions.NewTLS_unfold
   Assumptions.import_context_Assumption
   Assumptions.import_net_Assumption
-  Assumptions.import_tls_Assumption
-  Assumptions.import_url_Assumption
   Assumptions.import_grpclog_Assumption
 
 end google_golang_org.grpc.credentials

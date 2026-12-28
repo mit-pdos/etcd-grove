@@ -19,9 +19,7 @@ public import GeneratedProof.go_etcd_io.etcd.pkg.v3.adt
 public import GeneratedProof.go_etcd_io.etcd.server.v3.etcdserver.errors
 public import GeneratedProof.go_uber_org.zap
 public import GeneratedProof.golang_org.x.crypto.bcrypt
-public import GeneratedProof.google_golang_org.grpc.credentials
 public import GeneratedProof.google_golang_org.grpc.metadata
-public import GeneratedProof.google_golang_org.grpc.peer
 public import Perennial.GeneratedProof.math.big
 public import Perennial.GeneratedProof.sort
 public import Perennial.GeneratedProof.strconv

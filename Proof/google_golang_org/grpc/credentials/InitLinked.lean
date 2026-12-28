@@ -8,10 +8,8 @@ module
 
 public import Proof.google_golang_org.grpc.credentials.Init
 public import Perennial.Proof.context.Link
-public import Proof.crypto.tls.Init
 public import Proof.google_golang_org.grpc.grpclog.Init
 public import Proof.net.Init
-public import Proof.net.url.Init
 public import Proof.google_golang_org.grpc.grpclog.Component
 public import Proof.runtime.PkgInitExt
 
@@ -53,16 +51,14 @@ theorem wp_initialize'_lb [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
   iintro Hown
   wp_auto
   wp_apply wp_GlobalAlloc (V := GoInterface) logger _ as Hlogger
-  wp_apply (_root_.Perennial.google_golang_org.grpc.grpclog.wp_initialize'_lb _ Hinit.2.2.2.2.2.1) _ $$ Hown as ⟨Hown, #Hd5⟩
-  wp_apply (_root_.Perennial.net.url.wp_initialize'_lb _ Hinit.2.2.2.2.1) _ $$ Hown as ⟨Hown, #Hd4⟩
-  wp_apply (_root_.Perennial.crypto.tls.wp_initialize'_lb _ Hinit.2.2.2.1) _ $$ Hown as ⟨Hown, #Hd3⟩
+  wp_apply (_root_.Perennial.google_golang_org.grpc.grpclog.wp_initialize'_lb _ Hinit.2.2.2.1) _ $$ Hown as ⟨Hown, #Hd3⟩
   wp_apply (_root_.Perennial.net.wp_initialize'_lb _ Hinit.2.2.1) _ $$ Hown as ⟨Hown, #Hd2⟩
   wp_apply (EtcdGrove.initLb_of_spec pkg_id.context _root_.Perennial.context.initialize'
       EtcdGrove.ExternalInit.context _root_.Perennial.context.wp_initialize' _ Hinit.2.1) _ $$ Hown as ⟨Hown, #Hd1⟩
   -- translated initializer of logger))
   try wp_auto
   wp_apply (EtcdGrove.grpclog.Component.wp_proof (hG := hG) _ _ _) $$ [Hown] as %llogger ⟨Hown, -⟩
-  · iframe Hown; try iexact Hd5
+  · iframe Hown; try iexact Hd3
   try wp_auto
   iframe Hown
   is_pkg_init_finish
