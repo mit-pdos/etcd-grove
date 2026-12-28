@@ -202,7 +202,7 @@ abbrev snapPinnedLaw (fresh : Bool) [mvccSem : go_etcd_io.etcd.server.v3.storage
        S.Tkn i0 J sv.Metadata'.Index' D ∗
        (∃ (js isrc : Fs.Ino), storage.snapHeldQ (snap.snapDBPath (config.snapDirOf cfg.DataDir') sv.Metadata'.Index')
          (1 : Qp).half js (fun i' => iprop(⌜i' = isrc⌝)) iprop(True)) ∗
-       □ snapDirInvH (config.snapDirOf cfg.DataDir') S.γsd S.img S.Rm ∗
+       □ rnSnapInv γw.node γw.id (config.snapDirOf cfg.DataDir') S.γsd S.img S.Rm ∗
        incomingPath (pinTemp L cn dep bl i) (pinPermit L cn dep bl i γd γf key)
           s E.γbe E.γlv cfg.DataDir' J key d.γB ∗ incomingOff E.γbe key ∗
        (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗

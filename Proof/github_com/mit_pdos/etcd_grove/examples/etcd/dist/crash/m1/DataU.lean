@@ -531,10 +531,10 @@ def dataMTouchU (ms : DataSub) : IProp GF :=
   | some (jm, cm, _) => WalFs.tmpEnt (cm.val jm (fun _ => True) go!".touch")
   | none => iprop(emp)
 
-/-- (F-D4-5, the data helper's decision with D4, 2026-12-11; the pin: coordinator's OK 2026-12-11) **Code's copy of the snapshot directory's opened invariant and of the store's pin with the handle it pins** (`snapHandleU`, the registry slot's: what `snapU` needs at `bootstrapSnapshot`'s return, where no later credit reads the registry; D4 task 4, 2026-12-11) once the row names `member/snap` (`snapDirInvH`, persistent; `snapDir_init` gives it at `TouchDirAll(SnapDir)`, `bootstrap.go:69`): `bootstrapSnapshot`'s `.restart` mode takes it (its pre is `snapDirPre ∨ snapDirInvH`) at a data directory a first start of this generation already pinned. The pin (`dataPin g.γps γk`, persistent, no new name) carries the developer fact that the snapshot directory made at this row is the one the store's pin names (set at `bootstrapSnapshot`'s return, after `TouchDirAll(SnapDir)` synced its parent, `client/pkg/fileutil/fileutil.go:57-62, :80-84`): it excludes `bootstrapSnapshot`'s window (`dataPinQU`) wherever code holds its side, and gives `snapU`'s pinned handle at a restart. `emp` before. -/
+/-- (F-D4-5, the data helper's decision with D4, 2026-12-11; the pin: coordinator's OK 2026-12-11) **Code's copy of the snapshot directory's opened invariant and of the store's pin with the handle it pins** (`snapHandleU`, the registry slot's: what `snapU` needs at `bootstrapSnapshot`'s return, where no later credit reads the registry; D4 task 4, 2026-12-11) once the row names `member/snap` (`snapDirInvL`, persistent; `snapDir_init` gives it at `TouchDirAll(SnapDir)`, `bootstrap.go:69`): `bootstrapSnapshot`'s `.restart` mode takes it (its pre is `snapDirPre ∨ snapDirInvL`) at a data directory a first start of this generation already pinned. The pin (`dataPin g.γps γk`, persistent, no new name) carries the developer fact that the snapshot directory made at this row is the one the store's pin names (set at `bootstrapSnapshot`'s return, after `TouchDirAll(SnapDir)` synced its parent, `client/pkg/fileutil/fileutil.go:57-62, :80-84`): it excludes `bootstrapSnapshot`'s window (`dataPinQU`) wherever code holds its side, and gives `snapU`'s pinned handle at a restart. `emp` before. -/
 def dataSnapInvCU (c : DataNU) (img : w64 → backend.Data → IProp GF) (g : DataGU) (ms : DataSub) : IProp GF :=
   if Robust.DataSub.snapMade ms then
-    iprop(snapDirInvH (config.snapDirOf c.dd) c.γsd img (snapRmM g.γrm) ∗ ∃ γk : GName, dataPin g.γps γk ∗ snapHandleU c img g γk)
+    iprop(snapDirInvL (config.snapDirOf c.dd) c.γsd img (snapRmM g.γrm) ∗ ∃ γk : GName, dataPin g.γps γk ∗ snapHandleU c img g γk)
   else iprop(emp)
 
 theorem dataSnapInvCU_noSnap (c : DataNU) (img : w64 → backend.Data → IProp GF) (g : DataGU) (ms : DataSub)
@@ -598,7 +598,7 @@ over the existing directories (`bootstrap.go:63-69`): the data and member direct
 (D4 task 4, 2026-12-11) And the store's pin with its handle (the spine arm's, registered at the alloc): `snapU` at
 `bootstrapSnapshot`'s `.restart`, where no credit reads the registry. (D3-10/D3-12, 2026-12-11) `T hd hm` at the two
 claims' histories: the snapshot directory's handle (its prefix `snapDirPre`, `snapDirRaw_alloc`'s, before
-`bootstrapSnapshot`; its invariant `snapDirInvH` after) and the probe name `.touch` of the two directories, which the
+`bootstrapSnapshot`; its invariant `snapDirInvL` after) and the probe name `.touch` of the two directories, which the
 handle of each stage records (`dataFSTouchU`, `dataFSTouchUD`, `dataFSTouchUM`). -/
 def dataCodeFSUT (c : DataNU) (img : w64 → backend.Data → IProp GF) (g : DataGU) (T : NamesH → NamesH → IProp GF) :
     IProp GF :=
@@ -670,7 +670,7 @@ the open backend's rows (`backendRowsU`, A) at the open. -/
 def dataCodePostU (c : DataNU) (img : w64 → backend.Data → IProp GF) (g : DataGU) : IProp GF :=
   iprop(∃ (i0 : Ino) (b : Bool) (o : Option (GName × GName)), dghostVar g.γk DFrac.discard (some i0) ∗
     ghostVar g.γfin (1 : Qp).half (b, o) ∗
-    snapDirInvH (config.snapDirOf c.dd) c.γsd img (snapRmM g.γrm))
+    snapDirInvL (config.snapDirOf c.dd) c.γsd img (snapRmM g.γrm))
 
 /-- **The store's invariant and handles at `g`** (persistent; `Robust.isDataStore` at the crashed-side token
 `g.γpre`, `PreDU`'s: the handover cell holds it until the crash, which spends it closing the invariant), and the request-id prefix's
@@ -735,7 +735,7 @@ def isDataStoreUM (c : DataNU) (img : w64 → backend.Data → IProp GF) (γd : 
 /-- (D3-14) **The spine arm's probe state after `bootstrapSnapshot`** (`bootstrap.go:69`, after both `TouchDirAll`s
 returned `nil`, `:63-67`): the snapshot directory's invariant, `.touch` naming nothing in either directory. -/
 def dataFSTouchUS (c : DataNU) (img : w64 → backend.Data → IProp GF) (g : DataGU) (hd hm : NamesH) : IProp GF :=
-  iprop(snapDirInvH (config.snapDirOf c.dd) c.γsd img (snapRmM g.γrm) ∗
+  iprop(snapDirInvL (config.snapDirOf c.dd) c.γsd img (snapRmM g.γrm) ∗
     ⌜hd.cur !! go!".touch" = none ∧ hm.cur !! go!".touch" = none⌝)
 
 /-- (D3-14, lead 2026-12-11) **Code's side before the open, the snapshot directory made** (`bootstrapSnapshot`

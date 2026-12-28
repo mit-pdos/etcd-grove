@@ -116,6 +116,7 @@ theorem snapDirOwnAtC_merge (sd : GoString) (J : Ino) (h : NamesH) (E : CoPset) 
     exact ⟨hp, fun b hb ht K hK => (hs b hb K hK).1 ht, fun b hb K hK => (hs b hb K hK).2⟩
   · iapply snapTouchOwn_congr h h' htc $$ Hto
 
+omit [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] [backend.FsNoErrAll] [go.BasicIntoValInj] in
 /-- **A graceful restart's pinned handle** (2026-12-28): the open handle's invariant (its marker `snapDirOpen γl` is
 persistent, so no crash home is told anything new) with the pin's half at `(J, h)`. -/
 def snapPinG (sd : GoString) (γd γh : GName) (img : w64 → backend.Data → IProp GF) (Rm : w64 → IProp GF)
@@ -248,6 +249,7 @@ theorem snapDirTrk_all (sd : GoString) (γd γh : GName) (img : w64 → backend.
     simp at h'
     grind)
 
+omit [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] [backend.FsNoErrAll] [go.BasicIntoValInj] in
 /-- **A graceful restart's prefix** (exclusive): the directory pinned, at some directory and history, with the leftover
 probe file: the handle its two calls are proved over (`bootstrapSnapDirCleanOpen.spec`). -/
 def snapDirPinG (sd : GoString) (γd : GName) (img : w64 → backend.Data → IProp GF) (Rm : w64 → IProp GF) : IProp GF :=
@@ -296,6 +298,41 @@ theorem snapDirPinG_open (sd : GoString) (γd : GName) (img : w64 → backend.Da
   iframe Hi Htr
 
 end pin
+
+section free
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext] [go.BasicIntoValInj]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+
+/-- `snapDirReopen_pin` at the program's file extension: without one, the lent names are `False`. -/
+theorem snapDirReopen_pinF (sd : GoString) (γd : GName) (img : w64 → backend.Data → IProp GF) (Rm : w64 → IProp GF)
+    (C : IProp GF) :
+    ⊢ £ 1 -∗ £ 1 -∗ snapDirReopen (GF := GF) sd γd img Rm C -∗ |NC={⊤}=>
+      snapDirPinG sd γd img Rm ∗ (snap.defragTmpOwn sd -∗ C) := by
+  rcases hfs : backend.theFs GF with _ | c
+  · unfold snapDirReopen snap.defragTmpOwn backend.onFs
+    rw [hfs]
+    iintro - - ⟨-, -, Ht, -⟩ -
+    iexfalso; iexact Ht
+  obtain ⟨S, ok, has, ne⟩ := c
+  letI := S; letI := ok; letI := has; letI := ne
+  exact snapDirReopen_pin sd γd img Rm C
+
+/-- `snapDirPinG_open` at the program's file extension: without one, the leftover `.touch`'s ownership is `False`. -/
+theorem snapDirPinG_openF (sd : GoString) (γd : GName) (img : w64 → backend.Data → IProp GF) (Rm : w64 → IProp GF) :
+    ⊢ £ 1 -∗ snapDirPinG (GF := GF) sd γd img Rm ={⊤}=∗
+      snapDirInvH sd γd img Rm ∗ snapDirAll γd ∗ snap.defragTmpOwn sd := by
+  rcases hfs : backend.theFs GF with _ | c
+  · unfold snapDirPinG snapTouchOwn backend.onFs
+    rw [hfs]
+    iintro - ⟨%γh, %J, %h, -, Ht⟩
+    iexfalso; iexact Ht
+  obtain ⟨S, ok, has, ne⟩ := c
+  letI := S; letI := ok; letI := has; letI := ne
+  exact snapDirPinG_open sd γd img Rm
+
+end free
 
 end snapSteps
 end EtcdGrove

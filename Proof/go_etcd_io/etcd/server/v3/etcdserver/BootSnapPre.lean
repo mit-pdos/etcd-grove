@@ -52,7 +52,7 @@ abbrev bootstrapSnapshot.specRestartPre : Prop :=
     (App (Val (@! bootstrapSnapshot)) (Val #cfg))
   {{ (ss : Loc), RET #ss;
       snap.isSnapshotter ss (config.snapDirOf cfg.DataDir') ∗
-      snapDirInvH (config.snapDirOf cfg.DataDir') γd img Rm ∗ C }}
+      snapDirInvH (config.snapDirOf cfg.DataDir') γd img Rm ∗ snapDirAll γd ∗ C }}
 
 /-- (bsnap) **`bootstrapSnapshot` without the open handle's restart**: `specLent` and `specRestartPre`. -/
 abbrev bootstrapSnapshot.specPre : Prop :=

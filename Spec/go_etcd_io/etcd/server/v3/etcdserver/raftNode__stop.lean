@@ -55,7 +55,8 @@ abbrev raftNode.stop.spec : Prop :=
       -- mode the member's stop request brings it; (#102 item 6, 2026-12-22) at `E.keep` there is none (`rnStopTok`)
       rnStopTok E.keep γ.wal.stop }}
     (App (Val (r @!! go.GoType.PointerType raftNode.ty @!! go!"stop")) (Val #()))
-  {{ RET #(); (∃ x, nodeVacantA γ.node.cl γ.id x) ∗ bif E.keep then emp else
+  {{ RET #(); -- (2026-12-28) what the transport's `Stop` gave back, and the apply side's share of the snapshot directory
+      E.SB ∗ rnSnapShrOf γ.node γ.id ∗ (∃ x, nodeVacantA γ.node.cl γ.id x) ∗ bif E.keep then emp else
       iprop(∃ (S : RaftState) (σ : StorContents), raftState γ.node.cl γ.id S ∗ rnWalClosed γ r σ ∗
         ⌜StorageHoldsHF S σ ∧ (γ.pre ++ A).length ≤ σ.commit ∧
           -- (S1, r2db §4.1) the restart point's backend log at or below the stored commit (the

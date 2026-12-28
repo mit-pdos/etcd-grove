@@ -316,7 +316,7 @@ abbrev bootFreshK.law (L : GooseLocalGS GF)
         -- (F-B2, revised; P0) the snapshot directory's open handle, allocated by the data store at the realization's image
         -- predicate `img` (the network's), at the store's removal facts at the floor its names pin (one invariant)
         ∃ γf : GName, (R.FD L).pinF γd γf ∗
-          □ snapDirInvH (config.snapDirOf cfg.DataDir') γsd img ((R.FD L).Rm γd γf))) }}
+          □ snapDirInvL (config.snapDirOf cfg.DataDir') γsd img ((R.FD L).Rm γd γf))) }}
 
 /-- (E9, FIX; item 5, accepted) **`StartNode`'s lend from the pre-handover arm** (`bootstrap.go:654-656`, raft `node.go:271`):
 the member invariant, the fresh cell with the code's tokens, receipt 0 and the WAL's lend give raft's lend, and the code's handover token back (`fresh_startNode`'s)
@@ -396,7 +396,7 @@ abbrev dataU.serverRows.law (L : GooseLocalGS GF)
         dghostVar γA.ph.ck (DFrac.own (1 : Qp).half) (W64 0) ∗
         dataHalfKA cfg.DataDir' ∗
         (∃ γf : GName, (R.FD L).pinF γd γf ∗
-          □ snapDirInvH (config.snapDirOf cfg.DataDir') γsd img ((R.FD L).Rm γd γf)) ∗
+          □ snapDirInvL (config.snapDirOf cfg.DataDir') γsd img ((R.FD L).Rm γd γf)) ∗
         (R.FD L).isDataStoreO γd
 
 /-- (C, the WAL helper's; G2 item 4, L6) **The server's rows of the created WAL** (`bootstrapNewWAL`, `wal.go:102-283`):

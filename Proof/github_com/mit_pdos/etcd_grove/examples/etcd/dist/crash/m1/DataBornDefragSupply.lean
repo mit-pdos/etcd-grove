@@ -39,7 +39,7 @@ theorem bornRestartTake_sel_ticket (c : DataNU) (img : GooseLocalGS GF → w64 �
         tmpCell (atCtxD L) (config.snapDirOf c.dd) ∗
         onFs (nameAtFQJ (child sd go!"db") srvRowShare i0 js) ∗
         monoNatLbOwn γf (uint.nat (metaIdx D0)) ∗
-        snapDirInvH (config.snapDirOf c.dd) c.γsd (img L) (rmTB γf WLb) ∗
+        snapDirInvL (config.snapDirOf c.dd) c.γsd (img L) (rmTB γf WLb) ∗
         ∃ (Dj : Data) (js' isrc : Ino),
           ghostVar g.γv (1 : Qp).half (BornPh.running (some j) none (uint.nat (metaIdx D0)) (γo, i0, r, γc) false (some ρ)) ∗
           imgPinB g j Dj ∗ ghostMapElem g.γT j DFrac.discard Dj ∗ □ img L j Dj ∗ snapSaved c.γsd j ∗

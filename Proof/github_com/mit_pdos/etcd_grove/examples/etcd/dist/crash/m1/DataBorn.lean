@@ -1008,7 +1008,7 @@ def lendBB (c : DataNU) (L : GooseLocalGS GF) (g : DataGB) (R : Roots) : Option 
 `(γk, γl, γh)`** (the registry `g.γS`'s): its invariant at the generation's removal facts `rmTB γf WLb` (ledger
 d5730d0312c: the live removal law, a saved index whose file is gone having the floor and the WAL's bound, a held image
 protected only above the floor by `bornFloor`; or a live install's take) with the
-crash token `γk` in the `run` arm. Code holds the prefix end in `snapDirInvH`. -/
+crash token `γk` in the `run` arm. Code holds the prefix end in `snapDirInvL`. -/
 def dirHB (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF) (L : GooseLocalGS GF) (γf : GName)
     (WLb : Nat → IProp GF) (x : GName × GName × GName) : IProp GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩

@@ -47,7 +47,7 @@ structure RestartHypsPreH
   dSnapDir : ∀ (ρw : GName) (γA : ApplyNames) (γd γf : GName) (γB : backend.BNames) (i : Fs.Ino) (D : backend.Data),
     QdAt ρw γA γd γf γB i D ⊢ QdAt ρw γA γd γf γB i D ∗
       ∃ γs : GName, ⌜γ.snapLoc id = some γs⌝ ∗
-        snapDirInvH (config.snapDirOf cfg.DataDir') γs (srvImageM γ) (DM.Rm γd γf)
+        snapDirInvL (config.snapDirOf cfg.DataDir') γs (srvImageM γ) (DM.Rm γd γf)
 
 /-- `RestartHypsPreH` with predicates of the errors: `E` of those the walk wraps, `Er` of those it returns (p2-su-err). -/
 structure RestartHypsPreHErr (E Er : GoInterface → IProp GF)
@@ -68,7 +68,7 @@ structure RestartHypsPreHErr (E Er : GoInterface → IProp GF)
   dSnapDir : ∀ (ρw : GName) (γA : ApplyNames) (γd γf : GName) (γB : backend.BNames) (i : Fs.Ino) (D : backend.Data),
     QdAt ρw γA γd γf γB i D ⊢ QdAt ρw γA γd γf γB i D ∗
       ∃ γs : GName, ⌜γ.snapLoc id = some γs⌝ ∗
-        snapDirInvH (config.snapDirOf cfg.DataDir') γs (srvImageM γ) (DM.Rm γd γf)
+        snapDirInvL (config.snapDirOf cfg.DataDir') γs (srvImageM γ) (DM.Rm γd γf)
 
 theorem RestartHypsPreH.toErr {R : ImgR GF} {W : RestartWI GF} {DM : RestartDM GF}
     {WOc : GName → bootstrappedWAL → Robust.WalAbs → RaftState → IProp GF} {CU : Robust.WalAbs → w64 → Prop}

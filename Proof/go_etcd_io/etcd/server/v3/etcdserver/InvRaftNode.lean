@@ -57,6 +57,7 @@ public import Proof.go_etcd_io.raft.v3.MemstorageApi
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.WalApi
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvWalCrash
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.real.WalCommitLb
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.Net
 
 @[expose] public section
 
@@ -212,6 +213,114 @@ structure RNEnv (GF : BundledGFunctors) where
   `rnDurInvK`'s live body, and the stop neither takes the claim `token ν.stop` (`rnStopTok`) nor returns them
   (`rnStopImage`). `false`: the stop takes them out, for the stopped member's image. -/
   keep : Bool
+  /-- (2026-12-28) What the transport's `Stop` gives back (for the server, the share of the snapshot directory its
+  snapshot receives wrote with, `rnSnapShrOf`: `Stop` waits for them): the loop's `onStop`, which stops the transport,
+  escrows it for `raftNode.stop`'s caller (`rnDoneEsc`). -/
+  SB : IProp GF
+
+/-- **The share of member `id`'s open snapshot directory** that the apply thread (`ReleaseSnapDBs`) and the transport's
+snapshot receives (`SaveDBFrom`) each hold while the server runs (2026-12-28; `snapDirAll_split`), at the cluster's name
+for the directory. -/
+def rnSnapShrOf (γ : SrvRaft) (id : w64) : IProp GF :=
+  iprop(∃ γd : GName, ⌜γ.snapLoc id = some γd⌝ ∗ snapDirShr γd (1 : Qp).half.half.half)
+
+/-- **Member `id`'s snapshot directory, for `Release`** (persistent; 2026-12-28): the handle at `γd`, the member's by raft's
+names, so that the apply thread's share (`rnSnapShrOf`) is one of this directory. -/
+def rnSnapInv (γ : SrvRaft) (id : w64) (sd : GoString) (γd : GName) (img : w64 → backend.Data → IProp GF)
+    (Rm : w64 → IProp GF) : IProp GF :=
+  iprop(⌜γ.snapLoc id = some γd⌝ ∗ snapDirInvH sd γd img Rm)
+
+instance rnSnapInv_persistent (γ : SrvRaft) (id : w64) (sd : GoString) (γd : GName)
+    (img : w64 → backend.Data → IProp GF) (Rm : w64 → IProp GF) :
+    Persistent (rnSnapInv (GF := GF) γ id sd γd img Rm) := by
+  unfold rnSnapInv; infer_instance
+
+/-- **`Release` with the apply thread's share of the directory** (`walRelease_spec`, the share lent to
+`Snapshotter.ReleaseSnapDBs` and given back). -/
+theorem rnRelease_spec (st : GoInterface) (h : WalH GF) (ss : Loc) (si : GoInterfaceOk)
+    (hst : st = GoInterface.ok si) (q : Qp) (sn mp : Loc) (dq dq' : DFrac) (md : SnapshotMetadataM)
+    (γ : SrvRaft) (id : w64)
+    (sd : GoString) (γd : GName) (img : w64 → backend.Data → IProp GF) (Rm : w64 → IProp GF) (i : Nat)
+    (m : SnapshotMetadataM) (Q : IProp GF) (hm : m.Index' = md.Index') :
+    isWalStorage st h ss ⊢
+      {{ storage.walOpen h q ∗ (walStorRd st h ∗ rnSnapShrOf γ id) ∗
+          sn.[go_etcd_io.raft.v3.raftpb.Snapshot, go!"Metadata"] ↦{dq} mp ∗ smOpt mp dq' md ∗
+          snap.isSnapshotter ss sd ∗ rnSnapInv γ id sd γd img Rm ∗
+          □ (∀ j : w64, ⌜uint.Z j < uint.Z md.Index'⌝ -∗ Rm j) ∗
+          walSnapRec h i m ∗
+          (notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗
+            AU <{ ∃∃ (Hs : WalHist) (s : Bool), walHistH h Hs s }> @ WalFs.walAuMask, ∅
+              <{ walHistH h Hs s, COMM notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ Q }>) }}
+        (App (Val #(methods si.ty go!"Release" si.v)) (Val #sn))
+      {{ (err : GoInterface), RET #err; storage.walOpen h q ∗ (walStorRd st h ∗ rnSnapShrOf γ id) ∗
+          sn.[go_etcd_io.raft.v3.raftpb.Snapshot, go!"Metadata"] ↦{dq} mp ∗ smOpt mp dq' md ∗ Q ∗
+          ⌜err = GoInterface.nil ∨ ¬ snap.dirReadOk ss⌝ }} := by
+  unfold rnSnapInv
+  iintro #Hws !> %Φ ⟨Hwo, ⟨Hrd, Hsh⟩, Hsn, Hsm, #Hss, ⟨%hloc, #Hinv⟩, #Hrm, Hrec, Hau⟩ HΦ
+  iunfold rnSnapShrOf at Hsh
+  icases Hsh with ⟨%γd', %hloc', Hsh⟩
+  obtain rfl : γd = γd' := by rw [hloc] at hloc'; exact Option.some.inj hloc'
+  iapply (wp_ncfupd _ _ rfl)
+  unfold ncfupd
+  iintro Hnc
+  imod snapDirShr_open sd γd img Rm _ ⊤ (fun _ _ => CoPset.mem_full) $$ Hinv Hsh Hnc with ⟨Hnc, %γh, #HG, Hsh⟩
+  imodintro
+  iframe Hnc
+  ihave #HR := walRelease_spec st h ss si hst q sn mp dq dq' md sd γd γh _ img Rm i m Q hm $$ Hws
+  wp_apply HR $$ [Hwo Hrd Hsn Hsm Hsh Hrec Hau] as %err ⟨Hwo, Hrd, Hsn, Hsm, HQ, Hsh, %he⟩
+  · iframe Hwo Hrd Hsn Hsm Hss HG Hsh Hrm Hrec Hau
+  iapply HΦ
+  iframe Hwo Hrd Hsn Hsm HQ
+  isplitl [Hsh]
+  · iunfold rnSnapShrOf
+    iexists γd
+    isplitr
+    · ipureintro; exact hloc
+    iapply snapDirShr_intro sd γd γh img Rm
+    iframe HG Hsh
+  ipureintro; exact he
+
+/-- **What a server that may be restarted in its process keeps of member `id`'s snapshot directory `sd` for its stop**
+(exclusive; 2026-12-28): the defragmentation's temporary names (`snap.defragTmpOwn`) and the tracked share, with which
+the shares of the apply thread and the transport are all of them (`srvSnapSlot_join`). -/
+def srvSnapSlot (γ : SrvRaft) (id : w64) (sd : GoString) : IProp GF :=
+  iprop(snap.defragTmpOwn sd ∗ ∃ γd : GName, ⌜γ.snapLoc id = some γd⌝ ∗ snapDirTrkD γd (1 : Qp).half.half)
+
+/-- **The open directory's shares, handed to a server's parts.** -/
+theorem srvSnapSlot_split (γ : SrvRaft) (id : w64) (sd : GoString) (γd : GName) (h : γ.snapLoc id = some γd) :
+    snap.defragTmpOwn sd ∗ snapDirAll (GF := GF) γd ⊢
+      srvSnapSlot γ id sd ∗ rnSnapShrOf γ id ∗ snapDirShr γd (1 : Qp).half.half.half := by
+  unfold srvSnapSlot rnSnapShrOf
+  iintro ⟨Hd, Ha⟩
+  icases snapDirAll_split γd $$ Ha with ⟨Ht, H1, H2⟩
+  isplitl [Hd Ht]
+  · iframe Hd; iexists γd; iframe Ht; ipureintro; exact h
+  isplitl [H1]
+  · iexists γd; iframe H1; ipureintro; exact h
+  · iexact H2
+
+/-- **The stopped server's parts, together again.** -/
+theorem srvSnapSlot_join (γ : SrvRaft) (id : w64) (sd : GoString) (γd : GName) (h : γ.snapLoc id = some γd)
+    (E : CoPset) (hE : (↑snapDirN : CoPset) ⊆ E) :
+    ⊢ srvSnapSlot (GF := GF) γ id sd -∗ rnSnapShrOf γ id -∗ rnSnapShrOf γ id -∗
+      |NC={E}=> snap.defragTmpOwn sd ∗ snapDirAll γd := by
+  unfold srvSnapSlot rnSnapShrOf
+  iintro ⟨Hd, %γ1, %h1, Ht⟩ ⟨%γ2, %h2, H1⟩ ⟨%γ3, %h3, H2⟩ Hnc
+  obtain rfl : γd = γ1 := by rw [h] at h1; exact Option.some.inj h1
+  obtain rfl : γd = γ2 := by rw [h] at h2; exact Option.some.inj h2
+  obtain rfl : γd = γ3 := by rw [h] at h3; exact Option.some.inj h3
+  imod snapDirAll_join γd E hE $$ Ht H1 H2 Hnc with ⟨Hnc, Ha⟩
+  imodintro
+  iframe Hnc Hd Ha
+
+/-- A share of a directory kept open for good is one (`snapDirKeptD`: a server started after a crash). -/
+theorem rnSnapShrOf_kept (γ : SrvRaft) (id : w64) (γd : GName) (h : γ.snapLoc id = some γd) :
+    snapDirKeptD (GF := GF) γd ⊢ rnSnapShrOf γ id := by
+  unfold rnSnapShrOf
+  iintro H; iexists γd
+  isplitr
+  · ipureintro; exact h
+  iapply snapDirKeptD_shr $$ H
 
 /-- A message the node handed out, as the wrapper reads and forwards it: its destination and
 type read-only, and `E.M m`. (2026-10-19, D21 stage M1: owned, no longer persistent, so that
@@ -807,7 +916,9 @@ server (`srvRaftLogInv`); a message the node handed out (read-only, sent by it, 
 is one `E.M` admits; `E.C` of a committed log prefix whose next index fits, and back, the committed
 log and the indices of what `E.C` holds; `E.RQ` the server's read registration. -/
 def rnEnvOk (E : RNEnv GF) (γ : RNNames GF) : IProp GF :=
-  iprop(⌜E.T = iprop(True)⌝ ∗
+  iprop(⌜E.T = iprop(True) ∧
+      -- (2026-12-28) the transport's `Stop` gives back its share of this member's snapshot directory
+      E.SB = rnSnapShrOf γ.node γ.id⌝ ∗
     ⌜E.γr.raft.raft = γ.node ∧ E.γr.raft.pre = γ.pre ∧
       uint.Z E.γr.raft.ai0 = γ.pre.length⌝ ∗
     ⌜γ.node.rule = srvRule E.γr.kv.c0 γ.node.boot⌝ ∗
@@ -833,6 +944,14 @@ theorem rnEnvOk_logInv (E : RNEnv GF) (γ : RNNames GF) :
   icases H with ⟨-, %Hn, -, #HRL, -⟩
   iframe HRL
   ipureintro; exact Hn.1
+
+/-- **What the environment's transport gives back at its `Stop`** (2026-12-28). -/
+theorem rnEnvOk_SB (E : RNEnv GF) (γ : RNNames GF) :
+    rnEnvOk (GF := GF) E γ ⊢ ⌜E.SB = rnSnapShrOf γ.node γ.id⌝ := by
+  iintro #H
+  iunfold rnEnvOk at H
+  icases H with ⟨%HT, -⟩
+  ipureintro; exact HT.2
 
 /-- **The run's premise on raft's `Ready`s** (pure, D19b stage 5): the time-receipt bound past
 the bootstrap log. (2026-10-27: the node API bounds a `Ready`'s indices itself, `readyRest`; kept
@@ -1912,7 +2031,9 @@ def rnWalTokA (γ : RNNames GF) (r : Loc) (q : Qp)
     (Own : w64 → IProp GF := fun _ => iprop(True))
     (Cb : Nat → IProp GF := fun _ => iprop(True)) (Hn : IProp GF := iprop(True)) : IProp GF :=
   iprop(∃ st : GoInterface, rnStorageAddr r ↦□ st ∗ storage.walOpen γ.wal.h q ∗
-    token γ.wal.app ∗ rnDurInvK γ.node γ.id γ.walK γ.wal.h ∗ walStorRd st γ.wal.h ∗
+    token γ.wal.app ∗ rnDurInvK γ.node γ.id γ.walK γ.wal.h ∗
+    -- (2026-12-28) with the apply thread's share of the snapshot directory, for `Release`'s `ReleaseSnapDBs`
+    (walStorRd st γ.wal.h ∗ rnSnapShrOf γ.node γ.id) ∗
     isWalStorage st γ.wal.h γ.ss ∗
     -- The synced local snapshot at the mode's index supplies the node's
     -- own evidence. The apply thread converts it to WAL durability.
@@ -1977,14 +2098,14 @@ theorem rnWalTokLM_split (K : Bool) (γ : RNNames GF) (r : Loc) :
   · simp only [rnWalTokLM, cond_true]; exact emp_sep.2
 
 /-- **The transport `tr`** (`rafthttp.Transporter`): `Send` takes the slice of messages, each one
-raft may send, borrowing `E.S` (2026-10-24); `Stop` returns, taking `E.ST` (D43 M5c). -/
+raft may send, borrowing `E.S` (2026-10-24); `Stop` returns, taking `E.ST` (D43 M5c) and giving back `E.SB`. -/
 def isRNTransport (E : RNEnv GF) (tr : GoInterface) : IProp GF :=
   iprop(∃ ti : GoInterfaceOk, ⌜tr = GoInterface.ok ti⌝ ∗
     □ (∀ (sl : GoSlice) (msL : List Loc),
       {{ sl ↦* msL ∗ ([∗list] m ∈ msL, rnMsgOk E m) ∗ E.S }}
         (App (Val #(methods ti.ty go!"Send" ti.v)) (Val #sl))
       {{ RET #(); E.S }}) ∗
-    □ ({{ E.ST }} (App (Val #(methods ti.ty go!"Stop" ti.v)) (Val #())) {{ RET #(); True }}))
+    □ ({{ E.ST }} (App (Val #(methods ti.ty go!"Stop" ti.v)) (Val #())) {{ RET #(); E.SB }}))
 
 instance isRNTransport_persistent (E : RNEnv GF) (tr : GoInterface) :
     Persistent (isRNTransport E tr) := by
@@ -2687,11 +2808,12 @@ def rnStopImage (keep : Bool) (γ : RNNames GF) : IProp GF :=
 
 /-- **`done`'s close announces the stop's escrow** (persistent, R2b-3b; until then `True`): the stop
 image, or the claim (`rnStopClaim`) once its holder took the image. `onStop` allocates it with the
-image as it closes `done`. -/
-def rnDoneEsc (keep : Bool) (γ : RNNames GF) : IProp GF :=
-  inv rnStopN iprop(rnStopImage keep γ ∨ token γ.sc)
+image as it closes `done`. With what the transport's `Stop` gave back (`RNEnv.SB`). -/
+def rnDoneEsc (keep : Bool) (SB : IProp GF) (γ : RNNames GF) : IProp GF :=
+  inv rnStopN iprop(rnStopImage keep γ ∗ SB ∨ token γ.sc)
 
-instance rnDoneEsc_persistent (keep : Bool) (γ : RNNames GF) : Persistent (rnDoneEsc (GF := GF) keep γ) := by
+instance rnDoneEsc_persistent (keep : Bool) (SB : IProp GF) (γ : RNNames GF) :
+    Persistent (rnDoneEsc (GF := GF) keep SB γ) := by
   unfold rnDoneEsc; infer_instance
 
 /-- **The claim on the raft loop's stop escrow** (R2b-3b; until then an opaque draft): `newRaftNode`
@@ -2741,7 +2863,7 @@ def isRaftNode (E : RNEnv GF) (γ : RNNames GF) (r : Loc) : IProp GF :=
     "#Hstc" ∷ rnStoppedAddr r ↦□ stc ∗ "#Hstci" ∷ rnStopBag E γ stc ∗
     "#Hdnc" ∷ rnDoneAddr r ↦□ dnc ∗
     -- (2026-11-03, R2b-3b) its close announces the stop's escrow (until then `True`)
-    "#Hdnci" ∷ ownBroadcastChan dnc γ.done (rnDoneEsc E.keep γ) .Unknown ∗
+    "#Hdnci" ∷ ownBroadcastChan dnc γ.done (rnDoneEsc E.keep E.SB γ) .Unknown ∗
     -- (srvloops2, 2026-11-21) the node is raft's (`rnNodeIface`), and `tickMu`'s pool of reader slots
     "%Hnif" ∷ ⌜n = interface.mkOk (go.GoType.PointerType go_etcd_io.raft.v3.node.ty) #γ.nl.loc⌝ ∗
     "#Htp" ∷ rnTickPool r mu)
@@ -2763,7 +2885,7 @@ instance isRaftNode_persistent (E : RNEnv GF) (γ : RNNames GF) (r : Loc) :
 /-- The right to close `done` (the loop's: its deferred `onStop`). -/
 def rnDoneTok (E : RNEnv GF) (γ : RNNames GF) (r : Loc) : IProp GF :=
   iprop(∃ (dnc : GoChan) (st : GoInterface), rnDoneAddr r ↦□ dnc ∗ rnStorageAddr r ↦□ st ∗
-    ownBroadcastChan dnc γ.done (rnDoneEsc E.keep γ) .Pending)
+    ownBroadcastChan dnc γ.done (rnDoneEsc E.keep E.SB γ) .Pending)
 
 /-- The worker takes the bootstrapped replay terms out of the config before its first Ready. -/
 def rnWorkerStartTok (E : RNEnv GF) (γ : RNNames GF) (r : Loc) : IProp GF :=
@@ -2776,7 +2898,7 @@ the claim and the apply side's token at the log `A` it was handed, the image the
 handed log `A` (the producer's and the consumer's tokens agree, `applyc` being synchronous,
 `sspsc_sync`: every payload sent was received). -/
 theorem rn_esc_takeI (E : RNEnv GF) (γ : RNNames GF) (c : Loc) (A : List EntryModel) :
-    ⊢ isRNApplyc E γ c -∗ rnDoneEsc false γ -∗ rnStopClaim γ -∗ rnApplyTok γ A -∗ £ 1 -∗ £ 1 ={⊤}=∗
+    ⊢ isRNApplyc E γ c -∗ rnDoneEsc false E.SB γ -∗ rnStopClaim γ -∗ rnApplyTok γ A -∗ £ 1 -∗ £ 1 ={⊤}=∗ E.SB ∗
       (∃ x, nodeVacantA γ.node.cl γ.id x) ∗ ∃ (S : RaftState) (σ : StorContents),
         raftState γ.node.cl γ.id S ∗ rnWalClosedW γ σ ∗
         ⌜StorageHoldsHF S σ ∧ (γ.pre ++ A).length ≤ σ.commit ∧ γ.a0.length ≤ σ.commit⌝ ∗
@@ -2787,7 +2909,7 @@ theorem rn_esc_takeI (E : RNEnv GF) (γ : RNNames GF) (c : Loc) (A : List EntryM
   iunfold rnDoneEsc at Hesc
   iinv Hesc with Hi Hclose
   imod lc_fupd_elim_later (E := ⊤ \ ↑rnStopN) $$ Hlc1 Hi with Hi
-  icases Hi with (Himg | Htok)
+  icases Hi with (⟨Himg, HSB⟩ | Htok)
   rotate_left
   · iexfalso; iapply token_exclusive $$ Hsc Htok
   imod Hclose $$ [Hsc] with -
@@ -2803,21 +2925,21 @@ theorem rn_esc_takeI (E : RNEnv GF) (γ : RNNames GF) (c : Loc) (A : List EntryM
   ihave %HLA := mono_list_idx_agree γ.cum sent.length L A $$ Hidx HidxA
   subst HLA
   imodintro
-  iframe Hvac
+  iframe HSB Hvac
   iexists S, σ
   iframe HrS Hcl Hbi Hσc Hl'
   ipureintro; exact Hord
 
 /-- (#102 item 6, 2026-12-22) **The stop's caller takes the vacancy out of `done`'s escrow, at the mode `keep`**
 (`rn_esc_take`'s, at `true`): all the image holds there. -/
-theorem rn_esc_takeK (γ : RNNames GF) :
-    ⊢ rnDoneEsc (GF := GF) true γ -∗ rnStopClaim γ -∗ £ 1 ={⊤}=∗ ∃ x, nodeVacantA γ.node.cl γ.id x := by
+theorem rn_esc_takeK (SB : IProp GF) (γ : RNNames GF) :
+    ⊢ rnDoneEsc (GF := GF) true SB γ -∗ rnStopClaim γ -∗ £ 1 ={⊤}=∗ SB ∗ ∃ x, nodeVacantA γ.node.cl γ.id x := by
   iintro #Hesc Hsc Hlc1
   iunfold rnStopClaim at Hsc
   iunfold rnDoneEsc at Hesc
   iinv Hesc with Hi Hclose
   imod lc_fupd_elim_later (E := ⊤ \ ↑rnStopN) $$ Hlc1 Hi with Hi
-  icases Hi with (Himg | Htok)
+  icases Hi with (⟨Himg, HSB⟩ | Htok)
   rotate_left
   · iexfalso; iapply token_exclusive $$ Hsc Htok
   imod Hclose $$ [Hsc] with -
@@ -2825,12 +2947,12 @@ theorem rn_esc_takeK (γ : RNNames GF) :
   iunfold rnStopImage at Himg
   icases Himg with ⟨Hvac, -⟩
   imodintro
-  iexact Hvac
+  iframe HSB Hvac
 
 /-- **The stop's caller takes the image out of `done`'s escrow, at the environment's mode** (`rn_esc_takeI`,
 `rn_esc_takeK`): `raftNode.stop`'s. -/
 theorem rn_esc_take (E : RNEnv GF) (γ : RNNames GF) (c : Loc) (A : List EntryModel) :
-    ⊢ isRNApplyc E γ c -∗ rnDoneEsc E.keep γ -∗ rnStopClaim γ -∗ rnApplyTok γ A -∗ £ 1 -∗ £ 1 ={⊤}=∗
+    ⊢ isRNApplyc E γ c -∗ rnDoneEsc E.keep E.SB γ -∗ rnStopClaim γ -∗ rnApplyTok γ A -∗ £ 1 -∗ £ 1 ={⊤}=∗ E.SB ∗
       (∃ x, nodeVacantA γ.node.cl γ.id x) ∗ bif E.keep then emp else iprop(∃ (S : RaftState) (σ : StorContents),
         raftState γ.node.cl γ.id S ∗ rnWalClosedW γ σ ∗
         ⌜StorageHoldsHF S σ ∧ (γ.pre ++ A).length ≤ σ.commit ∧ γ.a0.length ≤ σ.commit⌝ ∗
@@ -2843,9 +2965,9 @@ theorem rn_esc_take (E : RNEnv GF) (γ : RNNames GF) (c : Loc) (A : List EntryMo
   | true =>
     simp only [cond_true]
     iintro - #Hesc Hsc - Hlc1 -
-    imod rn_esc_takeK γ $$ Hesc Hsc Hlc1 with Hvac
+    imod rn_esc_takeK E.SB γ $$ Hesc Hsc Hlc1 with ⟨HSB, Hvac⟩
     imodintro
-    iframe Hvac
+    iframe HSB Hvac
 
 end defs
 

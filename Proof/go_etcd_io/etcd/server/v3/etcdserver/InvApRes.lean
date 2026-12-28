@@ -610,6 +610,10 @@ variable [sem : go.Semantics]
 variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 variable {lw : GName} {Ch : apply.KChan GF} {γA : ApplyNames} {γr0 : SrvRaft}
 
+/-- **What a transport's `Stop` gives back of its member's snapshot directory** (2026-12-28): the share its snapshot
+receives write with. -/
+def srvTrBack (c : TrN GF) : IProp GF := snapDirShr c.γd (1 : Qp).half.half.half
+
 /-- **The cluster and the transport, as `applyConfChange` writes them** (see the file header),
 the transport `t` with the member `lid` and the peers' ids `rs`. -/
 def ccMembRes (γs : ServerRaftNames) (cl t : Loc) (lid : w64) (rs : trIds) (k0 : Nat) (A : List EntryModel)
@@ -624,7 +628,9 @@ def ccMembRes (γs : ServerRaftNames) (cl t : Loc) (lid : w64) (rs : trIds) (k0 
   -- pure `membersDirOk` (until then the persistent `srvMembersDir`, false once the members change); (2026-12-12,
   -- ledger `d8152dcf9a`) the directory's ids the members' only once the applied log `A` holds the boot log
   iprop(membership.isRaftCluster cl ∗ ∃ (γn : NetNames GF) (c : TrN GF) (ps : List w64),
-      ⌜c.lid = lid⌝ ∗ trLive γn t c rs ∗ ⌜membersDirOk mem ps γn.dir⌝ ∗ ⌜ccDirOk γs k0 A γn.dir ps⌝)
+      ⌜c.lid = lid ∧ γs.raft.snapLoc lid = some c.γd⌝ ∗
+      -- (2026-12-28) with what its `Stop` gives back
+      (trLive γn t c rs ∗ srvTrBack c) ∗ ⌜membersDirOk mem ps γn.dir⌝ ∗ ⌜ccDirOk γs k0 A γn.dir ps⌝)
 
 /-- **The local member a voter** (persistent; 2026-10-30, the repair, T1d: D3's static membership
 needs no positional policy, the server's conf entries being the boot log's `ccPolOk`; until then,
@@ -658,10 +664,15 @@ raft environment's `ST`, `srvErM`): the transport in `s`'s raft wrapper, live (`
 `Transport.Stop_live` takes), at any names. The apply thread holds it (`srvApRes`'s `ccMembRes`)
 and hands it to `raftNode.stop` at the shutdown (`srvApRes_trStop`); `NewServer` proves the
 transport's `Stop` from it (`netTransport_srvTrStop`). Until then the environment's `ST` was
-`False` (D43 M5e: "asked of no one", the shutdown not yet reached). -/
-def srvTrStop (s : Loc) : IProp GF :=
+`False` (D43 M5e: "asked of no one", the shutdown not yet reached). (2026-12-28) `γd`: the snapshot directory its
+snapshot receives write, whose share the `Stop` gives back. -/
+def srvTrStopAt (s : Loc) (γd : GName) : IProp GF :=
   iprop(∃ (t : Loc) (γn : NetNames GF) (c : TrN GF) (rs : trIds),
-    srvTransportAddr s ↦□ srvTrIface t ∗ trLive γn t c rs)
+    srvTransportAddr s ↦□ srvTrIface t ∗ (trLive γn t c rs ∗ srvTrBack c) ∗ ⌜c.γd = γd⌝)
+
+/-- (2026-12-28) `srvTrStopAt` at the snapshot directory of the server's own member, in the cluster `γ`. -/
+def srvTrStop (γ : SrvRaft) (s : Loc) : IProp GF :=
+  iprop(∃ (lid : w64) (γd : GName), srvMemberIDAddr s ↦□ lid ∗ ⌜γ.snapLoc lid = some γd⌝ ∗ srvTrStopAt s γd)
 
 end defs
 
@@ -676,15 +687,20 @@ variable {lw : GName} {Ch : apply.KChan GF} {γA : ApplyNames} {γr0 : SrvRaft}
 /-- (R2b-3d stage 5c) **The transport's stop right, from the apply thread's resources** (at the
 shutdown: the rest is dropped). -/
 theorem srvApRes_trStop (s : Loc) (γr : ReadNames) {k0 : Nat} (A : List EntryModel) :
-    srvApRes (GF := GF) s γr k0 A ⊢ srvTrStop s := by
+    srvApRes (GF := GF) s γr k0 A ⊢ srvTrStop γr.raft.raft s := by
   unfold srvApRes
-  iintro ⟨%bh, %ix, %lgh, %tl, %lid, %cl, %lgc, %cid, %prs, -, -, #H3, -, -, -, -, -,
+  iintro ⟨%bh, %ix, %lgh, %tl, %lid, %cl, %lgc, %cid, %prs, -, -, #H3, #H4, -, -, -, -,
     Hmr, -, -⟩
   unfold ccMembRes
-  icases Hmr with ⟨-, %γn, %c, %ps, -, Hl, -⟩
-  unfold srvTrStop
+  icases Hmr with ⟨-, %γn, %c, %ps, %hc, Hl, -⟩
+  unfold srvTrStop srvTrStopAt
+  iexists lid, c.γd
+  iframe H4
+  isplitr
+  · ipureintro; exact hc.2
   iexists tl, γn, c, prs
   iframe H3 Hl
+  ipureintro; rfl
 
 /-- (2026-10-31, #11) **At most `2^20` voters** (`srvMemOk`'s bound; raft-entsize [r3c],
 2026-11-09: until then fewer than `2^61`), the resource kept. -/

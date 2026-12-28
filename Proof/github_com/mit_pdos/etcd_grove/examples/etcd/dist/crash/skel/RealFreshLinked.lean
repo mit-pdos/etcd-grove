@@ -85,7 +85,7 @@ theorem dataClB : dataCl.law (member c d bl i a) (memberClD c d bl).γ.cl := fun
 /-- I-S, I-W (ledger "the fresh core starts raft at the seam's snapshot hook"; member-start lead 26, #92 7667720521).
 **The received-snapshot row at the member's first start** (`ImgR.freshRecv.spec`): `recv_row` at the member's data
 names, image and lower bound, over the born store's opened handle `isDataStoreOB` (its floor agrees with the pin's,
-`bornPinD_agree`; its directory row is `snapDirInvB` through `snapDirInvH_bare`), at the seam's hook `Sd`, which is
+`bornPinD_agree`; its directory row is `snapDirInvB` through `snapDirInvL_bare`), at the seam's hook `Sd`, which is
 `srvSnapSd γsd γf` (`hsd`: `rfl` at `X04.seams`). -/
 theorem freshRecv
     (hsd : ∀ L γw γd γf, (a.seams L γw γd γf).Sd =
@@ -113,7 +113,7 @@ theorem freshRecv
       iframe Hpin' Hst Hdir
       ipureintro; exact hg
     iexact HO2
-  ihave #Hdir' := snapDirInvH_bare _ _ _ _ $$ Hdir
+  ihave #Hdir' := snapDirInvL_bare _ _ _ _ $$ Hdir
   ihave #Hr := recv_row (memberDataNU c d bl i) (image c d bl) sameImage L g γds γf
     (seamLbStar c d i L γf) { c.γ with reg := r }
     (RHf (G := G) (member c d bl i a) L γw γp γst) ((member c d bl i a).WH L γw) ((member c d bl i a).U L γw)

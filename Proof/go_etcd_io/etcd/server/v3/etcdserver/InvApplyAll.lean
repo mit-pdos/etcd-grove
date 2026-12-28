@@ -106,7 +106,8 @@ def srvBemuReader (s : Loc) : IProp GF :=
 Ready batch the apply worker received. -/
 def srvMergeAttachment (s : Loc) (rd : ReadNames) (γ : RNNames GF) : IProp GF :=
   letI := srvStor (GF := GF) γ.node
-  iprop(∃ chan pin, rnMsgSnapCAddr (srvRAddr s) ↦□ chan ∗ isRNMsgSnapC γ chan ∗
+  -- (2026-12-28) the node's id the server's member id (whose snapshot directory `Release` removes from)
+  iprop(srvMemberIDAddr s ↦□ γ.id ∗ ∃ chan pin, rnMsgSnapCAddr (srvRAddr s) ↦□ chan ∗ isRNMsgSnapC γ chan ∗
     dghostVar pin DFrac.discard γ.nl.installs ∗ nodeTagPin γ.node.cl γ.nl
       (fun sv => iprop(snapshotValid γ.node.cl sv ∗ srvStoredOrigin γ.node.cl rd.cursor pin γ.snap0 sv)))
 
