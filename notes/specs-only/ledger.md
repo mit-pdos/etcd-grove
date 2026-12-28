@@ -68853,3 +68853,17 @@ The two production deployment statements are unchanged.
   `os.signal.Notify.implOkQuietSigs`, not applied while the decision is open), `daemon.SdNotify.spec` (its body allocates a `net.UnixAddr`, an axiomatized
   type of the `Net/` part's translation, whose typed points-to is `sorry`), `types.URLs.String.law`; and the premise `etcdmain.notifySocketUnset` (B6).
 - **Decision**: proposed; no axiom.
+
+### 2026-12-28: `PbMarshalFailOk` is false of `TxnRequest` and `TxnResponse`
+
+- **Spec**: `PbMarshalFailOk` (`Proof/google_golang_org/protobuf/proto/PbMarshalFailOk.lean`) at `pbTxnReqC`, `pbTxnRespC`, `pbReqOpC`, `pbRespOpC`:
+  marshalling a content that does not meet the instance's `marshals` returns an error.
+- **Defect**: these four instances' `marshals` holds the nesting depth protobuf-go's decoder accepts, and `Marshal` checks no depth. A transaction nested
+  10001 levels deep marshals without an error, and `Unmarshal` then refuses its bytes (`proto.UnmarshalOptions.RecursionLimit`, 10000 by default). So the
+  statement cannot be proved, and must not be assumed.
+- **Evidence**: `TestMessageDepthLimit` (`examples/pbschema`: protobuf-go decodes 10000 levels and refuses 10001, on a `raftpb.Message`; the limit is the
+  decoder's, for every type); the encoder has no depth argument (`google.golang.org/protobuf/internal/impl/encode.go`), nor
+  has pbgen's `PbModelAppend`.
+- **Change**: none to `PbMarshalFailOk`. A model of these types takes `CodecOk`'s other form: every message its senders hold marshals (`SendMarshalsW`),
+  with `PbExactOk` at `fun _ => True`, which is true of them.
+- **Decision**: recorded as asked by the coordinator (#102, 8147773453).

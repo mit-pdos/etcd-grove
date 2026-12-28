@@ -24,3 +24,16 @@ cells makes the pure conclusion a Lean fact at every location (`crossWorld`, pro
 the skill. Rule (SKILL.md, step 3, "A cross-world entailment"): check every entailment whose left side
 bare persistent cells satisfy and whose conclusion is a pure equation of an opaque function of a
 pointer.
+
+## 2026-12-28: "harmless because unprovable" that named no conjunct (`ProtoMsg.CodecOk`)
+
+`CodecOk` (what grpc's axioms take of a message model, in place of a registration) was a proposition over a type's
+`PbModel*` methods. pin-check reported 28 entries no class of the axioms pins, and the author called them harmless: a
+wrong instance would need a proof about the real methods. For 8 of the 28 (`PbModelSize`, `PbModelAppend`) that was
+false: every clause that says what these methods do has a premise on the instance's **own** `size` (`< 2 ^ 63`,
+`< 2 ^ 48`), so an instance that declares a content's size as `2 ^ 63` owes nothing there, and `Invoke`'s axiom then said
+that a call never returns `nil` (`notes/axiom-review/grpc-codecok-switch.md`, attack G;
+`Proof/github_com/mit_pdos/etcd_grove/examples/axiomcx/grpccodecok/LieExcluded.lean`, kept). Rule (SKILL.md, step 3): an
+argument that an unpinned entry is harmless because a wrong claim about it cannot be proved names, per method, the
+conjunct that fixes what the method does and that conjunct's premises, and says who chooses the values in the premises.
+A premise the prover chooses fixes nothing.
