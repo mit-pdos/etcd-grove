@@ -134,7 +134,7 @@ theorem srvCfgIs_serverCfg (c : server.Config) (ps : List server.Peer) (r : Pars
     (if e.BackendFreelistType' = go!"array" then go!"array" else go!"hashmap")
   have h2 := SrvCfgOpts.ofEmbed_ok c ps r (gateI fgp) e he
     (if e.BackendFreelistType' = go!"array" then go!"array" else go!"hashmap") hep
-  refine ⟨?_, ⟨h2.noDiscovery, h2.noTLS, h2.mode⟩, hf, hc⟩
+  refine ⟨?_, ⟨h2.noDiscovery, h2.noTLS, h2.mode, ⟨h2.noTLSN.1, h2.noTLSN.2.1, h2.noTLSN.2.2.1, rfl, h2.noTLSN.2.2.2.2⟩⟩, hf, hc⟩
   unfold embed.serverCfg
   rw [hret]
   exact congrArg (fun x : go_etcd_io.etcd.server.v3.config.ServerConfig =>

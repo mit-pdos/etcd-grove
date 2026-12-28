@@ -25,6 +25,7 @@ public import Proof.io.MultiWriterLinked
 public import Proof.time.ParseDurationTextLinked
 public import Proof.slices.CompactLinked
 public import Proof.runtime.ProcsLinked
+public import Proof.go_etcd_io.etcd.client.pkg.v3.transport.NewTimeoutTransport
 
 @[expose] public section
 
@@ -59,9 +60,8 @@ structure etcdmain.MainLaws (Ap : List _root_.Perennial.net.url.URL → IProp GF
   servePeers : embed.Etcd.servePeers.law (GF := GF) (hG := hG) Lp U V
   serveClients : embed.Etcd.serveClients.law (GF := GF) (hG := hG) (fun l => lisServe l (netAccepted la P Q)) V W
   afterStart : etcdmain.afterStart.law (GF := GF) (hG := hG) Ret
-  /- a trust-boundary spec that is not proved -/
-  /-- A readable error: the axiom `transport.NewTimeoutTransport.implOk` says only that it is not `nil`. -/
-  timeoutTransport : transport.NewTimeoutTransport.specReadable (GF := GF) (hG := hG)
+  -- (p2-mainlibs, 2026-12-28) `timeoutTransport`, `transport.NewTimeoutTransport.specReadable`: proved,
+  -- `transport.NewTimeoutTransport.wp_proofReadable` (the axiom `implOk`'s no-error conjunct at `transport.tlsNone`)
 
 end laws
 
@@ -187,7 +187,8 @@ theorem Stage1.etcdMain_linked (Addr : IProp etcdDistGF) [Persistent Addr]
       · rw [hv]
         exact peerURLOf_http cv.Client'
     have hret : (memberPick d).ret = cv.Retention' := by rw [hcv]; rfl
-    have hmemS := fun r0 : embed.CfgRefs => Stage1.memberStart_linked c d bl i Addr Hd hcret hb Henv hlx hprefix hs Hfips L hlaws.timeoutTransport
+    have hmemS := fun r0 : embed.CfgRefs => Stage1.memberStart_linked c d bl i Addr Hd hcret hb Henv hlx hprefix hs Hfips L
+      (transport.NewTimeoutTransport.wp_proofReadable (hG := ⟨G, atCtx L⟩))
       hL ht cv m hm hcv go!"" r0 lvl (memberPick d) rfl hret R qc D γb γm ds high hverify
     rw [← hl] at hmemS
     have hStartEtcd := embed.StartEtcd.wp_linked (GF := etcdDistGF) (hG := hG) Ap cv.Client' P Q Lp (errReadable (hG := hG))

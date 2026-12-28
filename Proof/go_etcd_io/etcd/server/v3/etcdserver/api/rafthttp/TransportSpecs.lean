@@ -31,6 +31,27 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.Assumptions]
 
+/-- `rafthttp.Transport.Start.specErrT` at `fun _ => True` is `specErr` (p2-mainlibs, 2026-12-28). -/
+theorem rafthttp.Transport.Start.specErr_of_specErrT (Er : GoInterface → IProp GF)
+    (h : rafthttp.Transport.Start.specErrT (fun _ => True) Er (GF := GF) (hG := hG)) :
+    rafthttp.Transport.Start.specErr Er (GF := GF) (hG := hG) := by
+  intro γn t tv R γd Rm sd uvs L
+  iintro %Φ ⟨#Hpkg, Ht, #Hlgz, %Hpre, #Huvs, #Hraft, #Hss, #Hdir, #Hnet, #Hlsi, Hlsf, #HssI, HRL⟩ HΦ
+  iapply (h γn t tv R γd Rm sd uvs L) $$ [Ht Hlsf HRL]
+  · iframe; iframe #; ipureintro; first | exact ⟨Hpre, trivial⟩ | exact Hpre
+  iexact HΦ
+
+/-- `rafthttp.Transport.Start.specErr` gives `specErrT` at any `T` (p2-mainlibs, 2026-12-28). -/
+theorem rafthttp.Transport.Start.specErrT_of_specErr (Er : GoInterface → IProp GF)
+    (T : go_etcd_io.etcd.client.pkg.v3.transport.TLSInfo → Prop)
+    (h : rafthttp.Transport.Start.specErr Er (GF := GF) (hG := hG)) :
+    rafthttp.Transport.Start.specErrT T Er (GF := GF) (hG := hG) := by
+  intro γn t tv R γd Rm sd uvs L
+  iintro %Φ ⟨#Hpkg, Ht, #Hlgz, %Hpre, %HT, #Huvs, #Hraft, #Hss, #Hdir, #Hnet, #Hlsi, Hlsf, #HssI, HRL⟩ HΦ
+  iapply (h γn t tv R γd Rm sd uvs L) $$ [Ht Hlsf HRL]
+  · iframe; iframe #; ipureintro; exact Hpre
+  iexact HΦ
+
 set_option maxRecDepth 8000 in
 /-- `rafthttp.Transport.Start_ok` for any predicate of the error (p2-su-err) and any premise `T` of the `TLSInfo`
 (p2-mainlibs, 2026-12-28). -/
@@ -47,8 +68,8 @@ theorem rafthttp.Transport.Start_okErr (Er : GoInterface → IProp GF) [hA : Err
     (hAS : rafthttp.Transport.ActiveSince.spec (GF := GF) (hG := hG))
     (hAP : rafthttp.Transport.ActivePeers.spec (GF := GF) (hG := hG)) :
     rafthttp.Transport.Start.specErrT T Er (GF := GF) (hG := hG) := by
-  intro γn t tv R γd Rm sd uvs L HT
-  wp_start_folded as ⟨Ht, #Hlgz, %Hpre, #Huvs, #Hraft, #Hss, #Hdir, #Hnet, #Hlsi, Hlsf, #HssI, HRL⟩
+  intro γn t tv R γd Rm sd uvs L
+  wp_start_folded as ⟨Ht, #Hlgz, %Hpre, %HT, #Huvs, #Hraft, #Hss, #Hdir, #Hnet, #Hlsi, Hlsf, #HssI, HRL⟩
   wp_apply (rafthttp.Transport.Start_fullErr Er T hNSRT hNRT hNewProber hEvery γn t tv R γd Rm sd uvs L HT)
     $$ [Ht Hlsf HRL] as %err Hres
   · iframe; iframe #; ipureintro; exact Hpre
@@ -85,9 +106,9 @@ theorem rafthttp.Transport.Start_ok
     (hAS : rafthttp.Transport.ActiveSince.spec (GF := GF) (hG := hG))
     (hAP : rafthttp.Transport.ActivePeers.spec (GF := GF) (hG := hG)) :
     rafthttp.Transport.Start.spec (GF := GF) (hG := hG) :=
-  fun γn t tv R γd Rm sd uvs L => rafthttp.Transport.Start_okErr errNe (fun _ => True)
+  rafthttp.Transport.Start.specErr_of_specErrT errNe (rafthttp.Transport.Start_okErr errNe (fun _ => True)
     (fun tls dt h _ => hNSRT tls dt h) (fun tls dt h _ => hNRT tls dt h) hNewProber hEvery hSend hPeerStop
-    hRemoteStop hSS hAS hAP γn t tv R γd Rm sd uvs L trivial
+    hRemoteStop hSS hAS hAP)
 
 theorem rafthttp.Transport.AddPeer_ok
     (hNewURLs : types.NewURLs.spec (GF := GF) (hG := hG))

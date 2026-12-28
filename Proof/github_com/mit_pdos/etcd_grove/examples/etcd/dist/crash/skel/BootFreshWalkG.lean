@@ -78,14 +78,15 @@ structure walkF.callees : Prop where
   hMeta : marshalWALMetadata.spec (GF := GF) (hG := hG)
   hID : membership.RaftCluster.ID.specFrac (GF := GF) (hG := hG)
 
-/-- `walkF.callees` with predicates of the errors: `E` of those the walk wraps, `Er` of those it returns (p2-su-err). -/
-structure walkF.calleesErr (E Er : GoInterface → IProp GF) : Prop where
+/-- `walkF.callees` with predicates of the errors: `E` of those the walk wraps, `Er` of those it returns (p2-su-err), and
+(p2-mainlibs, 2026-12-28) a premise `T` of the peer `TLSInfo` that `NewRoundTripper` takes. -/
+structure walkF.calleesErr (T : go_etcd_io.etcd.client.pkg.v3.transport.TLSInfo → Prop) (E Er : GoInterface → IProp GF) : Prop where
   hClus : bootstrapCluster.specFreshErr Er (GF := GF) (hG := hG)
   hRaft : bootstrapRaft.spec (GF := GF) (hG := hG)
   hMemberDir : config.ServerConfig.MemberDir.spec (GF := GF) (hG := hG)
   hWALDir : config.ServerConfig.WALDir.spec (GF := GF) (hG := hG)
   hPDT : config.ServerConfig.PeerDialTimeout.spec (GF := GF) (hG := hG)
-  hNRT : rafthttp.NewRoundTripper.specErr Er (GF := GF) (hG := hG)
+  hNRT : rafthttp.NewRoundTripper.specErrT T Er (GF := GF) (hG := hG)
   hBytes : go_humanize.Bytes.spec (GF := GF) (hG := hG)
   hWarn : zap.Logger.Warn.spec (GF := GF) (hG := hG)
   hErr : zap.Error.spec (GF := GF) (hG := hG)
@@ -98,13 +99,13 @@ structure walkF.calleesErr (E Er : GoInterface → IProp GF) : Prop where
   hID : membership.RaftCluster.ID.specFrac (GF := GF) (hG := hG)
 
 theorem walkF.callees.toErr (h : walkF.callees (GF := GF) (hG := hG)) :
-    walkF.calleesErr fmtErrorOk errNe (GF := GF) (hG := hG) where
+    walkF.calleesErr (fun _ => True) fmtErrorOk errNe (GF := GF) (hG := hG) where
   hClus := bootstrapCluster.spec_fresh h.hClus
   hRaft := h.hRaft
   hMemberDir := h.hMemberDir
   hWALDir := h.hWALDir
   hPDT := h.hPDT
-  hNRT := h.hNRT
+  hNRT := fun tls dt htls _ => h.hNRT tls dt htls
   hBytes := h.hBytes
   hWarn := h.hWarn
   hErr := h.hErr
@@ -120,8 +121,8 @@ theorem walkF.callees.toErr (h : walkF.callees (GF := GF) (hG := hG)) :
 /-- **The first start's walk, over what `bootstrapCluster(cfg, nil, prt)` does** (`hClusM`): `Pm` is what its success says of
 the initial cluster, `Rc` what it takes. With the initial cluster in the configuration `Pm` is `True`
 (`wp_proofFreshWalkErr`); without it (a nil map) `bootstrapCluster` only fails and `Pm` is `False` (`wp_proofFreshWalkNoMapErr`). -/
-theorem bootstrap.wp_proofFreshWalkGen (E Er : GoInterface → IProp GF) [hPE : ∀ e, Persistent (E e)] [hA : ErrAny Er] [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)]
-    (hC : walkF.calleesErr E Er (GF := GF) (hG := hG))
+theorem bootstrap.wp_proofFreshWalkGen (T : go_etcd_io.etcd.client.pkg.v3.transport.TLSInfo → Prop) (E Er : GoInterface → IProp GF) [hPE : ∀ e, Persistent (E e)] [hA : ErrAny Er] [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)]
+    (hC : walkF.calleesErr T E Er (GF := GF) (hG := hG))
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs) (γ : SrvRaft) (N : Nat)
     (Lk : TLink GF) (γr : ReadNames) (k0 : Nat) (Ir : backend.BNames → IProp GF)
     -- the member: K1's view, raft's mark, the names
@@ -155,7 +156,7 @@ theorem bootstrap.wp_proofFreshWalkGen (E Er : GoInterface → IProp GF) [hPE : 
           ⌜bc.nodeID' = bootGo.id cfg U ∧ bc.remotes' = slice.nil ∧ bootGo.membersOk cfg U⌝ ∗
           clusterBuilt bc.cl' U cfg }})
     (Hfits0 : Fs.DirFits cfg.DataDir')
-    (Hwd : cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir') :
+    (Hwd : cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir') (HT : T cfg.PeerTLSInfo') :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ threadTok ∗
         ⌜bootCfgOk cfg ∧ N + 7 + bootWB ≤ backend.wbInit ∧ storage.dbOpensOk ∧ storage.snapOpensOk⌝ ∗
         zapLoggerOk cfg.Logger' ∗
@@ -276,7 +277,7 @@ theorem bootstrap.wp_proofFreshWalkGen (E Er : GoInterface → IProp GF) [hPE : 
   -- `rafthttp.NewRoundTripper(cfg.PeerTLSInfo, cfg.PeerDialTimeout())`
   wp_apply (hC.hPDT cfg_ptr cfg.ElectionTicks' cfg.TickMs') as %dt -
   · iframe #
-  wp_apply (hC.hNRT _ _ Hcok.2.2.2.2.2.1) as %prt %perr Hprt
+  wp_apply (hC.hNRT _ _ Hcok.2.2.2.2.2.1 HT) as %prt %perr Hprt
   icases Hprt with (He0 | ⟨%Heq, #HprtOk⟩)
   · ihave %Hne := hA.ne _ $$ He0
     obtain ⟨pi, rfl⟩ : ∃ pi, perr = GoInterface.ok pi := by
@@ -596,8 +597,8 @@ theorem bootstrap.wp_proofFreshWalkGen (E Er : GoInterface → IProp GF) [hPE : 
 
 /-- `bootstrap.wp_proofFreshWalk` for any predicates of the errors: `E` of those it wraps, `Er` of those it returns
 (p2-su-err). -/
-theorem bootstrap.wp_proofFreshWalkErr (E Er : GoInterface → IProp GF) [hPE : ∀ e, Persistent (E e)] [hA : ErrAny Er] [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)]
-    (hC : walkF.calleesErr E Er (GF := GF) (hG := hG))
+theorem bootstrap.wp_proofFreshWalkErr (T : go_etcd_io.etcd.client.pkg.v3.transport.TLSInfo → Prop) (E Er : GoInterface → IProp GF) [hPE : ∀ e, Persistent (E e)] [hA : ErrAny Er] [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)]
+    (hC : walkF.calleesErr T E Er (GF := GF) (hG := hG))
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs) (γ : SrvRaft) (N : Nat)
     (Lk : TLink GF) (γr : ReadNames) (k0 : Nat) (Ir : backend.BNames → IProp GF)
     -- the member: K1's view, raft's mark, the names
@@ -621,7 +622,7 @@ theorem bootstrap.wp_proofFreshWalkErr (E Er : GoInterface → IProp GF) [hPE : 
     (HiOk : bootGo.initMapOk U cfg.InitialClusterToken') (Hvs : γ.vs = bootGo.ps U cfg.InitialClusterToken')
     (Hlog : ∃ bl : List LogEntry, BootLog (bootGo.ps U cfg.InitialClusterToken')
       (bootGo.ctxs U cfg.InitialClusterToken') bl ∧ γ.boot = LogEntry.toEntries bl 0)
-    (Hwd : cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir') :
+    (Hwd : cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir') (HT : T cfg.PeerTLSInfo') :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ threadTok ∗
         ⌜bootCfgOk cfg ∧ bootCfgFresh cfg U ∧ N + 7 + bootWB ≤ backend.wbInit ∧ storage.dbOpensOk ∧ storage.snapOpensOk⌝ ∗
         zapLoggerOk cfg.Logger' ∗
@@ -646,10 +647,10 @@ theorem bootstrap.wp_proofFreshWalkErr (E Er : GoInterface → IProp GF) [hPE : 
           snapAvailR γa 0) }} := by
   iintro %Φ ⟨#Hpkg, Htt, %Hp, #Hzlg, Hfg, Hev, #Hro, Hrauth, Htp, #Hnet, H⟩ HΦ
   obtain ⟨Hcok, Hfresh, HpR⟩ := Hp
-  iapply (bootstrap.wp_proofFreshWalkGen E Er hC cfg U γ N Lk γr k0 Ir K RH RU cl id γw γd γc γt γa d0 W D hEx hUn hDis hCr hBH hDWH hOH hRm hBB hSn hTD
+  iapply (bootstrap.wp_proofFreshWalkGen T E Er hC cfg U γ N Lk γr k0 Ir K RH RU cl id γw γd γc γt γa d0 W D hEx hUn hDis hCr hBH hDWH hOH hRm hBB hSn hTD
     hTM hFin hClose hSnL hem hdi hop hpi hwn hcert hmk hMW hMD hDcl
     True iprop(bootCfgRO cfg U ∗ ∃ H : http.HttpNet GF, bootNetOk H cfg U)
-    (fun _ => ⟨Hfresh, Hidr, Hune, HiOk, Hvs, Hlog⟩) ?_ Hfresh.2.2.2 Hwd) $$ [Htt Hfg Hev Hrauth Htp H]
+    (fun _ => ⟨Hfresh, Hidr, Hune, HiOk, Hvs, Hlog⟩) ?_ Hfresh.2.2.2 Hwd HT) $$ [Htt Hfg Hev Hrauth Htp H]
   · intro prt
     iintro %Φ' ⟨#Hp, #Hz, ⟨#Hr, ⟨%Hn, #Hn⟩⟩, #Ht⟩ HΦ'
     iapply (hC.hClus cfg U Hn prt Hfresh HU Hfips HiOk) $$ []
@@ -674,8 +675,8 @@ theorem bootstrap.wp_proofFreshWalkErr (E Er : GoInterface → IProp GF) [hPE : 
 
 /-- **The walk with no initial cluster** (a nil map, `embed.StartEtcd`'s for an initialized member): `bootstrap` fails, with an
 error `Er` holds of (or ends the process at a torn WAL). -/
-theorem bootstrap.wp_proofFreshWalkNoMapErr (E Er : GoInterface → IProp GF) [hPE : ∀ e, Persistent (E e)] [hA : ErrAny Er] [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)]
-    (hC : walkF.calleesErr E Er (GF := GF) (hG := hG))
+theorem bootstrap.wp_proofFreshWalkNoMapErr (T : go_etcd_io.etcd.client.pkg.v3.transport.TLSInfo → Prop) (E Er : GoInterface → IProp GF) [hPE : ∀ e, Persistent (E e)] [hA : ErrAny Er] [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)]
+    (hC : walkF.calleesErr T E Er (GF := GF) (hG := hG))
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft) (N : Nat)
     (Lk : TLink GF) (γr : ReadNames) (k0 : Nat) (Ir : backend.BNames → IProp GF)
     -- the member: K1's view, raft's mark, the names
@@ -695,7 +696,7 @@ theorem bootstrap.wp_proofFreshWalkNoMapErr (E Er : GoInterface → IProp GF) [h
     (hmk : IF_createMOk.law K) (hMW : (↑memberUN : CoPset) ⊆ W.M) (hMD : (↑memberUN : CoPset) ⊆ D.M) (hDcl : D.cl = γ.cl)
     (hClusN : bootstrapCluster.specNoMapErr Er (GF := GF) (hG := hG))
     (Hnew : cfg.NewCluster' = true) (Hmap : cfg.InitialPeerURLsMap' = null) (Hfits0 : Fs.DirFits cfg.DataDir')
-    (Hwd : cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir') :
+    (Hwd : cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir') (HT : T cfg.PeerTLSInfo') :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ threadTok ∗
         ⌜bootCfgOk cfg ∧ N + 7 + bootWB ≤ backend.wbInit ∧ storage.dbOpensOk ∧ storage.snapOpensOk⌝ ∗
         zapLoggerOk cfg.Logger' ∗
@@ -707,9 +708,9 @@ theorem bootstrap.wp_proofFreshWalkNoMapErr (E Er : GoInterface → IProp GF) [h
       (App (Val (@! bootstrap)) (Val #cfg))
     {{ (b : Loc) (err : GoInterface), RET (PairV #b #err); threadTok ∗ Er err }} := by
   iintro %Φ ⟨#Hpkg, Htt, %Hp, #Hzlg, Hfg, Hev, Hrauth, Htp, H⟩ HΦ
-  iapply (bootstrap.wp_proofFreshWalkGen E Er hC cfg ⟨[], [], ∅, fun _ => []⟩ γ N Lk γr k0 Ir K RH RU cl id γw γd γc γt γa d0 W D hEx hUn hDis hCr hBH hDWH hOH hRm hBB hSn hTD
+  iapply (bootstrap.wp_proofFreshWalkGen T E Er hC cfg ⟨[], [], ∅, fun _ => []⟩ γ N Lk γr k0 Ir K RH RU cl id γw γd γc γt γa d0 W D hEx hUn hDis hCr hBH hDWH hOH hRm hBB hSn hTD
     hTM hFin hClose hSnL hem hdi hop hpi hwn hcert hmk hMW hMD hDcl
-    False iprop(True) (fun h => h.elim) ?_ Hfits0 Hwd) $$ [Htt Hfg Hev Hrauth Htp H]
+    False iprop(True) (fun h => h.elim) ?_ Hfits0 Hwd HT) $$ [Htt Hfg Hev Hrauth Htp H]
   · intro prt
     iintro %Φ' ⟨#Hp, -, -, -⟩ HΦ'
     iapply (hClusN cfg prt Hnew Hmap) $$ Hp
@@ -774,7 +775,7 @@ theorem bootstrap.wp_proofFreshWalk [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe 
           walAbsU γw (1 : Qp).half
             (.made (walMetaEnc (bootGo.id cfg U) (bootGo.cid U cfg.InitialClusterToken')) [] 0) ∗
           snapAvailR γa 0) }} :=
-  bootstrap.wp_proofFreshWalkErr fmtErrorOk errNe hC.toErr cfg U γ N Lk γr k0 Ir K RH RU cl id γw γd γc γt γa d0 W D hEx hUn hDis hCr hBH hDWH hOH hRm hBB hSn hTD hTM hFin hClose hSnL hem hdi hop hpi hwn hcert hmk hMW hMD hDcl Hidr Hune HU Hfips HiOk Hvs Hlog Hwd
+  bootstrap.wp_proofFreshWalkErr (fun _ => True) fmtErrorOk errNe hC.toErr cfg U γ N Lk γr k0 Ir K RH RU cl id γw γd γc γt γa d0 W D hEx hUn hDis hCr hBH hDWH hOH hRm hBB hSn hTD hTM hFin hClose hSnL hem hdi hop hpi hwn hcert hmk hMW hMD hDcl Hidr Hune HU Hfips HiOk Hvs Hlog Hwd trivial
 
 end walk
 
@@ -823,9 +824,9 @@ structure walkF.hyps (R : ImgR GF) (L : GooseLocalGS GF) : Prop where
   wh : ∀ γw, (R.FW L).walHandedU γw = R.WH L γw
 
 /-- `walkF.hyps` with predicates of the errors: `E` of those the walk wraps, `Er` of those it returns (p2-su-err). -/
-structure walkF.hypsErr (E Er : GoInterface → IProp GF) (R : ImgR GF) (L : GooseLocalGS GF) : Prop where
+structure walkF.hypsErr (T : go_etcd_io.etcd.client.pkg.v3.transport.TLSInfo → Prop) (E Er : GoInterface → IProp GF) (R : ImgR GF) (L : GooseLocalGS GF) : Prop where
   callees : ∀ reg : GName,
-    letI : MemStorReg GF := ⟨reg⟩; walkF.calleesErr E Er (GF := GF) (hG := ⟨G, atCtx L⟩)
+    letI : MemStorReg GF := ⟨reg⟩; walkF.calleesErr T E Er (GF := GF) (hG := ⟨G, atCtx L⟩)
   ex : ∀ cfg, R.cfgOk cfg → walU.Exist.spec (hG := ⟨G, atCtx L⟩) (R.FW L) cfg
   un : ∀ cfg, R.cfgOk cfg → walU.Unsaved.spec (hG := ⟨G, atCtx L⟩) (R.FW L) cfg
   dis : ∀ cfg, R.cfgOk cfg → walU.Discard.specErr E (hG := ⟨G, atCtx L⟩) (R.FW L) cfg
@@ -872,19 +873,19 @@ theorem bootstrap.specFresh_holds (R : ImgR GF) (L : GooseLocalGS GF)
     Hidr Hune HU Hfips HiOk Hvs Hlog Hwd
 
 /-- `bootstrap.specFresh_holds` for any predicates of the errors (p2-su-err). -/
-theorem bootstrap.specFreshErr_holds (R : ImgR GF) (L : GooseLocalGS GF)
+theorem bootstrap.specFreshErr_holds (R : ImgR GF) (L : GooseLocalGS GF) (T : go_etcd_io.etcd.client.pkg.v3.transport.TLSInfo → Prop)
     (E Er : GoInterface → IProp GF) [hPE : ∀ e, Persistent (E e)] (hA : ErrAny (hG := ⟨G, atCtx L⟩) Er)
-    (h : walkF.hypsErr E Er R L) : bootstrap.specFreshErr Er R L := by
-  intro _ _ cfg U γ N Lk γr k0 Ir γw γd γc γt γa γp γs d0 hcfg hcl hok
+    (h : walkF.hypsErr T E Er R L) : bootstrap.specFreshErr T Er R L := by
+  intro _ _ cfg U γ N Lk γr k0 Ir γw γd γc γt γa γp γs d0 hcfg hcl hok HT
   obtain ⟨Hidr, Hune, HU, Hfips, HiOk, Hvs, Hlog, Hwd⟩ := hok
   have hw := h.wh γw
   rw [← hw]
   letI : MemStorReg GF := ⟨γ.reg⟩
-  exact bootstrap.wp_proofFreshWalkErr (hG := ⟨G, atCtx L⟩) E Er (hA := hA) (h.callees γ.reg) cfg U γ N Lk γr k0 Ir R.K (RHf R L γw γp γs) (R.U L γw) R.cl R.id
+  exact bootstrap.wp_proofFreshWalkErr (hG := ⟨G, atCtx L⟩) T E Er (hA := hA) (h.callees γ.reg) cfg U γ N Lk γr k0 Ir R.K (RHf R L γw γp γs) (R.U L γw) R.cl R.id
     γw γd γc γt γa d0 (R.FW L) (R.FD L) (h.ex cfg hcfg) (h.un cfg hcfg) (h.dis cfg hcfg) (h.cr cfg hcfg)
     (h.bh cfg hcfg) (h.dwh cfg hcfg) (h.oh cfg hcfg) (h.rm cfg hcfg)
     (h.bb cfg hcfg) (h.sn cfg hcfg) (h.td cfg hcfg) (h.tm cfg hcfg) (h.fin cfg hcfg) h.close (h.snapIs cfg hcfg) h.em h.di h.op h.pi h.wn h.cert h.cmk h.mW h.mD hcl
-    Hidr Hune HU Hfips HiOk Hvs Hlog Hwd
+    Hidr Hune HU Hfips HiOk Hvs Hlog Hwd HT
 
 end real
 

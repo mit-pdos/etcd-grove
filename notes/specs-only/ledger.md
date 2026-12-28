@@ -68510,6 +68510,23 @@ The two production deployment statements are unchanged.
   image's buckets, and the restart's backend specs (`specVseSelTMGHErr`, `specRtWiredErr`, `bootContractRCQPreHErr`) and `specHardErr` the bounded storage version (`svKeyOk`).
 - **Change.** Each says what its original says, with `Er` of the error in the place of `err ≠ nil`; premises and posts are the originals'. No axiom changes.
 
+### 2026-12-28: `NewTimeoutTransport`'s error at the member's peer `TLSInfo` (p2-mainlibs/2026-12-28; plan section 8, finding 5)
+
+- **Spec**: the axiom `transport.NewTimeoutTransport.implOk` (`Proof/go_etcd_io/etcd/client/pkg/v3/transport/NewTimeoutTransport.lean`), `transport.NewTimeoutTransport.specReadable`
+  (`Spec/.../transport/NewTimeoutTransport.lean`), the error-path specs of rafthttp's `NewRoundTripper`, `newStreamRoundTripper` and `Transport.Start`, of `bootstrap`'s walks
+  (`bootstrap.specFreshErr`, `specFreshNoMapErr`, `fresh_callWriter.specErr`/`specNoMapErr`, `walkF.calleesErr`, `walkR.calleesErr`, `imgRestartPreH.lawErr`) and of `NewServer`
+  (`specFreshGuardedErr`, `specRCoreGuardedErr`), and `SrvCfgOpts.Ok` (`dist/server/SrvCfg.lean`).
+- **Defect**: `specReadable` (`NewTimeoutTransport`'s error can be read) was a hypothesis of every spec saying `NewServer`'s error can be read, and `MainLaws.timeoutTransport`:
+  the axiom said only `err ≠ nil` of an error, and at `transport.tlsEmpty` (no certificate, no key) Go can still fail: a CA file that does not parse (`listener.go:576-581`),
+  `EmptyCN` with no CA (`listener.go:588-610`), a local address that does not resolve (`transport.go:34-38`).
+- **Change**: the axiom's post gains one conjunct (`implSpecPN`), `⌜transport.tlsNone info → err = nil⌝`, at `tlsNone` (also `TrustedCAFile` and `LocalAddr` empty and `EmptyCN`
+  false); its old statement is `implOk_P`; Go example `examples/premisefix/transportnoerr` (the zero `TLSInfo`: `err == nil`). `specReadable` is `specErrT tlsNone errReadable`
+  (a premise `tlsNone info`) and proved, `wp_proofReadable`. The error-path specs above take a predicate `T` of the peer `TLSInfo` (`NewRoundTripper.specErrT T`, ...; at
+  `Transport.Start` a pure conjunct of the precondition), `fun _ => True` at `errNe` (every old statement is unchanged and derived), `tlsNone` at `errReadable`. The member's
+  configuration meets it: `SrvCfgOpts.Ok.noTLSN` (by `rfl` at `ofMember_ok`/`ofEmbed_ok`), passed at `FreshCallLinked`, `FreshCallNoMapLinked`, `RestartLawGuardedLinked`.
+  `bootCfgOk`, the transport's state predicate and the interim bootstrap axioms are unchanged. `MainLaws.timeoutTransport` is removed.
+- **Decision**: coordinator-E, #102 8139051641 (the one trusted change: this conjunct); route 1 by the main session.
+
 ### 2026-12-28: `startEtcdOrProxyV2` and `Main` at a table with no package of `grpcFixers` (p2-mainlibs/2026-12-28; the "later" of 2026-12-26's grpc entry)
 
 - **Spec**: `etcdmain.startEtcdOrProxyV2.spec` (`Spec/go_etcd_io/etcd/server/v3/etcdmain/startEtcdOrProxyV2.lean`), `etcdmain.Main.spec` (`Spec/.../etcdmain/Main.lean`) and

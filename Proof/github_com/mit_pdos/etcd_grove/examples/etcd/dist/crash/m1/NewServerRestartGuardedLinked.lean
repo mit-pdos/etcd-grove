@@ -238,7 +238,7 @@ abbrev NewServer.specRCoreGuarded [HasExt reflectExt] : Prop :=
 /-- **`NewServer` at a restart**, with `Er` of the returned error (`Spec/errors/ErrOf.lean`): `specRCoreGuarded` with the error
 arm and the bootstrap contract at `Er`; at `errNe` it gives `specRCoreGuarded` (p2-su-err).
 Of the configuration's URLs it takes the member's own only: the initial cluster and its token are free (p2-su-mlaw). -/
-abbrev NewServer.specRCoreGuardedErr (Er : GoInterface → IProp GF) [HasExt reflectExt] : Prop :=
+abbrev NewServer.specRCoreGuardedErr (T : go_etcd_io.etcd.client.pkg.v3.transport.TLSInfo → Prop) (Er : GoInterface → IProp GF) [HasExt reflectExt] : Prop :=
   ∀ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs) (γ : SrvRaft)
     (id : w64) (ρ ρo : ReqNames) (E₀ : apply.AEnv GF) (N : Nat)
     (Φs : w64 → w64 → List w8 → GName → IProp GF)
@@ -289,7 +289,7 @@ abbrev NewServer.specRCoreGuardedErr (Er : GoInterface → IProp GF) [HasExt ref
   raftNode.bootCfg cfg → lease.minTTLCfg ρ.rd.kv.lt.D ρ.rd.kv.lt.mt cfg → rafthttp.bootCfg dir γ.vs →
   cfg.AuthToken' = go!"simple" ∧ 0 < uint.Z cfg.TokenTTL' ∧ uint.Z cfg.TokenTTL' < 2 ^ 32 →
   lease.bootCfg (GF := GF) ρ.rd.kv.lm m ρ.rd.kv.au →
-  bootCfgOk cfg → cfg.ForceNewCluster' = false → cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir' →
+  bootCfgOk cfg → cfg.ForceNewCluster' = false → cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir' → T cfg.PeerTLSInfo' →
   N + 7 + bootWB ≤ backend.wbInit →
   (∀ γA ρw, RestartSeam.bind.law (K.withTickets (tickets γA ρw)) cfg.DataDir') →
   RestartSeam.cb.law K →
@@ -500,7 +500,7 @@ set_option maxRecDepth 100000 in
 set_option pp.maxSteps 200000 in
 set_option maxHeartbeats 1000000000 in
 /-- `NewServer.wp_proofRCoreGuarded` for any predicate of the error (p2-su-err). -/
-theorem NewServer.wp_proofRCoreGuardedErr (Er : GoInterface → IProp GF) [hA : ErrAny Er] [HasExt reflectExt]
+theorem NewServer.wp_proofRCoreGuardedErr (T : go_etcd_io.etcd.client.pkg.v3.transport.TLSInfo → Prop) (Er : GoInterface → IProp GF) [hA : ErrAny Er] [HasExt reflectExt]
     (h0 : zap.Logger.Error.spec (GF := GF) (hG := hG))
     (h1 : zap.Error.spec (GF := GF) (hG := hG))
     (h2 : zap.Logger.Info.spec (GF := GF) (hG := hG))
@@ -574,7 +574,7 @@ theorem NewServer.wp_proofRCoreGuardedErr (Er : GoInterface → IProp GF) [hA : 
     (h37 : membership.RaftCluster.ID.spec (GF := GF) (hG := hG))
     -- (prove-ps2-bootstage1, 2026-11-23) the cluster's `Version()`, for `bootOk`'s former `Hclok`/`Hcvm`/`Hisc` rows
     (hRCV : membership.RaftCluster.Version.spec (GF := GF) (hG := hG))
-    (h38 : rafthttp.Transport.Start.specErr Er (GF := GF) (hG := hG))
+    (h38 : rafthttp.Transport.Start.specErrT T Er (GF := GF) (hG := hG))
     (h39 : rafthttp.Transport.AddRemote.spec (GF := GF) (hG := hG))
     (h41 : rafthttp.Transport.AddPeer.spec (GF := GF) (hG := hG))
     (hPeerStop : rafthttp.peer.stop.spec (GF := GF) (hG := hG))
@@ -655,12 +655,12 @@ theorem NewServer.wp_proofRCoreGuardedErr (Er : GoInterface → IProp GF) [hA : 
     (hClR : clusterRestLaw.spec (GF := GF) (hG := hG))
     -- (2026-12-11) `Members()` of the apply thread's members (the AddPeer loop; `members_wp_dir`)
     (hMem : membership.RaftCluster.Members.specMem (GF := GF) (hG := hG)) :
-    NewServer.specRCoreGuardedErr Er (GF := GF) (hG := hG) := by
+    NewServer.specRCoreGuardedErr T Er (GF := GF) (hG := hG) := by
   haveI := Hp.1
   haveI : ∀ e, Persistent (Er e) := hA.pers
   intro cfg U γ id ρ ρo E₀ N Φs γn dir m γl γa R KL tickets pinned reg df slot hSeedPin hSpend hrow hpn hNZ Hidnz HρRaft HrN Hrule Hnsm Hc0 Hch0 Hlog0 Hcbl
     Hmrb Hmto Hcb HNx0 Hbnd Hrb HrbN Hboot Hpfx HΦs Hfgp Hdirok HpU HfU HfC HnmF Hrnc Hmtc Hdirs Hauthcfg Hlbc Hbco Hfnc
-    Hdwd Hbwb Hbind Hcbw Hhnl hNS
+    Hdwd HT Hbwb Hbind Hcbw Hhnl hNS
   have Hslg : ∃ m' : lease.Mode, lease.runCfg (GF := GF) ρ.rd.kv.lm m' := ⟨m, lease.bootCfg_run Hlbc⟩
   -- (m5a; #92) the lease premise at the deployment's auth setting, the lessor's grant guard's key
   have HlbcOn : lease.bootCfg (GF := GF) ρ.rd.kv.lm m ρ.rd.kv.au := Hlbc
@@ -1945,7 +1945,9 @@ theorem NewServer.wp_proofRCoreGuardedErr (Er : GoInterface → IProp GF) [hA : 
     simp only
     rw [Hid]
     iframe Hnro Hss Hsdir HpU Hnet Hlsi Hlsf HrPool Hzlg HssI
-    ipureintro; refine ⟨Hssnn, Hlsnn, ?_, Hdid, HLnd, Hturls, Hbco.2.2.2.2.2.1⟩ <;> first | rfl | trivial
+    isplitr
+    · ipureintro; refine ⟨Hssnn, Hlsnn, ?_, Hdid, HLnd, Hturls, Hbco.2.2.2.2.2.1⟩ <;> first | rfl | trivial
+    · ipureintro; exact HT
   icases Htres with (#HterrE | ⟨%Hterr, %c, %Hc, Htlive, Htoks, #HtrNet, #Htrr, -⟩)
   · -- the transport could not start: the error returned, the store and `b` closed
     ihave %Hterr := hA.ne terr $$ HterrE
@@ -3889,7 +3891,7 @@ theorem NewServer.wp_proofRCoreGuardedErr (Er : GoInterface → IProp GF) [hA : 
 
 /-- `specRCoreGuarded` from `specRCoreGuardedErr` at `errNe`: the contract of `bootstrap` takes the URLs from the configuration's
 rows. -/
-theorem NewServer.specRCoreGuarded_of_err [HasExt reflectExt] (H : NewServer.specRCoreGuardedErr (GF := GF) (hG := hG) errNe) :
+theorem NewServer.specRCoreGuarded_of_err [HasExt reflectExt] (H : NewServer.specRCoreGuardedErr (GF := GF) (hG := hG) (fun _ => True) errNe) :
     NewServer.specRCoreGuarded (GF := GF) (hG := hG) := by
   intro cfg U γ id ρ ρo E₀ N Φs γn dir m γl γa R KL tickets pinned reg df slot hSeedPin hSpend hrow hpn hNZ Hidnz HρRaft HrN Hrule Hnsm Hc0 Hch0 Hlog0 Hcbl
     Hmrb Hmto Hcb HNx0 Hbnd Hrb HrbN Hboot Hpfx HΦs Hfgp Hdirok HpU HfU HfC HnmF Hrnc Hmtc Hdirs Hauthcfg Hlbc Hbco Hfnc
@@ -3898,7 +3900,7 @@ theorem NewServer.specRCoreGuarded_of_err [HasExt reflectExt] (H : NewServer.spe
   have h := H
     cfg U γ id ρ ρo E₀ N Φs γn dir m γl γa R KL tickets pinned reg df slot hSeedPin hSpend hrow hpn hNZ Hidnz HρRaft HrN Hrule Hnsm Hc0 Hch0 Hlog0 Hcbl
     Hmrb Hmto Hcb HNx0 Hbnd Hrb HrbN Hboot Hpfx HΦs Hfgp Hdirok HpU HfU HfC HnmF Hrnc Hmtc Hdirs Hauthcfg Hlbc Hbco Hfnc
-    Hdwd Hbwb Hbind Hcbw Hhnl hNS
+    Hdwd trivial Hbwb Hbind Hcbw Hhnl hNS
   iintro %Φ Hpre HΦ
   iNamed Hpre
   ihave #HbE := etcd_dist.Skel.bootContractRCQPreHErr_of $$ [$Hcfgro $Hboot]
@@ -4077,7 +4079,7 @@ theorem NewServer.wp_proofRCoreGuarded [HasExt reflectExt]
     (hMem : membership.RaftCluster.Members.specMem (GF := GF) (hG := hG)) :
     NewServer.specRCoreGuarded (GF := GF) (hG := hG) :=
   NewServer.specRCoreGuarded_of_err (
-    NewServer.wp_proofRCoreGuardedErr errNe h0 h1 h2 h3 h4 h5 h6 h7 h9 h10 h10d h11 h12 h13 h14 h15 h16 h17 h18 h19 h20 h21 h22 h23 h24 (authSrvTPAtHErr_errNe true hTP) hKit h26 Hp Hr hsh hfresh hopenM hrestM hRS hRevOf hRevP hCR hSR h27 h28 h29 h31 h32 h33 h34 hLLC h35 h36 h37 hRCV h38 h39 h41 hPeerStop hRemoteStop h42 h46 h47 h48 h49 h50 h51 h52 h53 h54 h55 h56 h57 h58 h59 h60 h61 h62 h63 h64 h65 h66 h67 h68 h69 h70 h71 h72 h73 h74 h75 h76 h77 h78 h79 h80 h81 h82 h83 h84 h85 h86 h86d h86e h86f h86g h86h h87 h88 h89 h90 h91 h92 h93 h94 h95 hAG hBSCM hCmpS hClR hMem)
+    NewServer.wp_proofRCoreGuardedErr (fun _ => True) errNe h0 h1 h2 h3 h4 h5 h6 h7 h9 h10 h10d h11 h12 h13 h14 h15 h16 h17 h18 h19 h20 h21 h22 h23 h24 (authSrvTPAtHErr_errNe true hTP) hKit h26 Hp Hr hsh hfresh hopenM hrestM hRS hRevOf hRevP hCR hSR h27 h28 h29 h31 h32 h33 h34 hLLC h35 h36 h37 hRCV (rafthttp.Transport.Start.specErrT_of_specErr errNe _ h38) h39 h41 hPeerStop hRemoteStop h42 h46 h47 h48 h49 h50 h51 h52 h53 h54 h55 h56 h57 h58 h59 h60 h61 h62 h63 h64 h65 h66 h67 h68 h69 h70 h71 h72 h73 h74 h75 h76 h77 h78 h79 h80 h81 h82 h83 h84 h85 h86 h86d h86e h86f h86g h86h h87 h88 h89 h90 h91 h92 h93 h94 h95 hAG hBSCM hCmpS hClR hMem)
 
 end proof
 

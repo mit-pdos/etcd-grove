@@ -476,7 +476,7 @@ Missing from the model or the proof:
 | `Etcd.serveClients.law` | P9 to P11 |
 | `runtime.GOMAXPROCS.law`, `runtime.NumCPU.law` | proved (2026-12-28, p2-mainlibs): `Proof/runtime/ProcsLinked.lean`, over Perennial's Go models (#777) |
 | `time.ParseDuration.spec` | proved (2026-12-28, p2-mainlibs): `time.ParseDuration.specText_holds`, over Perennial's proof (#772, #778 in the pin) |
-| `transport.NewTimeoutTransport.specReadable` (from the member's `NewServer`) | its body translated, or a sharper form of its axiom |
+| `transport.NewTimeoutTransport.specReadable` (from the member's `NewServer`) | proved (2026-12-28, p2-mainlibs): `wp_proofReadable`, from the axiom `implOk`'s added conjunct (no error at `transport.tlsNone`, coordinator-E #102 8139051641), at the member's peer `TLSInfo` |
 
 `Etcd.Close.lawEarly` was in this table. It is proved, as `embed.Etcd.Close.specEarly` (2026-12-25, section "`Close` on a serving member").
 

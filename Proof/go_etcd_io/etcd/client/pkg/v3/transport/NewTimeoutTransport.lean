@@ -114,8 +114,8 @@ open Iris.ProofMode in
 /-- **`transport.NewTimeoutTransport.specReadable`**: at `transport.tlsNone` the call returns no error (the axiom's first
 conjunct), and the round tripper as in `implOk_lit`. -/
 theorem transport.NewTimeoutTransport.wp_proofReadable :
-    transport.NewTimeoutTransport.specErrT transport.tlsNone errReadable (GF := GF) (hG := hG) := by
-  unfold transport.NewTimeoutTransport.specErrT
+    transport.NewTimeoutTransport.specReadable (GF := GF) (hG := hG) := by
+  unfold transport.NewTimeoutTransport.specReadable transport.NewTimeoutTransport.specErrT
   simp only [func_unfold]
   intro info dt rd wr hinfo hnone
   wp_start

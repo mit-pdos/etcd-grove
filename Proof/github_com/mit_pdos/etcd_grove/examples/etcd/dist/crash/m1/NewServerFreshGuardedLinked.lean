@@ -239,7 +239,7 @@ set_option maxHeartbeats 0
 /-- **`NewServer` at a member's first start**, with `Er` of the returned error (`Spec/errors/ErrOf.lean`; p2-su-err,
 2026-12-24): the triple of `NewServer.wp_proofFreshGuarded`, whose error arm says `err ≠ nil`, at the member `R` and the
 snapshot hook `SdL` of the generation `atCtx L₀`. -/
-abbrev NewServer.specFreshGuardedErr (Er : GoInterface → IProp etcdDistGF)
+abbrev NewServer.specFreshGuardedErr (T : go_etcd_io.etcd.client.pkg.v3.transport.TLSInfo → Prop) (Er : GoInterface → IProp etcdDistGF)
     (cn : ClusterNames) (dep : Deployment) (bl : List LogEntry) (i : Nat) (a : X04.Inputs)
     (L₀ : GooseLocalGS etcdDistGF) (R : ImgR etcdDistGF)
     (SdL : GooseLocalGS etcdDistGF → GName → w64 → IProp etcdDistGF) : Prop :=
@@ -294,7 +294,7 @@ abbrev NewServer.specFreshGuardedErr (Er : GoInterface → IProp etcdDistGF)
     R.cl = γ.cl → R.id = id →
     R.cfgOk cfg → R.dataNamesOk L γ.cl N γn.N.img γd → Perennial.EtcdGrove.etcd_dist.Skel.bootFreshOk cfg U γ → id = bootGo.id cfg U → ctxs = bootGo.ctxs U cfg.InitialClusterToken' →
     dir = bootGo.dir U cfg.InitialClusterToken' →
-    memBoot γ.boot = bootGo.memMap U cfg.InitialClusterToken' →
+    memBoot γ.boot = bootGo.memMap U cfg.InitialClusterToken' → T cfg.PeerTLSInfo' →
     letI : MemStorReg etcdDistGF := ⟨γ.reg⟩
     {{ "#Hbnet" ∷ (∃ H : http.HttpNet etcdDistGF, bootNetOk H cfg U) ∗ -- (#50 F7 S2, P-A1; no-mode N3 m5a: every server) `γa`'s fresh authorities (`srvAuthNamesFresh`)
         "Hγa" ∷ srvAuthNamesFresh γa ∗
@@ -387,7 +387,7 @@ abbrev NewServer.specFreshGuardedErr (Er : GoInterface → IProp etcdDistGF)
 
 /-- `NewServer.wp_proofFreshGuarded` with `Er` of the returned error in the place of `err ≠ nil`
 (`Spec/errors/ErrOf.lean`; p2-su-err, 2026-12-24): the bootstrap walk, the token provider and the peer transport at `Er`. -/
-theorem NewServer.wp_proofFreshGuardedErr (Er : GoInterface → IProp etcdDistGF) [HasExt reflectExt]
+theorem NewServer.wp_proofFreshGuardedErr (T : go_etcd_io.etcd.client.pkg.v3.transport.TLSInfo → Prop) (Er : GoInterface → IProp etcdDistGF) [HasExt reflectExt]
     (cn : ClusterNames) (dep : Deployment) (bl : List LogEntry) (i : Nat) (a : X04.Inputs)
     (hcw : ∀ L γw γf h, a.codeWF L γw γf h =
       codeWFL (G := G) (memberWalLoc (memberNameD dep i)) (memberDataNU cn dep bl i).γsd L γw γf h)
@@ -396,7 +396,7 @@ theorem NewServer.wp_proofFreshGuardedErr (Er : GoInterface → IProp etcdDistGF
     (hb : receiptBound etcdDistGF ≤ etcdSteps)
     (hA : ErrAny (hG := ⟨G, atCtx L₀⟩) Er)
     (hWalkE : ∀ (lw γil : GName) (γkv : srvApi.KVSNames),
-      X04.fresh_callWriter.specErr cn dep bl i (X04.pinInputs a) Er lw γil γkv (atCtx L₀)) :
+      X04.fresh_callWriter.specErr cn dep bl i (X04.pinInputs a) T Er lw γil γkv (atCtx L₀)) :
     let L := atCtx L₀
     let R := X04.member cn dep bl i (X04.pinInputs a)
     let SdL := memberSdL (G := G) (memberDataNU cn dep bl i).γsd
@@ -459,7 +459,7 @@ theorem NewServer.wp_proofFreshGuardedErr (Er : GoInterface → IProp etcdDistGF
     (h37 : membership.RaftCluster.ID.spec (GF := etcdDistGF) (hG := hG))
     -- (prove-ps2-bootstage1, 2026-11-23) the cluster's `Version()`, for `bootOk`'s former `Hclok`/`Hcvm`/`Hisc` rows
     (hRCV : membership.RaftCluster.Version.spec (GF := etcdDistGF) (hG := hG))
-    (h38 : rafthttp.Transport.Start.specErr Er (GF := etcdDistGF) (hG := hG))
+    (h38 : rafthttp.Transport.Start.specErrT T Er (GF := etcdDistGF) (hG := hG))
     (h39 : rafthttp.Transport.AddRemote.spec (GF := etcdDistGF) (hG := hG))
     (h41 : rafthttp.Transport.AddPeer.spec (GF := etcdDistGF) (hG := hG))
     (hPeerStop : rafthttp.peer.stop.spec (GF := etcdDistGF) (hG := hG))
@@ -598,7 +598,7 @@ theorem NewServer.wp_proofFreshGuardedErr (Er : GoInterface → IProp etcdDistGF
     R.cl = γ.cl → R.id = id →
     R.cfgOk cfg → R.dataNamesOk L γ.cl N γn.N.img γd → Perennial.EtcdGrove.etcd_dist.Skel.bootFreshOk cfg U γ → id = bootGo.id cfg U → ctxs = bootGo.ctxs U cfg.InitialClusterToken' →
     dir = bootGo.dir U cfg.InitialClusterToken' →
-    memBoot γ.boot = bootGo.memMap U cfg.InitialClusterToken' →
+    memBoot γ.boot = bootGo.memMap U cfg.InitialClusterToken' → T cfg.PeerTLSInfo' →
     letI : MemStorReg etcdDistGF := ⟨γ.reg⟩
     {{ "#Hbnet" ∷ (∃ H : http.HttpNet etcdDistGF, bootNetOk H cfg U) ∗ -- (#50 F7 S2, P-A1; no-mode N3 m5a: every server) `γa`'s fresh authorities (`srvAuthNamesFresh`)
         "Hγa" ∷ srvAuthNamesFresh γa ∗
@@ -700,7 +700,7 @@ theorem NewServer.wp_proofFreshGuardedErr (Er : GoInterface → IProp etcdDistGF
   haveI := Hp.1
   haveI : ∀ e, Persistent (Er e) := hA.pers
   intro cfg U γ id ctxs ρ E₀ N Φs γn dir γd m γl γa γw γds γc γmt γma γh γp γcl γst γil x dd0 Sd γf KPin HSdL Hidnz HρRaft HregPin Hrule Hscum Hc0 Hch0 Hlog0 Hcbl Hmrb Hmto Hcb HNx0
-    Hbnd Hrb HrbN Hboot Hpfx HΦs Hfgp Hdirok HpU HfU HfC HnmF Hrnc Hmtc Hdirs Hauthcfg Hlbc Hbco Hbcf Hbwb HRcl HRid Hcfg0 Hdn0 HbFok Hid0 Hctx0 Hdir0 Hmem0
+    Hbnd Hrb HrbN Hboot Hpfx HΦs Hfgp Hdirok HpU HfU HfC HnmF Hrnc Hmtc Hdirs Hauthcfg Hlbc Hbco Hbcf Hbwb HRcl HRid Hcfg0 Hdn0 HbFok Hid0 Hctx0 Hdir0 Hmem0 HT
   -- (2026-11-04, the lease-expiry plan's Part C) what the construction takes of the lease slot
   have Hslg : ∃ m' : lease.Mode, lease.runCfg (GF := etcdDistGF) ρ.rd.kv.lm m' := ⟨m, lease.bootCfg_run Hlbc⟩
   replace Hbnd : threadBound etcdDistGF ≤ 2 ^ 28 := Hbnd
@@ -749,7 +749,7 @@ theorem NewServer.wp_proofFreshGuardedErr (Er : GoInterface → IProp etcdDistGF
     ⟨Hc0, Hch0, Hlog0, hmtF.trans (by rw [hra])⟩
   have hclF : (R.FD L).cl = γ.cl := Hdn0.1.symm
   have hWalk := hWalkE ρ.lw γil E₀.γs
-    cfg U γ N ρ.rd kF IrF γw γds γc γmt γma γp γst dd0 hra hkvF Hcfg0 hclF HbFok
+    cfg U γ N ρ.rd kF IrF γw γds γc γmt γma γp γst dd0 hra hkvF Hcfg0 hclF HbFok HT
   ihave HLB : LkF.B $$ [HlwB HilB]
   · simp only [LkF, crLink, writerLink, writeLink, revisionLink, srvLink_B, ilTLink]
     iframe HlwB HilB
@@ -2121,7 +2121,9 @@ theorem NewServer.wp_proofFreshGuardedErr (Er : GoInterface → IProp etcdDistGF
     simp only
     rw [Hid]
     iframe Hnro Hss Hsdir HpU Hnet Hlsi Hlsf HrPool Hzlg HssI
-    ipureintro; refine ⟨Hssnn, Hlsnn, ?_, Hdid, HLnd, Hturls, Hbco.2.2.2.2.2.1⟩ <;> first | rfl | trivial
+    isplitr
+    · ipureintro; refine ⟨Hssnn, Hlsnn, ?_, Hdid, HLnd, Hturls, Hbco.2.2.2.2.2.1⟩ <;> first | rfl | trivial
+    · ipureintro; exact HT
   icases Htres with (#HterrE | ⟨%Hterr, %c, %Hc, Htlive, Htoks, #HtrNet, #Htrr, -⟩)
   · -- the transport could not start: the error returned, the store and `b` closed
     ihave %Hterr := hA.ne terr $$ HterrE
@@ -4302,18 +4304,18 @@ theorem NewServer.wp_proofFreshGuarded [HasExt reflectExt]
     Hfgp Hdirok HpU HfU HfC HnmF Hrnc Hmtc Hdirs Hauthcfg Hlbc Hbco Hbcf Hbwb HRcl HRid Hcfg0 Hdn0 HbFok
     Hid0 Hctx0 Hdir0 Hmem0
   letI : MemStorReg etcdDistGF := ⟨γ.reg⟩
-  have h := NewServer.wp_proofFreshGuardedErr (G := G) (π := π) errNe cn dep bl i a hcw L₀ ht hb errAny_errNe
+  have h := NewServer.wp_proofFreshGuardedErr (G := G) (π := π) (fun _ => True) errNe cn dep bl i a hcw L₀ ht hb errAny_errNe
     (fun lw γil γkv => X04.fresh_callWriter cn dep bl i (X04.pinInputs a) lw γil γkv (atCtx L₀) rfl ht hb)
     h0 h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h10d h11 h12 h13 h14 h15 h16 h17 h18 h19 h20 h21 h22 h23 h24
     (authSrvTPAtHErr_errNe true hTP) hKit Hp Hr hsh hRS hRevOf hRevP hCR h27 h28 h29 h31 h32 h33 hLLC h35
-    h36 h37 hRCV h38 h39 h41 hPeerStop hRemoteStop h42 h46 h47 h48 h49 h50 h51 h52 h53 h54 h55 h56 h57 h58
+    h36 h37 hRCV (rafthttp.Transport.Start.specErrT_of_specErr errNe _ h38) h39 h41 hPeerStop hRemoteStop h42 h46 h47 h48 h49 h50 h51 h52 h53 h54 h55 h56 h57 h58
     h59 h60 h61 h62 h63 h64 h65 h66 h67 h68 h69 h70 h71 h72 h73 h74 h75 h76 h77 h78 h79 h80 h81 h82 h83 h84
     h85 h86 h86d h86e h86f h86g h86h h87 h88 h89 h90 h91 h92 h93 h94 h95 hAG hBSC hLSR hUSR hUP hCmpS
     hNodeStart hTermPos hClR hMem hBSCM hLend
     cfg U γ id ctxs ρ E₀ N Φs γn dir γd m γl γa γw γds γc γmt γma γh γp γcl γst γil x dd0 Sd γf HSdL
     Hidnz HρRaft HregPin Hrule Hscum Hc0 Hch0 Hlog0 Hcbl Hmrb Hmto Hcb HNx0 Hbnd Hrb HrbN Hboot Hpfx HΦs
     Hfgp Hdirok HpU HfU HfC HnmF Hrnc Hmtc Hdirs Hauthcfg Hlbc Hbco Hbcf Hbwb HRcl HRid Hcfg0 Hdn0 HbFok
-    Hid0 Hctx0 Hdir0 Hmem0
+    Hid0 Hctx0 Hdir0 Hmem0 trivial
   iintro %Φ Hpre HΦ
   iapply h $$ Hpre
   iintro !> %srv %err H

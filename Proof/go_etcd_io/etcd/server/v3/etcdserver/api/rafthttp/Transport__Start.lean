@@ -80,9 +80,9 @@ theorem rafthttp.Transport.Start.wp_proofErr (Er : GoInterface → IProp GF) [hA
     (hAS : rafthttp.Transport.ActiveSince.spec (GF := GF) (hG := hG))
     (hAP : rafthttp.Transport.ActivePeers.spec (GF := GF) (hG := hG)) :
     rafthttp.Transport.Start.specErr Er (GF := GF) (hG := hG) :=
-  fun γn t tv R γd Rm sd uvs L => rafthttp.Transport.Start_okErr Er (fun _ => True)
+  rafthttp.Transport.Start.specErr_of_specErrT Er (rafthttp.Transport.Start_okErr Er (fun _ => True)
     (fun tls dt h _ => hNSRT tls dt h) (fun tls dt h _ => hNRT tls dt h) hNewProber hEvery hSend hPeerStop
-    hRemoteStop hSS hAS hAP γn t tv R γd Rm sd uvs L trivial
+    hRemoteStop hSS hAS hAP)
 
 end proof
 

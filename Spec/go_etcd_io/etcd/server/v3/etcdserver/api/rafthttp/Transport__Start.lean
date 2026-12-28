@@ -104,18 +104,18 @@ abbrev rafthttp.Transport.Start.specErr (Er : GoInterface → IProp GF) : Prop :
           netTransport γn c.lid (interface.mkOk (go.GoType.PointerType rafthttp.Transport.ty) #t)
             (transportTok γn t c) (trFrozenTok c.γr rs)) }}
 
-/-- `specErr` with a premise `T` of the transport's `TLSInfo` (`transport.NewTimeoutTransport.specErrT`'s, which `Start`'s two
-round trippers call; p2-mainlibs, 2026-12-28): at `fun _ => True` it is `specErr`. -/
+/-- `specErr` with a premise `T` of the transport's `TLSInfo` in the precondition (`transport.NewTimeoutTransport.specErrT`'s,
+which `Start`'s two round trippers call; p2-mainlibs, 2026-12-28): at `fun _ => True` it is `specErr`
+(`rafthttp.Transport.Start.specErr_of_specErrT`). -/
 abbrev rafthttp.Transport.Start.specErrT (T : go_etcd_io.etcd.client.pkg.v3.transport.TLSInfo → Prop) (Er : GoInterface → IProp GF) : Prop :=
   ∀ (γn : NetNames GF) (t : Loc) (tv : rafthttp.Transport) (R : IProp GF) (γd : GName)
     (Rm : w64 → IProp GF) (sd : GoString) (uvs : List net.url.URL) (L : List w64),
-  T tv.TLSInfo' →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp ∗
       t ↦ tv ∗
       zapLoggerOk tv.Logger' ∗
       ⌜tv.ServerStats' ≠ null ∧ tv.LeaderStats' ≠ null ∧
         tv.mu' = zero_val _root_.Perennial.sync.RWMutex ∧ γn.dir tv.ID' ≠ [] ∧ L.Nodup ∧
-        trURLsOk (netRh γn) tv.ID' uvs ∧ transport.tlsEmpty tv.TLSInfo'⌝ ∗
+        trURLsOk (netRh γn) tv.ID' uvs ∧ transport.tlsEmpty tv.TLSInfo'⌝ ∗ ⌜T tv.TLSInfo'⌝ ∗
       tv.URLs' ↦*□ uvs ∗ □ netRaftOk γn tv.ID' γd R tv.Raft' ∗
       snap.isSnapshotter tv.Snapshotter' sd ∗
       snapDirInvH sd γd γn.N.img Rm ∗ netHttpOk γn tv.ID' ∗
