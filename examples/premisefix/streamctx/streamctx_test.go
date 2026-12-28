@@ -39,7 +39,8 @@
 //     (T-h5, a nil *cancelCtx at &cancelCtxKey: hence context.madeCancelCtx) and
 //     TestRenewHTTPAfterFuncPanics (T-j, no *cancelCtx found and a panicking AfterFunc: hence
 //     ctxDoneErr keeps #HParentCC).
-//   - T-k (TestRunCtxChain, TestRunCtxChainUnary, TestCauseCancellable): context.Cause of grpc's run
+//   - T-k (TestRunCtxChain, TestRunCtxChainUnary, TestRunCtxEnds, TestRunCtxServerDeadline,
+//     TestCauseCancellable): context.Cause of grpc's run
 //     context, once the call ends, is a context error (grpcRunCtx's v3rpc.ctxStdCause); of etcd's
 //     wrapper and of WithTimeout/WithCancelCause/WithValue children of it, nil, a context error or
 //     ErrGRPCNoLeader at every point (proved: v3rpc.ctxCauseOk_cc, v3rpc.wp_WithTimeout_srv's post).
@@ -1037,7 +1038,8 @@ func TestRenewHTTPCausePanics(t *testing.T) {
 }
 
 // checkCauseAfter: once the call has ended, the handler's context is done and context.Cause of it
-// is a context error (Addendum T-k, grpcRunCtx's v3rpc.ctxStdCause).
+// is a context error, as is what every link of it stores (Addendum T-k, grpcRunCtx's
+// v3rpc.ctxStdCause).
 func checkCauseAfter(t *testing.T, name string, ctx context.Context) {
 	t.Helper()
 	select {
@@ -1048,7 +1050,176 @@ func checkCauseAfter(t *testing.T, name string, ctx context.Context) {
 	if c := context.Cause(ctx); c != context.Canceled && c != context.DeadlineExceeded {
 		t.Errorf("%s: Cause of the run context is %T %v", name, c, c)
 	}
+	checkStored(t, name, ctx, true)
 }
+
+// stdErr: err is one of context's two errors (v3rpc.ctxErrs).
+func stdErr(err any) bool { return err == context.Canceled || err == context.DeadlineExceeded }
+
+// checkStored walks every link of ctx, down to Background(), and checks what each *cancelCtx (a
+// link itself, or a *timerCtx's embedded one) stores: err and cause are nil, or both are one of
+// context's two errors (v3rpc.ctxStdCause: isContextX at v3rpc.ctxErrs). done: at least one link is
+// cancelled. It returns the number of *cancelCtxs seen.
+func checkStored(t *testing.T, name string, ctx context.Context, done bool) int {
+	t.Helper()
+	n, cancelled := 0, 0
+	for link := 0; ; link++ {
+		v := reflect.ValueOf(ctx)
+		var cc reflect.Value
+		switch ty := fmt.Sprintf("%T", ctx); ty {
+		case "*context.valueCtx":
+			p, _ := field(v.Elem(), "Context")
+			ctx = p.Interface().(context.Context)
+			continue
+		case "*context.cancelCtx":
+			cc = v.Elem()
+		case "*context.timerCtx":
+			cc, _ = field(v.Elem(), "cancelCtx")
+		case "context.backgroundCtx":
+			if n == 0 {
+				t.Errorf("%s: no *cancelCtx in the chain", name)
+			}
+			if done && cancelled == 0 {
+				t.Errorf("%s: no *cancelCtx of the chain is cancelled", name)
+			}
+			return n
+		default:
+			t.Fatalf("%s: link %d of type %s", name, link, ty)
+		}
+		n++
+		mu := cc.FieldByName("mu").Addr().UnsafePointer()
+		(*sync.Mutex)(mu).Lock()
+		ef, _ := field(cc, "err")
+		err := ef.Addr().Interface().(*atomic.Value).Load()
+		cf, _ := field(cc, "cause")
+		cause := cf.Interface()
+		(*sync.Mutex)(mu).Unlock()
+		switch {
+		case err == nil && cause == nil:
+		case stdErr(err) && stdErr(cause):
+			cancelled++
+		default:
+			t.Errorf("%s: link %d stores err %T %v, cause %T %v", name, link, err, err, cause, cause)
+		}
+		p, _ := field(cc, "Context")
+		ctx = p.Interface().(context.Context)
+	}
+}
+
+// TestRunCtxEnds (T-k, 2026-12-28): what every link of grpc's run context stores while a stream's
+// handler runs, and once the call ends in each way it can: the client cancels it, its deadline
+// passes, the client closes its connection, the server stops (Stop), or the server drains
+// (GracefulStop, the handler returning). Over HTTP/2 served by grpc and through ServeHTTP (there
+// GracefulStop is left out: grpc's handler transport does not implement Drain).
+func TestRunCtxEnds(t *testing.T) {
+	for _, viaHTTP := range []bool{false, true} {
+		for _, end := range []string{"return", "client cancel", "deadline", "client close", "Stop", "GracefulStop"} {
+			if viaHTTP && end == "GracefulStop" {
+				continue
+			}
+			name := fmt.Sprintf("http=%v end=%s", viaHTTP, end)
+			t.Run(name, func(t *testing.T) {
+				ctxs := make(chan context.Context, 1)
+				release := make(chan struct{})
+				s := grpc.NewServer()
+				s.RegisterService(&grpc.ServiceDesc{
+					ServiceName: "t.S",
+					HandlerType: (*any)(nil),
+					Streams: []grpc.StreamDesc{{StreamName: "S", ServerStreams: true, ClientStreams: true,
+						Handler: func(_ any, ss grpc.ServerStream) error {
+							ctxs <- ss.Context()
+							select {
+							case <-release:
+							case <-ss.Context().Done():
+							}
+							return nil
+						}}},
+				}, struct{}{})
+				serve := serveTCP
+				if viaHTTP {
+					serve = serveHTTP
+				}
+				cc := serve(t, s)
+				ctx, cancel := context.WithCancel(context.Background())
+				defer cancel()
+				want := context.Canceled
+				if end == "deadline" {
+					ctx, cancel = context.WithTimeout(ctx, 500*time.Millisecond)
+					defer cancel()
+					want = nil // Canceled or DeadlineExceeded: the client's reset races the server's timer
+				}
+				if _, err := cc.NewStream(ctx, &streamDesc, "/t.S/S"); err != nil {
+					t.Fatal(err)
+				}
+				run := <-ctxs
+				if run.Err() == nil {
+					checkStored(t, name+" (running)", run, false)
+				}
+				switch end {
+				case "return":
+					close(release)
+				case "client cancel":
+					cancel()
+				case "client close":
+					cc.Close()
+				case "Stop":
+					s.Stop()
+				case "GracefulStop":
+					stopped := make(chan struct{})
+					go func() { s.GracefulStop(); close(stopped) }()
+					time.Sleep(50 * time.Millisecond)
+					checkStored(t, name+" (draining)", run, false)
+					close(release)
+					<-stopped
+				}
+				checkCauseAfter(t, name, run)
+				if c := context.Cause(run); want != nil && c != want {
+					t.Errorf("Cause is %v, want %v", c, want)
+				}
+				t.Logf("%d *cancelCtx links, Err %v, Cause %v", checkStored(t, name, run, true), run.Err(), context.Cause(run))
+			})
+		}
+	}
+}
+
+// TestRunCtxServerDeadline: a deadline only the server acts on (the client sends grpc-timeout but
+// never resets the stream). Over grpc's HTTP/2 two timers of the server race, the context's own
+// (DeadlineExceeded) and the transport's, which closes the stream and cancels the context (Canceled;
+// grpc v1.84.0 internal/transport/http2_server.go:607), so either error is right there.
+func TestRunCtxServerDeadline(t *testing.T) {
+	for _, viaHTTP := range []bool{false, true} {
+		ctxs := make(chan context.Context, 1)
+		start := startServer
+		if viaHTTP {
+			start = startServerHTTP
+		}
+		cc := start(t, nil, func(_ any, ss grpc.ServerStream) error {
+			ctxs <- ss.Context()
+			<-ss.Context().Done()
+			return nil
+		})
+		// a client context whose Deadline() is near but which is itself never done
+		ctx := deadlineOnly{context.Background(), time.Now().Add(300 * time.Millisecond)}
+		if _, err := cc.NewStream(ctx, &streamDesc, "/t.S/S"); err != nil {
+			t.Fatal(err)
+		}
+		run := <-ctxs
+		name := fmt.Sprintf("http=%v server deadline", viaHTTP)
+		checkCauseAfter(t, name, run)
+		if c := context.Cause(run); c != run.Err() || viaHTTP && c != context.DeadlineExceeded {
+			t.Errorf("%s: Err %v, Cause %v", name, run.Err(), c)
+		}
+		t.Logf("%s: Err %v, Cause %v", name, run.Err(), context.Cause(run))
+	}
+}
+
+// deadlineOnly reports a deadline and is never done.
+type deadlineOnly struct {
+	context.Context
+	d time.Time
+}
+
+func (c deadlineOnly) Deadline() (time.Time, bool) { return c.d, true }
 
 // causeOk: nil, a context error or ErrGRPCNoLeader (v3rpc.ctxCauseOk's set).
 func causeOk(c error) bool {
