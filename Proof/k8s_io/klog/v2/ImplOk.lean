@@ -65,11 +65,14 @@ else: in particular nothing about what is written.
 The three settings are the ones its body branches on. `toStderr` and `legacyStderrThresholdBehavior` make it write the
 line to standard error and to nothing else: no log file is created, whose failure would end the process. No
 `traceLocation` is set, so it appends no stack trace. `s` is a warning or an error: `Fatal` ends the process, and a value
-out of range indexes `severityStats` out of bounds. It locks `l.mu` itself; its caller must not hold it (no translated
-code locks it).
+out of range indexes `severityStats` out of bounds. It locks `l.mu` itself, so its caller
+must not hold it. Three translated functions lock it: the flag values' `String` methods (`moduleSpec`, `traceLocation`),
+which klog's `init` runs, and `VDepth`, only with a `-vmodule` filter set. Each releases it before returning and logs
+nothing while it holds it. `mu` is unexported, so no client can hold it.
 
-**What it assumes about standard error**: that the write to `os.Stderr` returns; klog ignores its error. Perennial leaves
-the standard streams undefined, so this cannot be proved. The assumption is not new: the axioms `klog.Errorf.implOk` and
+**What it assumes about standard error**: that the write to `os.Stderr` returns; klog ignores its error. A write to a closed
+pipe can end the process with `SIGPIPE`: an exit, not a panic. Perennial leaves the standard streams undefined, so this
+cannot be proved. The assumption is not new: the axioms `klog.Errorf.implOk` and
 `klog.Warningf.implOk`, which this one replaced (2026-12-28), already contained it. -/
 axiom klog.loggingT.output.implOk [_root_.Perennial.k8s_io.klog.v2.Assumptions] :
   klog.loggingT.output.implSpec (GF := GF) (hG := hG) k8s_io.klog.v2.loggingT.output.impl
