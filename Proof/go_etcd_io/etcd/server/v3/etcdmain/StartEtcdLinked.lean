@@ -14,11 +14,23 @@ The hypotheses left:
   `embed.errReadable_ne_nil` and `etcdmain.serving_memberID`/`serving_runs` (`crash/robust/MemberStart.lean`), over one Go law,
   `transport.NewTimeoutTransport.specReadable`, and the facts of `Robust.memberFm`;
 * functions translated by name only: `time.ParseDuration`, `slices.Compact`;
-* for `startEtcdOrProxyV2`, those of `StartLinked.lean` but `startEtcd.law`.
+* for `startEtcdOrProxyV2`, those of `StartLinked.lean` but `startEtcd.law` and `afterStart.law` (`etcdmain.afterStart.wp_linked`), which rests on
+  `os.signal.NotifyQuiet.spec os.signal.quietSigs` (signals, B5), `daemon.SdNotify.spec` (`net.UnixAddr` is an axiomatized type), `types.URLs.String.law`
+  (translated by name only) and `etcdmain.notifySocketUnset` (B6).
 -/
 module
 
 public import Proof.go_etcd_io.etcd.pkg.v3.osutil.RegisterInterruptHandler
+public import Proof.go_etcd_io.etcd.pkg.v3.osutil.Exit
+public import Proof.go_etcd_io.etcd.pkg.v3.osutil.HandleInterrupts
+public import Proof.go_etcd_io.etcd.server.v3.etcdmain.AfterStart
+public import Proof.go_etcd_io.etcd.server.v3.etcdmain.notifySystemd
+public import Proof.go_etcd_io.etcd.client.pkg.v3.verify.Assert
+public import Proof.os.Exit
+public import Proof.strings.Contains
+public import Proof.go_uber_org.zap.Logger__Info
+public import Proof.go_uber_org.zap.Error
+public import Proof.go_uber_org.zap.Strings
 public import Perennial.Proof.sync.Link
 public import Proof.go_etcd_io.etcd.server.v3.etcdmain.startEtcd
 public import Proof.go_etcd_io.etcd.server.v3.etcdmain.StartLinked
@@ -211,6 +223,25 @@ theorem etcdmain.startEtcd.wp_atArgs (Ap : List _root_.Perennial.net.url.URL →
   iapply HΦ
   iexists r0
   iexact HQ
+
+/-- **The statements after `startEtcd`**, at a command line's settings: `etcdmain.startEtcdOrProxyV2.wp_linked`'s hypothesis `wp_afterStart`, at the `Q` of
+`etcdmain.startEtcd.wp_atArgs` for errors that can be read. What it rests on: the file header. -/
+theorem etcdmain.afterStart.wp_linked [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (W : Loc → IProp GF) (lvl : GoString)
+    (sets : List etcdmain.MainArg) (d : etcdmain.StartPick)
+    (hstart : ∀ r0 : embed.CfgRefs, etcdmain.startOk (etcdmain.applyArgs (etcdmain.mainSt0 r0 lvl) sets))
+    (hns : etcdmain.notifySocketUnset (GF := GF) (hG := hG))
+    (wp_Notify : os.signal.NotifyQuiet.spec (GF := GF) (hG := hG) os.signal.quietSigs)
+    (wp_SdNotify : daemon.SdNotify.spec (GF := GF) (hG := hG))
+    (wp_URLsString : types.URLs.String.law (GF := GF) (hG := hG)) :
+    etcdmain.afterStart.law (GF := GF) (hG := hG) (fun ec stopped errc err => iprop(∃ r0 : embed.CfgRefs,
+      etcdmain.startRet (etcdmain.applyArgs (etcdmain.mainSt0 r0 lvl) sets) d (errReadable (hG := hG)) W ec stopped errc err)) :=
+  etcdmain.afterStart.law_holds (fun r0 => etcdmain.applyArgs (etcdmain.mainSt0 r0 lvl) sets) d W hstart hns
+    (osutil.HandleInterrupts.wp_proof verify.Assert.wp_proof wp_Notify)
+    (etcdmain.notifySystemd.wp_proof wp_SdNotify (zap.Logger.Info.wp_proof flags.zap.Logger.wp_check flags.zapcore.CheckedEntry.wp_Write))
+    wp_URLsString
+    (osutil.Exit.wp_proof _root_.Perennial.sync.Mutex.wp_Lock flags.os.wp_Exit) flags.os.wp_Exit strings.Contains.wp_proof
+    embed_config.embed.Config.wp_InitialClusterFromName flags.zap.Logger.wp_Warn flags.zap.Logger.wp_Fatal flags.zap.wp_String zap.Strings.wp_proof
+    zap.Error.wp_proof
 
 end linked
 
