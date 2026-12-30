@@ -13,7 +13,7 @@ axiom addrClaim 2856782305012976628
 axiom go_humanize.Bytes.implOk 16295714924032601532
 axiom grpc.ClientConn.Invoke.wp_proof 5937962610954280321
 axiom grpc.ClientConn.NewStream.wp_proof 12268605508128792913
-axiom prometheus.HistogramVec.WithLabelValues.implOk 4884540708356933568
+axiom prometheus.HistogramVec.WithLabelValues.implOk 15671386674284467384
 axiom prometheus.histogram.Observe.implOk 8873696383730110657
 axiom proto.EqualStatus.implOk 10522554373769022884
 axiom rand.Float64.implOk 7655886293047999035

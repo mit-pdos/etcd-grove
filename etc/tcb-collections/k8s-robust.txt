@@ -13,7 +13,7 @@
 #   etc/tcb-report.py --collection etc/tcb-collections/k8s-robust.txt --check --update
 roots ^Proof/github_com/mit_pdos/etcd_grove/examples/k8s/dist/crash/Results\.lean$
 axiom Perennial.go_etcd_io.etcd.client.v3.init_0_implOk 14757621284822129918
-axiom Perennial.go_etcd_io.etcd.server.v3.etcdserver.init_0_implOk 9623282351489334023
+axiom Perennial.go_etcd_io.etcd.server.v3.etcdserver.init_0_implOk 11704698022350345931
 axiom Perennial.google_golang_org.grpc.grpclog.init_0_implOk 16428221120806290811
 axiom Perennial.google_golang_org.grpc.internal.binarylog.AddrToProto_initOk 6644108820981460987
 axiom Perennial.google_golang_org.grpc.internal.binarylog.DefaultSink_initOk 10830744037830406215
@@ -98,18 +98,18 @@ axiom metrics.RecordStorageListMetrics.implOk 829147270448694441
 axiom netutil.GetDefaultHost.implOk 17624275456524619544
 axiom os.Getpagesize.implOk 5786832145342143509
 axiom probing.NewHandler.implOk 11296721131882998370
-axiom prometheus.CounterVec.With.implOk 11778472831453100167
-axiom prometheus.CounterVec.WithLabelValues.implOk 13869767719801075279
-axiom prometheus.GaugeVec.With.implOk 1130636658283583011
-axiom prometheus.GaugeVec.WithLabelValues.implOk 11362236526692348489
-axiom prometheus.HistogramVec.WithLabelValues.implOk 4884540708356933568
+axiom prometheus.CounterVec.With.implOk 13299991360714890621
+axiom prometheus.CounterVec.WithLabelValues.implOk 7091826011545417373
+axiom prometheus.GaugeVec.With.implOk 3691441570968656914
+axiom prometheus.GaugeVec.WithLabelValues.implOk 13111165668864566189
+axiom prometheus.HistogramVec.WithLabelValues.implOk 15671386674284467384
 axiom prometheus.NewCounter.implOk 3616246866988437715
-axiom prometheus.NewCounterVec.implOk 12785474627014690283
+axiom prometheus.NewCounterVec.implOk 13255194444238497107
 axiom prometheus.NewGauge.implOk 14805767999574082773
 axiom prometheus.NewGaugeFunc.implOk 5332354617947522840
-axiom prometheus.NewGaugeVec.implOk 2599918004257281519
+axiom prometheus.NewGaugeVec.implOk 10925250302428753206
 axiom prometheus.NewHistogram.implOk 16765167558413535882
-axiom prometheus.NewHistogramVec.implOk 17157466214544234407
+axiom prometheus.NewHistogramVec.implOk 11247886491877233242
 axiom prometheus.histogram.Observe.implOk 8873696383730110657
 axiom promhttp.Handler.implOk 12506639807839077803
 axiom proto.EqualStatus.implOk 10522554373769022884

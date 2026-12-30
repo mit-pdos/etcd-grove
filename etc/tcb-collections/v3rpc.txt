@@ -35,8 +35,8 @@ axiom http.WithContext_implOk 18008195852519849487
 axiom http.respRead_implOk 15831229284165871716
 axiom leasehttp.ClientDo.implOk 2410505642189765617
 axiom leasehttp.transportErr_notLeaseNotFoundP 3861070483560639187
-axiom prometheus.CounterVec.WithLabelValues.implOk 13869767719801075279
-axiom prometheus.HistogramVec.WithLabelValues.implOk 4884540708356933568
+axiom prometheus.CounterVec.WithLabelValues.implOk 7091826011545417373
+axiom prometheus.HistogramVec.WithLabelValues.implOk 15671386674284467384
 axiom prometheus.histogram.Observe.implOk 8873696383730110657
 axiom proto.EqualStatus.implOk 10522554373769022884
 axiom reflect.DeepEqual.implOk_pgidSet 3117627323415534057

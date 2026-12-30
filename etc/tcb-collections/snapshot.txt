@@ -30,10 +30,10 @@ axiom http.RespClose_implOk 8369644766554157186
 axiom http.WithContext_implOk 18008195852519849487
 axiom http.respRead_implOk 15831229284165871716
 axiom http.respWrite_implOk 15148722001228037999
-axiom prometheus.CounterVec.WithLabelValues.implOk 13869767719801075279
-axiom prometheus.GaugeVec.With.implOk 1130636658283583011
-axiom prometheus.GaugeVec.WithLabelValues.implOk 11362236526692348489
-axiom prometheus.HistogramVec.WithLabelValues.implOk 4884540708356933568
+axiom prometheus.CounterVec.WithLabelValues.implOk 7091826011545417373
+axiom prometheus.GaugeVec.With.implOk 3691441570968656914
+axiom prometheus.GaugeVec.WithLabelValues.implOk 13111165668864566189
+axiom prometheus.HistogramVec.WithLabelValues.implOk 15671386674284467384
 axiom prometheus.histogram.Observe.implOk 8873696383730110657
 axiom proto.CloneConfState.wp_proof 5079230418568117489
 axiom proto.CloneEntry.wp_proof 3230757213854152364

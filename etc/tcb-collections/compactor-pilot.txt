@@ -10,7 +10,7 @@ roots ^v3compactor\.
 roots ^clockwork\.
 roots ^EtcdServer\.wp_Compact$
 axiom go_humanize.Bytes.implOk 16295714924032601532
-axiom prometheus.HistogramVec.WithLabelValues.implOk 4884540708356933568
+axiom prometheus.HistogramVec.WithLabelValues.implOk 15671386674284467384
 axiom prometheus.histogram.Observe.implOk 8873696383730110657
 axiom reflect.DeepEqual.implOk_pgidSet 3117627323415534057
 axiom traceutil.Tracer.Start.implOk 11191671843057153175
