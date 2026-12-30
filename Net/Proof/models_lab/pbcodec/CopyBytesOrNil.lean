@@ -40,10 +40,12 @@ theorem CopyBytesOrNil.wp_proof (wp_CopyBytes : CopyBytes.spec (GF := GF) (hG :=
     subst hvs
     iapply HΦ
     iframe Hv
-    isplitl
+    isplitr
     · iapply ownSlice_nil
+    isplitr
     · ipureintro; intro _; rfl
-  · wp_apply wp_CopyBytes $$ [$Hv] as %s ⟨Hs, -, -, Hv⟩
+    · iapply ownSliceCap_nil
+  · wp_apply wp_CopyBytes $$ [$Hv] as %s ⟨Hs, Hc, -, Hv⟩
     iapply HΦ
     iframe
     ipureintro

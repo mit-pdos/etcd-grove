@@ -9,6 +9,7 @@ module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.ClientViewDist
 public import Proof.go_etcd_io.etcd.client.v3.InvLessor
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.LeaseKeepAliveReqCodec
 
 @[expose] public section
 
@@ -43,12 +44,12 @@ theorem etcdSvc_ka (Γ : DistView) (mid : w64) (hauth : Γ.auth = false) (hlm : 
 theorem ka_stream_at [π : NetProtoGS] (a : GoString) (Γ : DistView) (mid : w64) (hauth : Γ.auth = false)
     (hlm : Γ.kv.lm = .revocable) :
     callerAddrAt (Gg := hG.goose_globalGS) a Γ mid ⊢
-      isGrpcStreamMd (Req := pbLeaseKeepAliveRequest) (Rep := pbLeaseKeepAliveResponse) a
+      isGrpcStreamMd (Req := pbLeaseKeepAliveRequestU) (Rep := pbLeaseKeepAliveResponse) a
         go!"/etcdserverpb.Lease/LeaseKeepAlive" kaUpV (fun _ => etcdKaSpecV Γ.kv) := by
   iintro #Ha
   iunfold callerAddrAt at Ha
   icases Ha with ⟨%σ, %Svc, #Ha, %hentry, -⟩
-  iapply (isGrpcStreamMd_of_addr (Req := pbLeaseKeepAliveRequest) (Rep := pbLeaseKeepAliveResponse) (σ := σ)
+  iapply (isGrpcStreamMd_of_addr (Req := pbLeaseKeepAliveRequestU) (Rep := pbLeaseKeepAliveResponse) (σ := σ)
     a go!"/etcdserverpb.Lease/LeaseKeepAlive" Svc kaUpV (fun _ => etcdKaDnV Γ.kv) (fun _ => etcdKaSpecV Γ.kv)
     (hentry.ne (etcdSvc_ka Γ mid hauth hlm) (by decide))) $$ [Ha]
   iframe Ha
@@ -60,7 +61,7 @@ theorem ka_streams_at [π : NetProtoGS] (Γ : DistView) (M : w64 → Prop) (haut
     (hlm : Γ.kv.lm = .revocable) :
     ∀ eps : List GoString,
       ([∗list] a ∈ eps, ∃ mid : w64, ⌜M mid⌝ ∗ callerAddrAt (Gg := hG.goose_globalGS) a Γ mid) ⊢
-      isGrpcStreamsMd (Req := pbLeaseKeepAliveRequest) (Rep := pbLeaseKeepAliveResponse) eps
+      isGrpcStreamsMd (Req := pbLeaseKeepAliveRequestU) (Rep := pbLeaseKeepAliveResponse) eps
         go!"/etcdserverpb.Lease/LeaseKeepAlive" (fun _ => kaUpV) (fun _ _ => etcdKaSpecV Γ.kv)
   | [] => by
     iintro -

@@ -33,7 +33,7 @@ theorem grpc.keepaliveMinIs_of_init :
   ihave #Hi : (_root_.Perennial.go_etcd_io.etcd.cache.v3.google_golang_org.grpc.internal.internalInit (hG := hG) : IProp GF) $$ []
   · iapply isPkgInit_access $$ Hp
   iunfold _root_.Perennial.go_etcd_io.etcd.cache.v3.google_golang_org.grpc.internal.internalInit at Hi
-  icases Hi with ⟨-, -, -, -, #Hk⟩
+  icases Hi with ⟨-, -, -, -, #Hk, -⟩
   iunfold grpc.keepaliveMinIs
   iexact Hk
 

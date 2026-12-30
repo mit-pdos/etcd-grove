@@ -278,7 +278,7 @@ def decsSend (l : Loc) (ds : List DSlot) : IProp GF :=
     repDecs l .discard ds)
 
 /-- A sender's `*RecorderResponse` holding `r` (`ESP`'s reply), its encoding below `2 ^ 32` (gRPC's
-`grpcMsgMax`: what `grpcRepliesBounded` asks of a reply; plan §8 F8). -/
+`grpcMsgMax`: what `SendBounded` asks of a reply; plan §8 F8). -/
 def rrSend (l : Loc) (r : RR) : IProp GF :=
   iprop(⌜rrIn r ∧ (encRR r).length < 2 ^ 32⌝ ∗ isPkgInit (PROP := IProp GF) pkg_id.raxos.replica.src ∗ repRR l .discard r)
 
@@ -315,7 +315,7 @@ theorem rrSend_in (l : Loc) (r : RR) : rrSend (GF := GF) l r ⊢ ⌜rrIn r⌝ :=
 theorem dRespSend_in (l : Loc) (bs : List Batch) : dRespSend (GF := GF) l bs ⊢ ⌜∀ b ∈ bs, batchIn b⌝ := by
   unfold dRespSend; iintro ⟨%H, -, -⟩; ipureintro; exact H.1
 
-/-- A sender's reply fits gRPC's bound (`grpcRepliesBounded`). -/
+/-- A sender's reply fits gRPC's bound (`SendBounded`). -/
 theorem rrSend_wire (l : Loc) (r : RR) : rrSend (GF := GF) l r ⊢ ⌜(encRR r).length < 2 ^ 32⌝ := by
   unfold rrSend; iintro ⟨%H, -, -⟩; ipureintro; exact H.2
 theorem dRespSend_wire (l : Loc) (bs : List Batch) :

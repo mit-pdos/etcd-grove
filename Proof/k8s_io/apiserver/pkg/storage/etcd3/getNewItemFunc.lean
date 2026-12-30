@@ -40,6 +40,7 @@ theorem getNewItemFunc.wp_proof
   intro Obj S L pl v
   wp_start as %Hpre
   obtain ⟨hty, hun, hv⟩ := Hpre
+  obtain ⟨V, _, _, _, hnew⟩ := S.newObj
   ihave #Pr : isPkgInit (PROP := IProp GF) pkg_id.reflect $$ []
   · iPkgInit
   wp_auto
@@ -59,14 +60,14 @@ theorem getNewItemFunc.wp_proof
   iunfold newItemOk
   iintro !> %Ψ HΨ
   wp_auto
-  wp_apply +noauto (wp_New et S.objTy) as %w %q ⟨%hwq, Hn⟩
+  wp_apply +noauto (wp_New V et S.objTy) as %w %q ⟨%hwq, Hn⟩
   · ipureintro; exact het
   wp_apply (wp_Interface w S.objTy q)
   · ipureintro; exact hwq.1
   simp only [hty.1, ↓reduceIte]
   iapply wp_fupd
   wp_auto
-  imod (S.newObj q) $$ Hn with Ho
+  imod (hnew q) $$ Hn with Ho
   imodintro
   iapply HΨ $$ Ho
 

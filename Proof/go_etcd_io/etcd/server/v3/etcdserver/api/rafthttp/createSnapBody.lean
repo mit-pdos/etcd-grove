@@ -61,7 +61,7 @@ theorem rafthttp.createSnapBody.wp_proof
   intro lg m ml rc st Φ Hlg Hms
   wp_start as ⟨#Hmsg, #Hml, #Hmb, Hrs⟩
   -- the envelope's message, bounded: the sender's bound (raft-entsize [r3c])
-  ihave ⟨#HfM, ⟨%tsz, #HfT, -⟩, %rd, %ri, #HfR, %Hrd, #Hwrap, #Hclose⟩ := hFields m ml rc $$ Hmsg
+  ihave ⟨#HfM, ⟨%tsz, #HfT, -⟩, %ri, #HfR, %Hrd, #Hclose⟩ := hFields m ml rc $$ Hmsg
   wp_auto
   rename_i Φs bp
   irename: (bp ↦ (zero_val _root_.Perennial.bytes.Buffer)) => Hb0
@@ -84,15 +84,14 @@ theorem rafthttp.createSnapBody.wp_proof
   simp only [List.nil_append] at Hh
   subst Hh
   wp_auto
-  ihave Hrs' := Hwrap $$ %Φs Hrs
   wp_apply (wp_slice_literal (V := GoInterface)
-    [interface.mkOk (go.GoType.PointerType _root_.Perennial.bytes.Buffer.ty) #bp, rd])
+    [interface.mkOk (go.GoType.PointerType _root_.Perennial.bytes.Buffer.ty) #bp, rc])
   isplitr
   · ipureintro; rfl
   iintro %slp ⟨Hsl, -⟩
   ihave #Hio : isPkgInit (PROP := IProp GF) pkg_id.io $$ []
   · iPkgInit
-  wp_apply hMulti _ _ bp (msgFrame bs) rd Φs $$ [$Hsl $Hbuf $Hrs'] as %mr Hmr
+  wp_apply hMulti _ _ bp (msgFrame bs) rc Φs $$ [$Hsl $Hbuf $Hrs] as %mr Hmr
   (try wp_auto)
   wp_alloc rac as Hrac
   iStructNamed Hrac

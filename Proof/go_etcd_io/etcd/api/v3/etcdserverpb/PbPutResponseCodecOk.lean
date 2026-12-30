@@ -7,6 +7,7 @@ amendment 1); the round trip `putRespDecodeC_enc`, the decoded size bound `putRe
 -/
 module
 
+public import Proof.google_golang_org.protobuf.proto.PbExactOk
 public import Proof.google_golang_org.protobuf.proto.PbCodecOk
 public import Proof.google_golang_org.protobuf.proto.PbOwned
 public import Spec.go_etcd_io.etcd.api.v3.etcdserverpb.PutResponse__PbModelSize
@@ -93,7 +94,7 @@ theorem pbPutRespC_codecOk
     · iPkgInit
     ihave Hfr' : (if true = true then putRespFresh (GF := GF) l c else True) $$ []
     · simp only [↓reduceIte]; iexact Hfr
-    wp_apply (wp_Size l c true true (fun _ => rfl)) $$ [$Hat $Hro $Hfr'] as %n ⟨%Hn, -⟩
+    wp_apply (wp_Size l c true true (fun _ _ => rfl)) $$ [$Hat $Hro $Hfr'] as %n ⟨%Hn, -⟩
     iapply HΦ
     ipureintro; exact Hn hsz
   -- PbModelAppend(b, true): the frozen message's fields at `□`, its sub-messages' witnesses
@@ -226,7 +227,7 @@ theorem pbPutRespC_ownedOk
   try dsimp only [pbPutRespO]
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   -- decC ⊢ |={E}=> ownC
-  · intro l (c : PutRespC) E; exact pbOwned_dec_of_ent .rfl E
+  · intro l (c : PutRespC) E; exact putRespDecC_own l c E
   -- blank ⊢ anyC
   · intro l
     show (l ↦ (zero_val etcdserverpb.PutResponse) : IProp GF) ⊢ putRespAny l
@@ -385,6 +386,104 @@ theorem pbPutRespC_ownedOk
     wp_apply (wp_Reset l) $$ [$Hany]
     iapply HΦ
     try iframe
+
+set_option synthInstance.maxSize 512 in
+set_option synthInstance.maxHeartbeats 200000 in
+set_option maxHeartbeats 2000000 in
+/-- **`etcdserverpb.PutResponse`'s generated marshal writes the content's encoding at every size** (`PbExactOk`);
+every content marshals. -/
+theorem pbPutRespC_exactOk
+    (wp_Size : PutResponse.PbModelSize.spec (GF := GF) (hG := hG))
+    (wp_SizeOwned : PutResponse.PbModelSize.specOwned (GF := GF) (hG := hG))
+    (wp_Append : PutResponse.PbModelAppend.specExact (GF := GF) (hG := hG)) :
+    PbExactOk (pbPutRespC (GF := GF)) pbPutRespO
+      (fun c => (pbPutRespC (GF := GF)).data.marshals ((pbPutRespC (GF := GF)).data.modelOf c)) := by
+  refine pbExactOk_intro ?_ ?_ ?_ ?_ <;>
+    simp only [pbPutRespC_ty, pbPutRespC_roC, pbPutRespO_ownC]
+  -- PbModelSize(false), frozen
+  · intro l (c : PutRespC)
+    wp_start_folded as #Hro
+    ihave #Hat : isPkgInit (PROP := IProp GF) pkg_id.sync.atomic $$ []
+    · iPkgInit
+    wp_apply (wp_Size l c false false (fun h => by cases h)) $$ [$Hat $Hro] as %n -
+    · simp only [Bool.false_eq_true, ↓reduceIte]
+      itrivial
+    iapply HΦ
+    itrivial
+  -- PbModelSize(false), owned
+  · intro l (c : PutRespC)
+    wp_start_folded as Hown
+    ihave #Hat : isPkgInit (PROP := IProp GF) pkg_id.sync.atomic $$ []
+    · iPkgInit
+    iunfold putRespOwnC at Hown
+    icases Hown with ⟨%sc, %ph, %pk, Hown⟩
+    wp_apply (wp_SizeOwned l c sc ph pk false) $$ [$Hat $Hown] as %n ⟨%sc', Hown, -⟩
+    · simp only [Bool.false_eq_true, ↓reduceIte]; itrivial
+    iapply HΦ
+    unfold putRespOwnC
+    iexists sc', ph, pk
+    iexact Hown
+  -- PbModelAppend(b, true), frozen
+  · intro l (c : PutRespC) b bs
+    wp_start_folded as ⟨#Hro, Hb, Hcap⟩
+    ihave #Hat : isPkgInit (PROP := IProp GF) pkg_id.sync.atomic $$ []
+    · iPkgInit
+    iunfold putRespRoC at Hro
+    icases Hro with ⟨%Hl, #Hsubs, #Hpb, -⟩
+    iunfold putRespSubs at Hsubs
+    icases Hsubs with ⟨%ph, %pk, #HH, #HP, #Hh, #Hk⟩
+    iunfold pbMsg at Hpb
+    icases Hpb with ⟨-, ⟨%us, #HU, #HUs⟩, -⟩
+    wp_apply (wp_Append l DFrac.discard DFrac.discard ph pk us c b bs true Hl)
+      $$ [$Hat $HH $HP $Hh $Hk $HU $HUs $Hb $Hcap] as %b' %err ⟨-, -, -, -, Hr⟩
+    iapply HΦ
+    iintro %He
+    ihave ⟨Hb', Hcap'⟩ := Hr $$ %He
+    rw [pbEncC_pbPutRespC]
+    isplitl [Hb']
+    · iexact Hb'
+    isplitl [Hcap']
+    · iexact Hcap'
+    ipureintro; exact trivial
+  -- PbModelAppend(b, true), owned: its struct split into its fields
+  · intro l (c : PutRespC) b bs
+    wp_start_folded as ⟨Hown, Hb, Hcap⟩
+    ihave #Hat : isPkgInit (PROP := IProp GF) pkg_id.sync.atomic $$ []
+    · iPkgInit
+    iunfold putRespOwnC at Hown
+    icases Hown with ⟨%sc, %ph, %pk, Hown⟩
+    iunfold putRespOwnP at Hown
+    icases Hown with ⟨%sv, Hl, %Hv, #Hh, #Hk, ⟨%du, HUs⟩⟩
+    icases typedPointsto_not_null_dup _ _ _ $$ Hl with ⟨Hl, %Hl0⟩
+    obtain ⟨hph, hpk, hsc, Huf⟩ := Hv
+    rcases sv with ⟨st, PH, PK, us, S⟩
+    simp only at hph hpk hsc
+    subst PH PK S
+    iStructNamed Hl
+    wp_apply (wp_Append l (DFrac.own 1) du ph pk us c b bs true Hl0)
+      $$ [$Hat $Header $PrevKv $Hh $Hk $unknownFields $HUs $Hb $Hcap]
+      as %b' %err ⟨Header, PrevKv, HU, HUs, Hr⟩
+    iapply HΦ
+    isplitr [Hr]
+    · unfold putRespOwnC putRespOwnP
+      iexists sc, ph, pk
+      iexists (etcdserverpb.PutResponse.mk st ph pk us sc)
+      isplitl [state Header PrevKv HU sizeCache]
+      · iapply typedPointsto_combine _ _ _ Hl0
+        simp only [TypedPointsto.typedPointstoDef]
+        iframe
+      isplitr
+      · ipureintro; exact ⟨rfl, rfl, rfl, Huf⟩
+      iframe Hh Hk
+      iexists du; iexact HUs
+    iintro %He
+    ihave ⟨Hb', Hcap'⟩ := Hr $$ %He
+    rw [pbEncC_pbPutRespC]
+    isplitl [Hb']
+    · iexact Hb'
+    isplitl [Hcap']
+    · iexact Hcap'
+    ipureintro; exact trivial
 
 end proof
 

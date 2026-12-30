@@ -89,11 +89,23 @@ theorem pbAuthUserChangePasswordRespC_marshalFailOk_linked :
   pbMarshalFailOk_of_total _ _ pbAuthUserChangePasswordRespC_codecOk_linked
     pbAuthUserChangePasswordRespC_ownedOk_linked (fun _ => trivial)
 
+open models_lab.pbcodec in
+theorem AuthUserChangePasswordResponse.wp_PbModelAppendExact : AuthUserChangePasswordResponse.PbModelAppend.specExact (GF := GF) (hG := hG) :=
+  AuthUserChangePasswordResponse.PbModelAppend.wp_proofExact AppendTag.wp AppendVarint.wp ResponseHeader.wp_PbModelSize
+    ResponseHeader.wp_PbModelAppend
+
+/-- **`etcdserverpb.AuthUserChangePasswordResponse`'s generated marshal writes the content's encoding at every size** (`PbExactOk`), over the
+linked proofs. -/
+theorem pbAuthUserChangePasswordRespC_exactOk_linked : PbExactOk (pbAuthUserChangePasswordRespC (GF := GF)) pbAuthUserChangePasswordRespO
+    (fun c => (pbAuthUserChangePasswordRespC (GF := GF)).data.marshals ((pbAuthUserChangePasswordRespC (GF := GF)).data.modelOf c)) :=
+  pbAuthUserChangePasswordRespC_exactOk AuthUserChangePasswordResponse.wp_PbModelSize AuthUserChangePasswordResponse.wp_PbModelSizeOwned AuthUserChangePasswordResponse.wp_PbModelAppendExact
+
 end linked
 
 -- the axioms of the checks: Lean's only
 #print axioms pbAuthUserChangePasswordRespC_codecOk_linked
 #print axioms pbAuthUserChangePasswordRespC_ownedOk_linked
+#print axioms pbAuthUserChangePasswordRespC_exactOk_linked
 #print axioms pbAuthUserChangePasswordRespC_marshalFailOk_linked
 
 end EtcdGrove

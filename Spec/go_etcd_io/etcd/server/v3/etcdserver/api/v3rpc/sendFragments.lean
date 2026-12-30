@@ -3,7 +3,7 @@
 fragments. Lean-first; SpecPlan's statement (`SpecPlan/Spec/.../v3rpc/sendFragments.lean`) over the real tree's
 vocabulary (`v3rpc/WatchFrag.lean`): the response a literal (`watchRespLit`: the send loop builds it, and
 `proto.Size` sizes the owned struct, `proto.SizeWatchRespOwned`), each message sent the reply model's
-(`pbWatchResponse.send`), the caller's failure predicate `F` (grpc's `Send` fails with its token at the old or the
+(`pbWatchResponseU.send`), the caller's failure predicate `F` (grpc's `Send` fails with its token at the old or the
 new list). **User**: `serverWatchStream.sendLoop`'s `sendWatch` for a watch created with `Fragment`, with
 `sws.gRPCStream.Send` as `sendFunc` (`S ms` the stream's sender token after the fragments `ms`).
 
@@ -36,7 +36,7 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
 
 /-- **`sendFragments(wr, maxRequestBytes, sendFunc)`** of a literal `wr` holding `m`, for a `sendFunc` that sends
-each message it is given (the reply model's, `pbWatchResponse.send`, a prefix of a cut of `m`) in a state `S`
+each message it is given (the reply model's, `pbWatchResponseU.send`, a prefix of a cut of `m`) in a state `S`
 indexed by the messages sent so far, or fails (`F err`): sends `m` whole or as fragments (`fragmentsOf`), in order,
 stopping at the first error, which it returns. -/
 abbrev v3rpc.sendFragments.spec : Prop :=
@@ -45,7 +45,7 @@ abbrev v3rpc.sendFragments.spec : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
       v3rpc.watchRespLit wr m ∗ S [] ∗
       □ (∀ (ms : List v3rpc.WatchRespM) (p : Loc) (m' : v3rpc.WatchRespM),
-        {{ S ms ∗ (v3rpc.pbWatchResponse (GF := GF)).send p m' ∗ ⌜v3rpc.fragPrefix m (ms ++ [m'])⌝ }}
+        {{ S ms ∗ (v3rpc.pbWatchResponseU (GF := GF)).send p m' ∗ ⌜v3rpc.fragPrefix m (ms ++ [m'])⌝ }}
           (App (Val #send) (Val #p))
         {{ (err : GoInterface), RET #err;
             (⌜err = GoInterface.nil⌝ ∗ S (ms ++ [m'])) ∨ (⌜err ≠ GoInterface.nil⌝ ∗ F err) }}) }}

@@ -54,6 +54,11 @@ for f in notes/status-history.md; do
   if [ "$new" -lt "$old" ]; then
     echo "land: $f is append-only, but $branch shortens it ($old -> $new lines); lean unchanged"; exit 1
   fi
+  # and lean's text is a prefix of the branch's: lines are only added, at the end (2026-12-30: a merge
+  # driver that kept the wrong side replaced one of lean's lines, the count unchanged)
+  if ! cmp -s <(git show "lean:$f" 2>/dev/null) <(git show "HEAD:$f" 2>/dev/null | head -n "$old"); then
+    echo "land: $f is append-only, but $branch changes lean's lines (lean's text is not a prefix); lean unchanged"; exit 1
+  fi
 done
 if [ -z "$(git diff --name-only lean HEAD -- . ':!notes' ':(exclude,top,glob)*.md')" ]; then
   echo "land: notes and top-level docs only, gates skipped"

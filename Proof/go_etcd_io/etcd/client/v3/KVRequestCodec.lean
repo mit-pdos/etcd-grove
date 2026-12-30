@@ -204,7 +204,7 @@ theorem putReqRecvU_isU (l : Loc) (o : OpFull) :
 
 /-- **`pbPutRequest` restated over the instance.** -/
 def pbPutRequestU : ProtoMsg GF :=
-  { pbPutRequest with send := putReqSendU, recv := putReqRecvU,
+  { pbPutRequest with enc := some putReqEncU, send := putReqSendU, recv := putReqRecvU,
                       recv_persistent := fun l o => putReqRecvU_persistent l o }
 
 theorem pbPutRequestU_send : (pbPutRequestU (GF := GF)).send = putReqSendU := rfl
@@ -297,24 +297,26 @@ def rangeReqSendU (l : Loc) (o : OpFull) : IProp GF :=
   iprop(∃ c : RangeReqC, (pbRangeReqO (GF := GF)).ownC l c ∗
     ⌜rangeReqToM c = o ∧ c.uf = [] ∧ opWireLen o < grpcMsgMax⌝)
 
-/-- **A received `*RangeRequest` holding the get `o`** (restated): frozen. -/
+/-- **A received `*RangeRequest` holding the get `o`** (restated): frozen, no unknown fields, its encoding
+below grpc's (as `delRangeReqRecvU`). -/
 def rangeReqRecvU (l : Loc) (o : OpFull) : IProp GF :=
-  iprop(∃ c : RangeReqC, (pbRangeReqC (GF := GF)).data.roC l c ∗
-    ⌜rangeReqToM c = o ∧ opWireLen o < grpcMsgMax⌝)
+  iprop(∃ c : RangeReqC, (pbRangeReqC (GF := GF)).data.roC l c ∗ rangeReqBytesNil l c ∗
+    ⌜rangeReqToM c = o ∧ opWireLen o < grpcMsgMax ∧ c.uf = [] ∧ rangeReqSize c < grpcMsgMax⌝)
 
 instance rangeReqRecvU_persistent (l : Loc) (o : OpFull) : Persistent (rangeReqRecvU (GF := GF) l o) := by
   unfold rangeReqRecvU; simp only [pbRangeReqC_roC]; infer_instance
 
 /-- **`pbRangeRequest` restated over the instance.** -/
 def pbRangeRequestU : ProtoMsg GF :=
-  { pbRangeRequest with send := rangeReqSendU, recv := rangeReqRecvU,
+  { pbRangeRequest with enc := some rangeReqEncU, send := rangeReqSendU, recv := rangeReqRecvU,
                         recv_persistent := fun l o => rangeReqRecvU_persistent l o }
 
 theorem pbRangeRequestU_send : (pbRangeRequestU (GF := GF)).send = rangeReqSendU := rfl
 
 /-- **`RangeRequest`'s freeze law** (#37's, to come). -/
 abbrev rangeReqFreezeLaw : Prop :=
-  ∀ (l : Loc) (c : RangeReqC), (pbRangeReqO (GF := GF)).ownC l c ⊢ |={⊤}=> (pbRangeReqC (GF := GF)).data.roC l c
+  ∀ (l : Loc) (c : RangeReqC), (pbRangeReqC (GF := GF)).data.decC l c ⊢
+    |={⊤}=> (pbRangeReqC (GF := GF)).data.roC l c ∗ rangeReqBytesNil l c
 
 open Iris.ProofMode in
 /-- **The old `send`, with the bound grpc's `Invoke` asks next to it, gives the restated one.** -/
@@ -375,23 +377,24 @@ theorem pbRangeRequestU_codecAt (hfz : rangeReqFreezeLaw (GF := GF)) :
     iintro H; iexists _; iexact H
   · intro l
     exact .rfl
-  · intro l c _ _ henc
-    obtain ⟨c', hc', ⟨-, -, hw⟩, -⟩ := henc
-    have hw' : opWireLen (rangeReqToM c) < grpcMsgMax := by rw [← hc']; exact hw
-    have hfz' : rangeReqOwnC l c ⊢ |={⊤}=> rangeReqRoC l c := hfz l c
-    change rangeReqDecC (GF := GF) l c ⊢ |={⊤}=> rangeReqRecvU l (rangeReqToM c) ∗ iprop(True)
+  · intro l c _ huniq henc
+    obtain ⟨c', -, ⟨hu', huf, hw⟩, heq⟩ := henc
+    obtain rfl : c' = c := huniq c' trivial ((pbRangeReqC_ufValid c').2 hu') heq.symm
+    have hsz : rangeReqSize c' < grpcMsgMax := Nat.lt_of_le_of_lt (rangeReqSize_le c' huf hw) hw
+    have hfz' : rangeReqDecC l c' ⊢ |={⊤}=> rangeReqRoC l c' ∗ rangeReqBytesNil l c' := hfz l c'
+    change rangeReqDecC (GF := GF) l c' ⊢ |={⊤}=> rangeReqRecvU l (rangeReqToM c') ∗ iprop(True)
     iintro H
-    ihave H := rangeReqDecC_own l c $$ H
     ihave Hr := hfz' $$ H
-    imod Hr with Hr
+    imod Hr with ⟨Hr, Hn⟩
     imodintro
     isplitl
     · unfold rangeReqRecvU
       simp only [pbRangeReqC_roC]
-      iexists c
+      iexists c'
       isplitl [Hr]
       · iexact Hr
-      · ipureintro; exact ⟨rfl, hw'⟩
+      · iframe Hn
+        ipureintro; exact ⟨rfl, hw, huf, hsz⟩
     · ipureintro; trivial
 
 /-! ## `DeleteRange` -/
@@ -413,7 +416,7 @@ instance delRangeReqRecvU_persistent (l : Loc) (o : OpFull) :
 
 /-- **`pbDeleteRangeRequest` restated over the instance.** -/
 def pbDeleteRangeRequestU : ProtoMsg GF :=
-  { pbDeleteRangeRequest with send := delRangeReqSendU, recv := delRangeReqRecvU,
+  { pbDeleteRangeRequest with enc := some delRangeReqEncU, send := delRangeReqSendU, recv := delRangeReqRecvU,
                               recv_persistent := fun l o => delRangeReqRecvU_persistent l o }
 
 theorem pbDeleteRangeRequestU_send : (pbDeleteRangeRequestU (GF := GF)).send = delRangeReqSendU := rfl
@@ -516,7 +519,7 @@ def compactReqRecvOwnU (l : Loc) (o : CompactReqM) : IProp GF :=
 
 /-- **`pbCompactionRequest` restated over the instance** (`recv` stays `True`). -/
 def pbCompactionRequestU : ProtoMsg GF :=
-  { pbCompactionRequest with send := compactReqSendU, recvOwn := compactReqRecvOwnU }
+  { pbCompactionRequest with enc := some compactReqEncU, send := compactReqSendU, recvOwn := compactReqRecvOwnU }
 
 theorem pbCompactionRequestU_send : (pbCompactionRequestU (GF := GF)).send = compactReqSendU := rfl
 

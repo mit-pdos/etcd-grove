@@ -7,6 +7,7 @@ module
 public import Spec.go_etcd_io.etcd.client.v3.watchGRPCStream__serveWatchClient
 public import Proof.go_etcd_io.etcd.client.v3.ErrorsNewOk
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.WatchIface
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.WatchStreamU
 
 @[expose] public section
 
@@ -47,7 +48,7 @@ theorem watchGRPCStream.serveWatchClient.wp_proof :
   subst Hci
   wp_auto
   ihave HI : iprop(∃ (L : List v3rpc.WatchRespM) (sent : List Loc),
-      "Htok" ∷ cliRecvTok (Rep := v3rpc.pbWatchResponse) γs L ∗ "Hprod" ∷ sspscProducer G.γr sent ∗
+      "Htok" ∷ cliRecvTok (Rep := v3rpc.pbWatchResponseU) γs L ∗ "Hprod" ∷ sspscProducer G.γr sent ∗
       "Hcnt" ∷ monoNatAuthOwn γc 1 sent.length ∗
       "%Hlen" ∷ ⌜sent.length = sent0.length + L.length⌝ ∗ "Hlt" ∷ levelTok 0) $$ [Htok Hprod Hcnt Hlt]
   · iexists [], sent0
@@ -102,7 +103,7 @@ theorem watchGRPCStream.serveWatchClient.wp_proof :
         rw [Hk]
         iframe
         isplitl
-        · iapply v3rpc.downLbW_of_downLb; iexact Hlb
+        · iapply v3rpc.downLbW_of_downLbU; iexact Hlb
         ipureintro; rfl
       inext
       iintro Hprod

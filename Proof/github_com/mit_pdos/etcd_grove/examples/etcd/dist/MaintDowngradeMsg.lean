@@ -1,10 +1,12 @@
-/- Heap models, store laws and registrations of Maintenance.Downgrade's messages (#102 item 10), in the
-form of `MaintMsg.lean` and `MaintMsgSat.lean`. -/
+/- Heap models and store laws of Maintenance.Downgrade's messages (#102 item 10), in the form of `MaintMsg.lean` and
+`MaintMsgSat.lean`. That they are protobuf's codec: `MaintDowngradeCodec.lean`. -/
 module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.MaintMsgSat
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbDowngradeRequest
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbDowngradeResponse
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.ReqEncM
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.RepEncM
 
 @[expose] public section
 
@@ -32,10 +34,10 @@ section wire
 variable [GooseExts] [GoGlobalContext]
 
 abbrev downgradeReqWire : ProtoWire :=
-  ⟨etcdserverpb.DowngradeRequest.ty, DowngradeReqC, downgradeReqTree, inferInstance⟩
+  ⟨etcdserverpb.DowngradeRequest.ty, DowngradeReqC, downgradeReqTree, inferInstance, some downgradeReqEncM⟩
 
 abbrev downgradeRespWire : ProtoWire :=
-  ⟨etcdserverpb.DowngradeResponse.ty, DowngradeRespC, downgradeRespTree, inferInstance⟩
+  ⟨etcdserverpb.DowngradeResponse.ty, DowngradeRespC, downgradeRespTree, inferInstance, some downgradeRepEncM⟩
 
 end wire
 
@@ -44,14 +46,14 @@ variable [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 
-/-- **A `*pb.DowngradeRequest`** on the wire: the caller's literal, given up whole (the hidden fields included), its
-action and version, no unknown fields. The handler's copy is frozen, both kinds of fields (`downgradeReqRoC`). -/
+/-- **A `*pb.DowngradeRequest`** on the wire: the caller's own message (`downgradeReqOwnC`; a literal is one,
+`pbDowngradeRequest_send_intro`), its action and version, no unknown fields, below grpc's message limit. The handler's copy is frozen, both kinds of fields (`downgradeReqRoC`). -/
 def pbDowngradeRequest : ProtoMsg GF where
   ty := etcdserverpb.DowngradeRequest.ty
   M := DowngradeReqC
   tree := downgradeReqTree
-  send p m := iprop(∃ v : etcdserverpb.DowngradeRequest, p ↦ v ∗
-    ⌜m = ⟨v.Action', v.Version', []⟩ ∧ v.unknownFields' = slice.nil⌝)
+  enc := some downgradeReqEncM
+  send p m := iprop(downgradeReqOwnC p m ∗ ⌜m.uf = [] ∧ downgradeReqSize m < grpcMsgMax⌝)
   wireLen := downgradeReqSize
   recv := downgradeReqRoC
   recv_persistent _ _ := inferInstance
@@ -80,6 +82,7 @@ def pbDowngradeResponse : ProtoMsg GF where
   ty := etcdserverpb.DowngradeResponse.ty
   M := DowngradeRespC
   tree := downgradeRespTree
+  enc := some downgradeRepEncM
   send p m := iprop(downgradeRespRoC p m ∗ ⌜m.uf = []⌝)
   recv := downgradeRespRd
   recv_persistent _ _ := inferInstance
@@ -109,13 +112,18 @@ theorem pbDowngradeRequestT_reqSat : (pbDowngradeRequestT (GF := GF)).ReqSat := 
     ?_, ?_⟩
   · intro m
     simp only [pbDowngradeRequestT, pbDowngradeRequest]
-    iintro ⟨%req, Hp, -⟩
+    iintro ⟨Hc, -⟩
+    ihave Ha := downgradeReqOwnC_any null m $$ Hc
+    unfold downgradeReqAny
+    icases Ha with ⟨%req, Hp⟩
     ihave %H := typedPointsto_not_null $$ Hp
     exact absurd rfl H
   intro ls l m
   simp only [pbDowngradeRequestT, pbDowngradeRequest]
-  iintro ⟨⟨%req, Hp, %Hm⟩, -, Hl⟩
-  obtain ⟨rfl, Hu⟩ := Hm
+  rcases m with ⟨a0, a1, u⟩
+  iintro ⟨⟨Hp, %Hm⟩, -, Hl⟩
+  have hu : u = [] := Hm.1
+  subst hu
   iapply wp_fupd
   iapply (storeInto_wp_typed (V := etcdserverpb.DowngradeRequest)
     (ty := etcdserverpb.DowngradeRequest.ty) l (zero_val etcdserverpb.DowngradeRequest))
@@ -129,9 +137,9 @@ theorem pbDowngradeRequestT_reqSat : (pbDowngradeRequestT (GF := GF)).ReqSat := 
   iframe Hl
   iintro Hl
   isplitl [Hp]
-  · iexists req
-    iframe Hp
-    ipureintro; simp [Hu]
+  · isplitl [Hp]
+    · iexact Hp
+    · ipureintro; first | exact Hm | exact Hm.2 | simpa using Hm
   ihave %Hnn := typedPointsto_not_null $$ Hl
   icases typedPointsto_split _ _ _ $$ Hl with Hl
   simp only [TypedPointsto.typedPointstoDef]
@@ -202,14 +210,6 @@ theorem pbDowngradeResponseT_repSat : (pbDowngradeResponseT (GF := GF)).RepSat :
   iunfold downgradeRespRd
   iframe HV
   ipureintro; exact Hnn
-
-/-! ## Registrations (#102 item 10), in the form of `MaintMsgSat.lean`'s. Approved by coordinator-E (#102 7967014205). -/
-
-axiom pbDowngradeRequestT_reg :
-    grpcReqModelOf GF etcdserverpb.DowngradeRequest.ty = some (pbDowngradeRequestT (GF := GF))
-
-axiom pbDowngradeResponseT_reg :
-    grpcRepModelOf GF etcdserverpb.DowngradeResponse.ty = some (pbDowngradeResponseT (GF := GF))
 
 end sat
 

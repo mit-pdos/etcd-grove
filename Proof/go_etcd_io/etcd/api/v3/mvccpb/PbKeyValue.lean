@@ -168,13 +168,16 @@ theorem kvRoC_agree (l : Loc) (c1 c2 : KvC) :
   rcases c2 with ⟨_, _, _, _, _, _, _⟩
   simp_all
 
-/-- **A `*KeyValue` at `l` holding `c` while it is decoded or merged into**, owned whole. -/
+/-- **A `*KeyValue` at `l` holding `c` while it is decoded or merged into**, owned whole, its
+key with its capacity (the decoder's own copy: a receiver may append to it), its unknown fields' slice nil if they
+are empty (the decoder resets the message first and appends only a record its schema does not know). -/
 def kvDecSt (l : Loc) (c : KvC) : IProp GF :=
   iprop(∃ v : mvccpb.KeyValue,
     l ↦ v ∗ v.Key' ↦* c.key ∗ v.Value' ↦* c.value ∗
     ⌜v.CreateRevision' = c.createRevision ∧ v.ModRevision' = c.modRevision ∧ v.Version' = c.version ∧
-      v.Lease' = c.lease⌝ ∗
-    v.unknownFields' ↦* c.uf ∗ ownSliceCap w8 v.unknownFields' (DFrac.own 1))
+      v.Lease' = c.lease ∧ (c.uf = [] → v.unknownFields' = slice.nil)⌝ ∗
+    v.unknownFields' ↦* c.uf ∗ ownSliceCap w8 v.unknownFields' (DFrac.own 1) ∗
+    ownSliceCap w8 v.Key' (DFrac.own 1))
 
 open Iris.ProofMode in
 /-- **A decoded `KeyValue`, frozen** (its unknown fields valid). -/
@@ -184,7 +187,7 @@ theorem kvDecSt_freeze (l : Loc) (c : KvC) (hu : ufWire kvSchema c.uf) (E : CoPs
   iintro ⟨%v, Hl, Hk, Hv, %Hvs, HUs, -⟩
   icases typedPointsto_not_null_dup _ _ _ $$ Hl with ⟨Hl, %Hl0⟩
   rcases v with ⟨st, ks, a2, a3, a4, vs, a6, us, sc⟩
-  obtain ⟨h2, h3, h4, h6⟩ := Hvs
+  obtain ⟨h2, h3, h4, h6, -⟩ := Hvs
   simp only at h2 h3 h4 h6 ⊢
   subst h2 h3 h4 h6
   iStructNamed Hl

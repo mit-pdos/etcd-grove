@@ -5,6 +5,7 @@ module
 
 public import Proof.go_etcd_io.etcd.client.v3.InvWatch
 public import Proof.go_etcd_io.etcd.client.v3.WatchRun
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.WatchStreamU
 
 @[expose] public section
 
@@ -76,7 +77,7 @@ abbrev watchGRPCStream.newWatchClient.spec : Prop :=
         -- that member and that metadata's token; the epoch records neither (until SW1 both, fixed
         -- when the stream was opened)
         v3rpc.cliWatchStreamIs wc γs' (watchUpW V) (watchMdW V G.omd) Dn cd' ∗
-        cliSendTok (Req := v3rpc.pbWatchRequest) γs' [] ∗
+        cliSendTok (Req := v3rpc.pbWatchRequestU) γs' [] ∗
         □ (∀ a md, watchMdW V G.omd a md -∗
           watchSpecW V a md γs' (Dn a md)) ∗
         monoListAuthOwn G.γep 1 (eps ++ [((γs', sent.length, γc) : EpInfo)])) ∨

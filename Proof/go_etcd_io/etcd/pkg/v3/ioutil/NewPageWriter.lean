@@ -27,6 +27,7 @@ theorem go_etcd_io.etcd.pkg.v3.ioutil.NewPageWriter.wp_proof :
   wp_start
   ihave #Hi : (ioutil.ioutilInit : IProp GF) $$ []
   · iapply isPkgInit_access $$ Hpkg
+  icases Hi with ⟨#Hi, -⟩
   wp_auto
   wp_apply wp_slice_literal
   isplitr

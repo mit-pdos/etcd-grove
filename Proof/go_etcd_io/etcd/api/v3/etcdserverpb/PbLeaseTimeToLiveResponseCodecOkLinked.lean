@@ -90,11 +90,24 @@ theorem pbLeaseTTLRespC_marshalFailOk_linked :
   pbMarshalFailOk_of_total _ _ pbLeaseTTLRespC_codecOk_linked
     pbLeaseTTLRespC_ownedOk_linked (fun _ => trivial)
 
+open models_lab.pbcodec in
+theorem LeaseTimeToLiveResponse.wp_PbModelAppendExact : LeaseTimeToLiveResponse.PbModelAppend.specExact (GF := GF) (hG := hG) :=
+  LeaseTimeToLiveResponse.PbModelAppend.wp_proofExact AppendTag.wp AppendVarint.wp AppendBytes.wp
+    ResponseHeader.wp_PbModelSize
+    ResponseHeader.wp_PbModelAppend
+
+/-- **`etcdserverpb.LeaseTimeToLiveResponse`'s generated marshal writes the content's encoding at every size** (`PbExactOk`), over the
+linked proofs. -/
+theorem pbLeaseTTLRespC_exactOk_linked : PbExactOk (pbLeaseTTLRespC (GF := GF)) pbLeaseTTLRespO
+    (fun c => (pbLeaseTTLRespC (GF := GF)).data.marshals ((pbLeaseTTLRespC (GF := GF)).data.modelOf c)) :=
+  pbLeaseTTLRespC_exactOk LeaseTimeToLiveResponse.wp_PbModelSize LeaseTimeToLiveResponse.wp_PbModelSizeOwned LeaseTimeToLiveResponse.wp_PbModelAppendExact
+
 end linked
 
 -- the axioms of the checks: Lean's only
 #print axioms pbLeaseTTLRespC_codecOk_linked
 #print axioms pbLeaseTTLRespC_ownedOk_linked
+#print axioms pbLeaseTTLRespC_exactOk_linked
 #print axioms pbLeaseTTLRespC_marshalFailOk_linked
 
 end EtcdGrove

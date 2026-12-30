@@ -122,8 +122,8 @@ every dispatch of this name. HashKV allows refusal. -/
 theorem hashServed_of_run (γ : ServerRaftNames) (γk : KVNames)
     (p : Loc) (ics sics : List GoFunc) (regs sregs : List (GoString × GoFunc × GoInterface))
     (q pw ql pc pa : Loc) (hregs : v3rpc.serverRegsOk q pw ql pc pa p regs sregs)
-    (hReq : grpcReqModelOf GF etcdserverpb.HashKVRequest.ty = some pbHashKVRequestT)
-    (hRep : grpcRepModelOf GF etcdserverpb.HashKVResponse.ty = some pbHashKVResponseT) :
+    (hReq : grpcReqOk (pbHashKVRequestT (GF := GF)))
+    (hRep : grpcRepOk (pbHashKVResponseT (GF := GF))) :
     hashRun (GF := GF) γ γk p ics ⊢
       grpcServesEnt ics sics regs sregs go!"/etcdserverpb.Maintenance/HashKV"
         (.unary ⟨hashKVReqWire, hashKVRespWire, hashWireSpec γ γk, false⟩) := by
@@ -146,7 +146,7 @@ theorem hashServed_of_run (γ : ServerRaftNames) (γk : KVNames)
   obtain ⟨rfl, rfl⟩ := grpc_regs_unique regs sregs _ _ mh _ srv hnd hmem hin
   iexists pbHashKVRequestT, pbHashKVResponseT, hashWireSpec γ γk, false
   isplitr
-  · ipureintro; exact ⟨hReq, hRep, rfl⟩
+  · ipureintro; exact ⟨hReq, hRep, rfl, nofun⟩
   rw [ite_eq_right (by decide : ¬ false = true)]
   simp only [pbHashKVRequestT, pbHashKVResponseT]
   iunfold hashRun at Hrun

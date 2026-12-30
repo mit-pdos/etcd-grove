@@ -60,10 +60,11 @@ storeTxnRead__End:
 store__Read+Bare: newMetricsTxnRead
 storeTxnRead__End+Bare:
 # The read transaction's range (kvstore_txn.go): `Range` reads the index then the bucket; the
-# trace's `Step` and protobuf's `Unmarshal` are its trust boundary (axioms).
+# trace's `Step` is its trust boundary (an axiom); protobuf's `Unmarshal` is proved over `mvccpb.KeyValue`'s codec
+# (2026-12-28).
 sliceCapWithLimit:
 traceutil_Trace__Step:
-proto_Unmarshal:
+proto_Unmarshal: =proto.UnmarshalPbReuse.wp_proof =pbKvC_codecOk_linked =pbKvC_ownedOk_linked
 # `fmt.Errorf`'s `%w` of the context's error (errorf-wrap, 2026-11-06): the trust boundary.
 fmt_ErrorfWrap:
 storeTxnCommon__rangeKeys: treeIndex__CountRevisions treeIndex__Range treeIndex__Revisions sliceCapWithLimit NewRevBytes RevToBytes traceutil_Trace__Step proto_Unmarshal fmt_ErrorfWrap
@@ -71,10 +72,10 @@ storeTxnCommon__Range: storeTxnCommon__Rev storeTxnCommon__rangeKeys
 # The write transactions (kvstore_txn.go): `Write` takes the batch lock (the writer's
 # resources: the index writer's handle, the committed log's half, the revision budget),
 # `put`/`delete` write the bucket and the index and keep the change, `End` commits under
-# `s.revMu` (the batch transaction's write-back); protobuf's `Marshal` and zap's `Error`
-# are the trust boundary (axioms).
+# `s.revMu` (the batch transaction's write-back); zap's `Error` is the trust boundary
+# (an axiom); protobuf's `Marshal` is proved over `mvccpb.KeyValue`'s codec (2026-12-28).
 newMetricsTxnWrite:
-proto_Marshal:
+proto_Marshal: =proto.MarshalPbOwnedM.wp_proof =pbKvC_codecOk_linked =pbKvC_ownedMarshalOk_linked
 zap_Error:
 # (2026-11-20) zap's leveled methods are proved over the unexported `Logger.check` (the trust boundary)
 zap_Logger__check:

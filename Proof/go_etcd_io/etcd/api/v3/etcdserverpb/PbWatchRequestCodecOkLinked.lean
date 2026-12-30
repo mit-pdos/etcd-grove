@@ -97,11 +97,23 @@ theorem pbWatchReqC_marshalFailOk_linked :
   pbMarshalFailOk_of_total _ _ pbWatchReqC_codecOk_linked
     pbWatchReqC_ownedOk_linked (fun _ => trivial)
 
+theorem WatchRequest.wp_PbModelAppendExact : WatchRequest.PbModelAppend.specExact (GF := GF) (hG := hG) :=
+  WatchRequest.PbModelAppend.wp_proofExact models_lab.pbcodec.AppendTag.wp models_lab.pbcodec.AppendVarint.wp
+    WatchCreateRequest.wp_PbModelSize WatchCancelRequest.wp_PbModelSize WatchProgressRequest.wp_PbModelSize
+    WatchCreateRequest.wp_PbModelAppend WatchCancelRequest.wp_PbModelAppend WatchProgressRequest.wp_PbModelAppend
+
+/-- **`etcdserverpb.WatchRequest`'s generated marshal writes the content's encoding at every size** (`PbExactOk`), over the
+linked proofs. -/
+theorem pbWatchReqC_exactOk_linked : PbExactOk (pbWatchReqC (GF := GF)) pbWatchReqO
+    (fun c => (pbWatchReqC (GF := GF)).data.marshals ((pbWatchReqC (GF := GF)).data.modelOf c)) :=
+  pbWatchReqC_exactOk WatchRequest.wp_PbModelSize WatchRequest.wp_PbModelSizeOwned WatchRequest.wp_PbModelAppendExact
+
 end linked
 
 -- the axioms of the checks: Lean's only
 #print axioms pbWatchReqC_codecOk_linked
 #print axioms pbWatchReqC_ownedOk_linked
+#print axioms pbWatchReqC_exactOk_linked
 #print axioms pbWatchReqC_marshalFailOk_linked
 
 end EtcdGrove

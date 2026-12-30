@@ -10,6 +10,8 @@ module
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.InvWatchStream
 public import Proof.go_etcd_io.etcd.client.v3.InvKVConn
 public import Proof.google_golang_org.grpc.InvGrpcStreamer
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.WatchReqCodec
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.WatchStreamU
 
 @[expose] public section
 
@@ -48,10 +50,10 @@ caller used it; `notes/specs-only/ledger.md`). -/
 abbrev watchClient.Watch.spec : Prop :=
   ∀ (wc conn : Loc) (addrs : List GoString) (ics : List GoFunc)
     (Up : Nat → v3rpc.WatchReqM → IProp GF)
-    (Spec : GoString → GrpcMd → StreamSpec (GF := GF) v3rpc.pbWatchResponse) (ctx : GoInterfaceOk)
+    (Spec : GoString → GrpcMd → StreamSpec (GF := GF) v3rpc.pbWatchResponseU) (ctx : GoInterfaceOk)
     (cd : context.ContextDesc (IProp GF)) (om : GrpcMd) (opts : GoSlice) (vs : List GoInterface),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb ∗ levelTok 0 ∗ (v3rpc.watchStubAt wc conn ∗ etcdWatchConn conn addrs ics ∗
-      isGrpcStreamsMd (Req := v3rpc.pbWatchRequest) (Rep := v3rpc.pbWatchResponse) addrs
+      isGrpcStreamsMd (Req := v3rpc.pbWatchRequestU) (Rep := v3rpc.pbWatchResponseU) addrs
         go!"/etcdserverpb.Watch/Watch" (fun _ => Up) Spec ∗
       v3rpc.watchDescOk ∗ ctxOk ctx cd ∗ metadata.outMD ctx om ∗ opts ↦*□ vs ∗ callOptsOk vs) }}
     (App (App (Val (wc @!! go.GoType.PointerType etcdserverpb.watchClient.ty @!! go!"Watch"))
@@ -61,8 +63,8 @@ abbrev watchClient.Watch.spec : Prop :=
           (cd' : context.ContextDesc (IProp GF)),
         v3rpc.cliWatchStreamIs cs γ Up
           (fun a md => iprop(⌜a ∈ addrs⌝ ∗ clientAttemptMd conn om md)) Dn cd' ∗
-        cliSendTok (Req := v3rpc.pbWatchRequest) γ [] ∗
-        cliRecvTok (Rep := v3rpc.pbWatchResponse) γ [] ∗
+        cliSendTok (Req := v3rpc.pbWatchRequestU) γ [] ∗
+        cliRecvTok (Rep := v3rpc.pbWatchResponseU) γ [] ∗
         □ (∀ a md, ⌜a ∈ addrs⌝ -∗ clientAttemptMd conn om md -∗ Spec a md γ (Dn a md))) ∨
       -- (phase7-s3-interceptor, 2026-11-26) an opening error, without `streamErr`'s error tree
       (⌜cs = GoInterface.nil⌝ ∗ cliOpenErr err)) }}

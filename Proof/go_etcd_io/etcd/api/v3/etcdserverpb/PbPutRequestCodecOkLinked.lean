@@ -88,11 +88,18 @@ theorem pbPutReqC_marshalFailOk_linked :
   pbMarshalFailOk_of_total _ _ pbPutReqC_codecOk_linked
     pbPutReqC_ownedOk_linked (fun _ => trivial)
 
+/-- **`etcdserverpb.PutRequest`'s generated marshal writes the content's encoding at every size** (`PbExactOk`), over the
+linked proofs. -/
+theorem pbPutReqC_exactOk_linked : PbExactOk (pbPutReqC (GF := GF)) pbPutReqO
+    (fun c => (pbPutReqC (GF := GF)).data.marshals ((pbPutReqC (GF := GF)).data.modelOf c)) :=
+  pbPutReqC_exactOk PutRequest.wp_PbModelSize PutRequest.wp_PbModelSizeOwned PutRequest.wp_PbModelAppend
+
 end linked
 
 -- the axioms of the checks: Lean's only
 #print axioms pbPutReqC_codecOk_linked
 #print axioms pbPutReqC_ownedOk_linked
+#print axioms pbPutReqC_exactOk_linked
 #print axioms pbPutReqC_marshalFailOk_linked
 
 end EtcdGrove

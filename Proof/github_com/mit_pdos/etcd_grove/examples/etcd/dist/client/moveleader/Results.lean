@@ -40,7 +40,7 @@ variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 /-- The generated stub at the two MoveLeader registrations. -/
 theorem etcdserverpb.maintenanceClient.wp_MoveLeader [HasExt reflectExt] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     maintenanceClient.MoveLeader.spec (GF := GF) (hG := hG) :=
-  maintenanceClient.MoveLeader.wp_proof pbMoveLeaderRequestT_reg pbMoveLeaderResponseT_reg
+  maintenanceClient.MoveLeader.wp_proof pbMoveLeaderRequestT_ok pbMoveLeaderResponseT_ok
     client.grpc.wp_StaticMethod client.grpc.ClientConn.wp_Invoke
 
 /-- The retry client appends the repeatable policy and calls the stub. -/
@@ -79,10 +79,10 @@ open Iris.ProofMode go_etcd_io.etcd.api.v3 EtcdPb in
 the four premises identify the two methods' gRPC message models. -/
 theorem wp_RunMoveLeader_registered [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
     [HasExt reflectExt] (P : GoString → StatusRespC → IProp GF)
-    (hStatusRequest : grpcReqModelOf GF etcdserverpb.StatusRequest.ty = some (pbStatusRequestT (GF := GF)))
-    (hStatusResponse : grpcRepModelOf GF etcdserverpb.StatusResponse.ty = some (pbStatusResponseT (GF := GF)))
-    (hMoveLeaderRequest : grpcReqModelOf GF etcdserverpb.MoveLeaderRequest.ty = some (pbMoveLeaderRequestT (GF := GF)))
-    (hMoveLeaderResponse : grpcRepModelOf GF etcdserverpb.MoveLeaderResponse.ty = some (pbMoveLeaderResponseT (GF := GF))) :
+    (hStatusRequest : grpcReqOk (pbStatusRequestT (GF := GF)))
+    (hStatusResponse : grpcRepOk (pbStatusResponseT (GF := GF)))
+    (hMoveLeaderRequest : grpcReqOk (pbMoveLeaderRequestT (GF := GF)))
+    (hMoveLeaderResponse : grpcRepOk (pbMoveLeaderResponseT (GF := GF))) :
     RunMoveLeader.spec (moveLeaderMember P) := by
   let Member := moveLeaderMember (GF := GF) P
   let R := maintenanceReceiver Member
@@ -111,11 +111,11 @@ open go_etcd_io.etcd.api.v3 EtcdPb in
 /-- The moveLeader workload with MoveLeader's two registrations linked; Status's stay premises. -/
 theorem wp_RunMoveLeader [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
     [HasExt reflectExt] (P : GoString → StatusRespC → IProp GF)
-    (hStatusRequest : grpcReqModelOf GF etcdserverpb.StatusRequest.ty = some (pbStatusRequestT (GF := GF)))
-    (hStatusResponse : grpcRepModelOf GF etcdserverpb.StatusResponse.ty = some (pbStatusResponseT (GF := GF))) :
+    (hStatusRequest : grpcReqOk (pbStatusRequestT (GF := GF)))
+    (hStatusResponse : grpcRepOk (pbStatusResponseT (GF := GF))) :
     RunMoveLeader.spec (moveLeaderMember P) :=
   wp_RunMoveLeader_registered P hStatusRequest hStatusResponse
-    pbMoveLeaderRequestT_reg pbMoveLeaderResponseT_reg
+    pbMoveLeaderRequestT_ok pbMoveLeaderResponseT_ok
 
 end workload
 

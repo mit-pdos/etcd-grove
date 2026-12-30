@@ -54,3 +54,21 @@ spec Spec/google_golang_org/protobuf/proto/MergePb.lean proto.MergePb.spec 1
 spec SpecPlan/Spec/google_golang_org/protobuf/proto/Clone.lean Clone.spec 1
 spec SpecPlan/Spec/google_golang_org/protobuf/proto/Merge.lean Merge.spec 1
 spec SpecPlan/Spec/google_golang_org/protobuf/proto/Unmarshal.lean Unmarshal.spec 1
+#
+# The lines below (grpc's CodecOk, K-a2): approved by coordinator-E, 2026-12-28 (#102 8151904524).
+# (K-a2, 2026-12-28) What CodecOk gives of the real PbModelUnmarshal into `T.own` (a theorem). CodecAtW's conjunct
+# `T.own l` iff `O.anyC l` makes it the instance's `anyC`, a whole struct at every instance (this file's PbOwnedOk entry;
+# the check's `inst` covers each instance).
+spec Proof/google_golang_org/grpc/CodecOkBytes.lean ProtoMsg.CodecOk.unmarshal_recv 1
+spec Proof/google_golang_org/grpc/CodecOkBytes.lean StreamMsg.CodecOk.unmarshal_recv 1
+# The axiomcx models CodecOk is proved to exclude: their `blank`/`anyC` are those of the real instance `I`/`O` or model `T`
+# they are built from (a whole struct at every instance, as this file's PbCodecOk/PbOwnedOk entries), copied, not written.
+inst Proof/github_com/mit_pdos/etcd_grove/examples/axiomcx/grpccodecok/LieExcluded.lean lieD 1
+inst Proof/github_com/mit_pdos/etcd_grove/examples/axiomcx/grpccodecok/LieExcluded.lean lieO 1
+inst Proof/github_com/mit_pdos/etcd_grove/examples/axiomcx/grpccodecok/LieExcluded.lean lieMsg 1
+inst Proof/github_com/mit_pdos/etcd_grove/examples/axiomcx/grpccodecok/DupExcluded.lean dupD 1
+inst Proof/github_com/mit_pdos/etcd_grove/examples/axiomcx/grpccodecok/DupExcluded.lean dupO 1
+# ... and their decode, proved never to return nil: the same ownership.
+spec Proof/github_com/mit_pdos/etcd_grove/examples/axiomcx/grpccodecok/DupExcluded.lean dupI_never_decodes 1
+spec Proof/github_com/mit_pdos/etcd_grove/examples/axiomcx/grpccodecok/DupExcluded.lean dupMsg_never_decodes 1
+spec Proof/github_com/mit_pdos/etcd_grove/examples/axiomcx/grpccodecok/DupExcluded.lean s_dupMsg_never_decodes 1

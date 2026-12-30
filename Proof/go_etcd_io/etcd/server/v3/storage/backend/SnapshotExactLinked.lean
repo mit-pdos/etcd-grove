@@ -49,4 +49,7 @@ theorem snapOpenQ_measure (sp : Loc) (D : Data) (γ : GName) (q : Qp)
     · iexists tx, γd; iframe Ha Hg1 Hl1 Hm1 Hle
     · iexists tx, γd; iframe Ha Hg2 Hl2 Hm2 Hle
 
+theorem snapOpenQ_measure_law_holds : snapOpenQ_measure.law (GF := GF) :=
+  fun sp D γ q => snapOpenQ_measure sp D γ q
+
 end Perennial.EtcdGrove.backend

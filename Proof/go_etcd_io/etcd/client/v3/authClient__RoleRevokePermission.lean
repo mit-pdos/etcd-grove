@@ -43,7 +43,7 @@ theorem authClient.RoleRevokePermission.wp_proof
   imod pbAuthRoleRevokePermissionRequest_send_intro (GF := GF) «$a1_ptr» _ role key rangeEnd
     $$ [«$a1» Hksl Hrsl] with Hsend
   · iframe «$a1» Hksl Hrsl
-    ipureintro; exact ⟨rfl, rfl⟩
+    ipureintro; exact ⟨rfl, rfl, pbAuthRoleRevokePermissionRequest_wireLen_lt (GF := GF) role key rangeEnd Hsz⟩
   iunfold callOptsAt at Hsl
   icases Hsl with ⟨%vs, #Hvs, -, #Hvok, %Hvsc⟩
   ihave Hpre := adminReqPre_of (GF := GF) vs _ Hvsc $$ Hpre

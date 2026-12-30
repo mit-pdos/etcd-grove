@@ -5,6 +5,7 @@ call). Lean-first (no Rocq counterpart).
 module
 
 public import Proof.go_etcd_io.etcd.client.v3.InvClientAuth
+public import Proof.go_etcd_io.etcd.client.v3.AuthMsgCodec
 
 @[expose] public section
 
@@ -32,7 +33,7 @@ bytes (`strsSizeOk`; 2026-10-30: the request's encoding is below `grpcMsgMax`). 
 abbrev authClient.Authenticate.spec : Prop :=
   ∀ (api : Loc) (addr : List GoString) (ci : GoInterfaceOk) (cd : context.ContextDesc (IProp GF))
     (name pw : GoString)
-    (Spec : GrpcSpecMd (GF := GF) pbAuthenticateRequest pbAuthenticateResponse)
+    (Spec : GrpcSpecMd (GF := GF) pbAuthenticateRequestU pbAuthenticateResponse)
     (Q Ψe : GoString → IProp GF),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗ (authObjAt api addr ∗
       ctxOk ci cd ∗ ctxErrClient ci cd ∗ isGrpcRpcsMd addr authnMethod Spec ∗

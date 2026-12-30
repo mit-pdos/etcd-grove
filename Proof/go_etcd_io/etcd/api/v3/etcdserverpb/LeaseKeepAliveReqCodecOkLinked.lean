@@ -26,7 +26,7 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.api.v3.etcdserverpb.Assumptions]
 variable [models_lab.pbcodec.Assumptions]
 
-/-- **`pbLeaseKeepAliveRequest`, restated, is protobuf's codec on its wire part** (closed). -/
+/-- **`pbLeaseKeepAliveRequestU`, restated, is protobuf's codec on its wire part** (closed). -/
 theorem pbLeaseKeepAliveRequestU_codecOkW :
     (pbLeaseKeepAliveRequestU (GF := GF)).CodecOkW kaReqWire kaReqEnc :=
   StreamMsg.codecOkW_of pbLeaseKeepAliveReqC_codecOk_linked pbLeaseKeepAliveReqC_ownedOk_linked

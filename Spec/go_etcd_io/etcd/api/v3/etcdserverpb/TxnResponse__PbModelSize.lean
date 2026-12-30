@@ -32,18 +32,18 @@ abbrev TxnResponse.PbModelSize.spec : Prop :=
     (App (Val (l @!! go.GoType.PointerType etcdserverpb.TxnResponse.ty @!! go!"PbModelSize"))
       (Val #cached))
   {{ (n : w64), RET #n; ⌜txnRespSize t < 2 ^ 63 → sint.Z n = txnRespSize t⌝ ∗
-      (⌜cached = false ∧ txnRespSize t < 2 ^ 63⌝ -∗ txnRespFresh l t) }}
+      (⌜cached = false⌝ -∗ txnRespFresh l t) }}
 
 /-- See the file header. -/
 abbrev TxnResponse.PbModelSize.specOwned : Prop :=
   ∀ (l : Loc) (t : TxnRespC) (sc : w32) (ph : Loc) (s3 : GoSlice) (ps3 : List Loc) (cached : Bool),
   {{ isPkgInit (PROP := IProp GF) pkg_id.sync.atomic ∗ txnRespOwnP (GF := GF) l t sc ph s3 ps3 ∗
-      (if cached then ⌜sc = cacheStore (txnRespSize t)⌝ ∗ txnRespSubFresh ph ps3 t else True) }}
+      (if cached then ⌜txnRespSize t < 2 ^ 63 → sc = cacheStore (txnRespSize t)⌝ ∗ txnRespSubFresh ph ps3 t else True) }}
     (App (Val (l @!! go.GoType.PointerType etcdserverpb.TxnResponse.ty @!! go!"PbModelSize"))
       (Val #cached))
   {{ (n : w64), RET #n; ∃ sc' : w32, txnRespOwnP l t sc' ph s3 ps3 ∗
       ⌜txnRespSize t < 2 ^ 63 → sint.Z n = txnRespSize t ∧ sc' = cacheStore (txnRespSize t)⌝ ∗
-      (⌜txnRespSize t < 2 ^ 63⌝ -∗ txnRespSubFresh ph ps3 t) }}
+      txnRespSubFresh ph ps3 t }}
 
 /-- **On a reply whose header is lent** (`txnRespLent`; #81 s8r2, W-b, coordinator-E #81 7430111726):
 the uncached call (`proto.Size`'s) returns the size when it fits an `int`, the reply given back. It stores

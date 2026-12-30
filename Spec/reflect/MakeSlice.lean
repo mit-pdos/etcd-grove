@@ -2,7 +2,8 @@
 `reflect.MakeSlice(rt, n, m)` of the `reflect.Type` of `[]Obj` (the k8s etcd3 driver's object,
 `examples/k8s/etcd3`): a fresh zeroed slice of length `n` and capacity `m`, as its `Value`.
 The allocation limit: `m ≤ 2^41` (revised after the attack, T8: `m·sizeof(Obj) ≤ maxAlloc` = 2^48
-with `sizeof(Obj) = 112`; above it the runtime panics, `TestMakeSliceHugeCapPanics`).
+with `sizeof(Obj) = 112`; above it the runtime panics, `TestMakeSliceHugeCapPanics`; Perennial's model has no such limit, so the
+proof does not use it).
 
 Faithful: `MakeSlice` allocates zeroed memory for `m` elements (`reflect/value.go`,
 `unsafe_NewArray`).
@@ -18,7 +19,9 @@ zero-byte allocation, and the zero-size-element case, arise only at `m = 0`. It 
 address: cap-0 results all share `&zerobase` (attack 2026-11-19, `TestZeroCapSharesAddress`), so never add
 freshness or distinctness of the location for capacity 0.
 
-The trust boundary: an axiom, `Proof/reflect/MakeSlice.lean` (`reflect` is names-only; the reasoning principles of `Proof/reflect/Values.lean`; stage 7e-2, `notes/k8s-7e-2-draft.md` §5.2, attacked in `notes/k8s-7e-2-attack.md`). Lean-first (no Rocq counterpart).
+Proved from Perennial's spec of the translated body (`Proof/reflect/MakeSlice.lean`; an axiom until
+2026-12-28, over an opaque predicate; stage 7e-2, `notes/k8s-7e-2-draft.md` §5.2). Lean-first (no Rocq
+counterpart).
 -/
 module
 
@@ -52,8 +55,9 @@ abbrev reflect.MakeSlice.spec : Prop :=
       ⌜reflType rt (go.GoType.SliceType github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Obj.ty) ∧
         0 ≤ sint.Z n ∧ sint.Z n ≤ sint.Z m ∧ sint.Z m ≤ 2 ^ 41⌝ }}
     (App (App (App (Val (@! _root_.Perennial.reflect.MakeSlice)) (Val #rt)) (Val #n)) (Val #m))
-  {{ (w : _root_.Perennial.reflect.Value), RET #w; ∃ s, ⌜reflSliceV w github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Obj.ty s ∧
-        s.len = n ∧ s.cap = m ∧ s ≠ slice.nil⌝ ∗
+  {{ (w : _root_.Perennial.reflect.Value), RET #w; ∃ s,
+      w.holds (go.GoType.SliceType github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Obj.ty) (DFrac.own 1) s ∗
+      ⌜w.flag' &&& W64 96 = W64 0 ∧ s.len = n ∧ s.cap = m ∧ s ≠ slice.nil⌝ ∗
       s ↦* List.replicate (sint.nat n) (zero_val github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Obj) ∗
       ownSliceCap github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Obj s (DFrac.own 1) }}
 

@@ -29,56 +29,88 @@ variable [sem : go.Semantics]
 /-! ## Producer laws -/
 
 theorem pbAuthUserGetRequest_send_intro (inp : Loc) (req : etcdserverpb.AuthUserGetRequest) (n : GoString) :
-    inp ↦ req ∗ ⌜req.Name' = n ∧ req.unknownFields' = slice.nil⌝ ⊢
+    inp ↦ req ∗ ⌜req.Name' = n ∧ req.unknownFields' = slice.nil ∧
+      authUserGetReqSize ⟨n, []⟩ < grpcMsgMax⌝ ⊢
       |={⊤}=> (pbAuthUserGetRequest (GF := GF)).send inp ⟨n, []⟩ := by
   simp only [pbAuthUserGetRequest]
   iintro ⟨Hl, %Hv⟩
-  obtain ⟨h1, hu⟩ := Hv
+  obtain ⟨h1, hu, hsz⟩ := Hv
+  have e : (⟨req.Name', []⟩ : AuthUserGetReqC) = ⟨n, []⟩ := by rw [h1]
+  ihave Hu := ownSlice_nil (V := w8) (GF := GF) (DFrac.own 1)
+  rw [← hu]
   imodintro
-  iexists req
-  iframe Hl
-  ipureintro; exact ⟨by rw [h1], hu⟩
+  isplitl [Hl Hu]
+  · rw [← e]
+    iapply (authUserGetReqOwnC_intro inp req (DFrac.own 1) [] (ufWire_nil _))
+    iframe Hl
+    iexact Hu
+  · ipureintro; exact ⟨trivial, hsz⟩
 
 theorem pbAuthUserListRequest_send_intro (inp : Loc) (req : etcdserverpb.AuthUserListRequest) :
     inp ↦ req ∗ ⌜req.unknownFields' = slice.nil⌝ ⊢
       |={⊤}=> (pbAuthUserListRequest (GF := GF)).send inp ⟨[]⟩ := by
   simp only [pbAuthUserListRequest]
   iintro ⟨Hl, %Hv⟩
+  have hu : req.unknownFields' = slice.nil := Hv
+  have hsz : authUserListReqSize ⟨[]⟩ < grpcMsgMax := by change 0 < grpcMsgMax; decide
+  ihave Hu := ownSlice_nil (V := w8) (GF := GF) (DFrac.own 1)
+  rw [← hu]
   imodintro
-  iexists req
-  iframe Hl
-  ipureintro; simp [Hv]
+  isplitl [Hl Hu]
+  · iapply (authUserListReqOwnC_intro inp req (DFrac.own 1) [] (ufWire_nil _))
+    iframe Hl
+    iexact Hu
+  · ipureintro; exact ⟨trivial, hsz⟩
 
 theorem pbAuthRoleGetRequest_send_intro (inp : Loc) (req : etcdserverpb.AuthRoleGetRequest) (n : GoString) :
-    inp ↦ req ∗ ⌜req.Role' = n ∧ req.unknownFields' = slice.nil⌝ ⊢
+    inp ↦ req ∗ ⌜req.Role' = n ∧ req.unknownFields' = slice.nil ∧
+      authRoleGetReqSize ⟨n, []⟩ < grpcMsgMax⌝ ⊢
       |={⊤}=> (pbAuthRoleGetRequest (GF := GF)).send inp ⟨n, []⟩ := by
   simp only [pbAuthRoleGetRequest]
   iintro ⟨Hl, %Hv⟩
-  obtain ⟨h1, hu⟩ := Hv
+  obtain ⟨h1, hu, hsz⟩ := Hv
+  have e : (⟨req.Role', []⟩ : AuthRoleGetReqC) = ⟨n, []⟩ := by rw [h1]
+  ihave Hu := ownSlice_nil (V := w8) (GF := GF) (DFrac.own 1)
+  rw [← hu]
   imodintro
-  iexists req
-  iframe Hl
-  ipureintro; exact ⟨by rw [h1], hu⟩
+  isplitl [Hl Hu]
+  · rw [← e]
+    iapply (authRoleGetReqOwnC_intro inp req (DFrac.own 1) [] (ufWire_nil _))
+    iframe Hl
+    iexact Hu
+  · ipureintro; exact ⟨trivial, hsz⟩
 
 theorem pbAuthRoleListRequest_send_intro (inp : Loc) (req : etcdserverpb.AuthRoleListRequest) :
     inp ↦ req ∗ ⌜req.unknownFields' = slice.nil⌝ ⊢
       |={⊤}=> (pbAuthRoleListRequest (GF := GF)).send inp ⟨[]⟩ := by
   simp only [pbAuthRoleListRequest]
   iintro ⟨Hl, %Hv⟩
+  have hu : req.unknownFields' = slice.nil := Hv
+  have hsz : authRoleListReqSize ⟨[]⟩ < grpcMsgMax := by change 0 < grpcMsgMax; decide
+  ihave Hu := ownSlice_nil (V := w8) (GF := GF) (DFrac.own 1)
+  rw [← hu]
   imodintro
-  iexists req
-  iframe Hl
-  ipureintro; simp [Hv]
+  isplitl [Hl Hu]
+  · iapply (authRoleListReqOwnC_intro inp req (DFrac.own 1) [] (ufWire_nil _))
+    iframe Hl
+    iexact Hu
+  · ipureintro; exact ⟨trivial, hsz⟩
 
 theorem pbAuthStatusRequest_send_intro (inp : Loc) (req : etcdserverpb.AuthStatusRequest) :
     inp ↦ req ∗ ⌜req.unknownFields' = slice.nil⌝ ⊢
       |={⊤}=> (pbAuthStatusRequest (GF := GF)).send inp ⟨[]⟩ := by
   simp only [pbAuthStatusRequest]
   iintro ⟨Hl, %Hv⟩
+  have hu : req.unknownFields' = slice.nil := Hv
+  have hsz : authStatusReqSize ⟨[]⟩ < grpcMsgMax := by change 0 < grpcMsgMax; decide
+  ihave Hu := ownSlice_nil (V := w8) (GF := GF) (DFrac.own 1)
+  rw [← hu]
   imodintro
-  iexists req
-  iframe Hl
-  ipureintro; simp [Hv]
+  isplitl [Hl Hu]
+  · iapply (authStatusReqOwnC_intro inp req (DFrac.own 1) [] (ufWire_nil _))
+    iframe Hl
+    iexact Hu
+  · ipureintro; exact ⟨trivial, hsz⟩
 
 /-! ## Blank laws -/
 

@@ -118,7 +118,11 @@ theorem mvcc.storeTxnWrite.delete.wp_proof
   (try wp_auto)
   rw [mvcc.bucketKeyBytes_true]
   -- `kv := &mvccpb.KeyValue{Key: key}`; `d, err := proto.Marshal(kv)`
-  wp_apply (hMarshal «$r0_ptr» _ ({ key := k, createRev := 0, modRev := 0, version := 0, value := [], lease := 0 } : EtcdKv) DFrac.discard DFrac.discard)
+  wp_apply (hMarshal «$r0_ptr» _ ({ key := k, createRev := 0, modRev := 0, version := 0, value := [], lease := 0 } : EtcdKv) DFrac.discard DFrac.discard
+      (by have hb := Hkvb; unfold etcdKeyMax at hb
+          have h := mvcc.kvEncode_length_le ({ key := k, createRev := 0, modRev := 0, version := 0, value := [], lease := 0 } : EtcdKv)
+            (by simp only; omega) (by simp)
+          simp only [List.length_nil] at h; omega))
     $$ [$«$r0» $Hkey $Hnil]
     as %d ⟨⟨%st, %sc, Hkv⟩, -, -, Hd, Hdcap, %Hdlen⟩
   · ipureintro; exact ⟨rfl, rfl, rfl, rfl, rfl⟩

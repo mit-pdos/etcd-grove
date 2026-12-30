@@ -23,8 +23,8 @@ def pbStatusRequest : ProtoMsg GF where
   ty := etcdserverpb.StatusRequest.ty
   M := StatusReqC
   tree := statusReqTree
-  send p m := iprop(∃ v : etcdserverpb.StatusRequest, p ↦ v ∗
-    ⌜m = ⟨[]⟩ ∧ v.unknownFields' = slice.nil⌝)
+  enc := some statusReqEncM
+  send p m := iprop(statusReqOwnC p m ∗ ⌜m.uf = [] ∧ statusReqSize m < grpcMsgMax⌝)
   wireLen := statusReqSize
   recv := statusReqRoC
   recv_persistent _ _ := inferInstance
@@ -72,6 +72,7 @@ def pbStatusResponse : ProtoMsg GF where
   ty := etcdserverpb.StatusResponse.ty
   M := StatusRespC
   tree := statusRespTree
+  enc := some statusRepEncM
   send := statusRespRoC
   recv := maintStatusRecv
   recv_persistent _ _ := inferInstance

@@ -56,7 +56,7 @@ theorem driverClient.unary.wp_proof
   icases pbStringValueT_send_wire inp m $$ Hsend with ⟨Hsend, %hw⟩
   ihave Hown := pbStringValueRT_own_intro (GF := GF) «$r0_ptr» _ $$ «$r0»
   have hI := plain_Invoke wp_Invoke conn addrs method pbStringValueT pbStringValueRT
-    pbStringValueT_reqReg pbStringValueRT_repReg Spec m Φr Ψe ctx cd om inp «$r0_ptr» copts ([sm] ++ vs)
+    pbStringValueT_reqOk pbStringValueRT_repOk Spec m Φr Ψe ctx cd om inp «$r0_ptr» copts ([sm] ++ vs)
     Msg.ty Msg.ty rfl rfl
   wp_apply hI $$ [Hspec Hsend Hown] as %err ⟨-, Hout⟩
   · iframe #

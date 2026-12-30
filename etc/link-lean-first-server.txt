@@ -1590,16 +1590,17 @@ storage_RecoverSnapshotBackend: schema_ReadConsistentIndex SnapshotMetadata__Get
 storage_RecoverSnapshotBackend+Pr: schema_ReadConsistentIndex SnapshotMetadata__GetIndex+CC zap_Uint64 zap_Logger__Info backend__Close config_ServerConfig__SnapDir snap_New storage_OpenSnapshotBackend
 # (D22 S-h, 2026-10-20) the merged snapshot's sender (snapshot_merge.go, server.go; InvSnapSend.lean,
 # SnapSendBranch.lean): `newSnapshotReaderCloser`, `createMergedSnapshotMessage`
-# and `sendMergedSnap` with their bodies; the trust boundary: `io.Pipe` and its writer's
-# `CloseWithError` (names-only in Perennial), snap's `NewMessage`, `CloseNotify` and the promoted
+# and `sendMergedSnap` with their bodies; (2026-12-28) over the measured pipe (`io.PipeExact`) and
+# `snap.NewMessage`'s and the exact-size reader's bodies (until then axioms); snap's `CloseNotify` and the promoted
 # `GetTo` (snap is names-only); the backend snapshot's `WriteTo`, `Size` and `Close` and raft's
 # `proto.Clone` of a conf state are linked elsewhere (`@`).
-io_Pipe:
-io_PipeWriter__CloseWithError:
-snap_NewMessage:
+ioutil_exactReadCloser__Read: =_root_.Perennial.sync.atomic.Int64.wp_Add
+ioutil_exactReadCloser__Close: =_root_.Perennial.sync.atomic.Int64.wp_Load
+ioutil_NewExactReadCloser: ioutil_exactReadCloser__Read ioutil_exactReadCloser__Close
+snap_NewMessage: ioutil_NewExactReadCloser proto_SizePb =pbMessageC_codecOk_linked
 snap_Message__CloseNotify:
 # (2026-10-24, rafthttp stage 7d) the snapshot sender's: the merged message's fields and close (D22's
-# interface, pending the D22 owner), `io.MultiReader` (names-only in Perennial)
+# interface, pending the D22 owner), `io.MultiReader` (proved from Perennial's, 2026-12-28)
 snap_Message__fields:
 snap_Snapshotter__SaveDBFrom:
 snap_Message__CloseWithError:
@@ -1609,11 +1610,11 @@ snapshot__Size: @
 snapshot__Close: @
 snapshot__UnsafeRange: @
 proto_CloneConfState: @
-newSnapshotReaderCloser: io_Pipe snapshot__WriteTo zap_Int64 go_humanize_Bytes zap_String zap_Logger__Info zap_Error zap_Logger__Warn io_PipeWriter__CloseWithError snapshot__Close
+newSnapshotReaderCloser: =io.PipeExact.wp_pipe_exact_law_holds =backend.snapshot.wp_WriteToExact zap_Int64 go_humanize_Bytes zap_String zap_Logger__Info zap_Error zap_Logger__Warn snapshot__Close
 replayTerms__after:
 replayTerms__termAt:
 replayTerms__covers:
-EtcdServer__createMergedSnapshotMessage: EtcdServer__Logger EtcdServer__KV newSnapshotReaderCloser proto_CloneConfState snapshot__Size snap_NewMessage schema_UnsafeReadConsistentIndex snapshot__UnsafeRange schema_bucket__ID schema_bucket__Name schema_bucket__IsSafeRangeBucket replayTerms__covers replayTerms__termAt
+EtcdServer__createMergedSnapshotMessage: EtcdServer__Logger EtcdServer__KV =backend.snapOpenQ_measure_law_holds newSnapshotReaderCloser proto_CloneConfState =backend.snapshot.wp_SizeExact snap_NewMessage schema_UnsafeReadConsistentIndex snapshot__UnsafeRange schema_bucket__ID schema_bucket__Name schema_bucket__IsSafeRangeBucket replayTerms__covers replayTerms__termAt
 EtcdServer__sendMergedSnap: EtcdServer__Logger EtcdServer__MemberID types_ID__String zap_String raftpb_Message__GetTo zap_Int64 go_humanize_Bytes zap_Logger__Info EtcdServer__GoAttach snap_Message__CloseNotify zap_Duration zap_Logger__Warn
 # (rafthttp stage 6f, 2026-10-24) rafthttp linked: the transport's methods over their callees
 # (`TransportSpecs.lean`), rafthttp's functions with their bodies, and the callees they reach;

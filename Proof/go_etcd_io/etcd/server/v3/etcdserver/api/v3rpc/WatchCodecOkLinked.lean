@@ -7,7 +7,7 @@ A linking module; nothing imports it.
 -/
 module
 
-public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.WatchReqCodec
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.WatchIfaceU
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.WatchRespCodec
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbWatchRequestCodecOkLinked
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbWatchResponseCodecOkLinked
@@ -31,7 +31,7 @@ variable [package_sem : go_etcd_io.etcd.api.v3.etcdserverpb.Assumptions]
 variable [package_sem' : go_etcd_io.etcd.api.v3.mvccpb.Assumptions]
 variable [models_lab.pbcodec.Assumptions]
 
-/-- **`pbWatchRequest`, restated, is protobuf's codec on its wire part** (closed). -/
+/-- **`pbWatchRequestU`, restated, is protobuf's codec on its wire part** (closed). -/
 theorem pbWatchRequestU_codecOkW :
     (pbWatchRequestU (GF := GF)).CodecOkW watchReqWire watchReqEnc :=
   StreamMsg.codecOkW_of pbWatchReqC_codecOk_linked pbWatchReqC_ownedOk_linked

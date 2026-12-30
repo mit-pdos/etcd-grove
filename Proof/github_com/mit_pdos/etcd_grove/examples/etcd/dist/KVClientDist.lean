@@ -139,16 +139,16 @@ theorem kvRegsV_of_callerAddr [π : NetProtoGS] (a : GoString) (Γ : DistView) (
       (hSvc.ne (etcdSvc_kv Γ mid _ _ hauth (etcdKvSvc_put Γ.kv)) (by decide))) $$ Ha
   isplitl []
   · rcases hSvc _ _ (etcdSvc_kv Γ mid _ _ hauth (etcdKvSvc_range Γ.kv)) with h | ⟨-, fl, h⟩
-    · iapply (isGrpcRpcMd_mono (Req := pbRangeRequest) (Rep := pbRangeResponse) a go!"/etcdserverpb.KV/Range"
+    · iapply (isGrpcRpcMd_mono (Req := pbRangeRequestU) (Rep := pbRangeResponse) a go!"/etcdserverpb.KV/Range"
         (client.neverNoSpace (client.etcdRangeSpecV Γ.kv)) (client.etcdRangeSpecV Γ.kv)
         (client.etcdRangeSpecV_never Γ.kv))
-      iapply (isGrpcRpcMd_of_addr (Req := pbRangeRequest) (Rep := pbRangeResponse) (σ := σ) a
+      iapply (isGrpcRpcMd_of_addr (Req := pbRangeRequestU) (Rep := pbRangeResponse) (σ := σ) a
         go!"/etcdserverpb.KV/Range" Svc (client.neverNoSpace (client.etcdRangeSpecV Γ.kv)) true h) $$ Ha
-    · iapply (isGrpcRpcMd_mono (Req := pbRangeRequest) (Rep := pbRangeResponse) a go!"/etcdserverpb.KV/Range"
+    · iapply (isGrpcRpcMd_mono (Req := pbRangeRequestU) (Rep := pbRangeResponse) a go!"/etcdserverpb.KV/Range"
         (client.neverNoSpace (client.etcdRangeSpecVF Γ.kv fl)) (client.etcdRangeSpecV Γ.kv)
         (fun md o Φ Ψe => (client.etcdRangeSpecV_never Γ.kv md o Φ Ψe).trans
           (client.etcdRangeSpecV_VF_never Γ.kv fl md o Φ Ψe)))
-      iapply (isGrpcRpcMd_of_addr (Req := pbRangeRequest) (Rep := pbRangeResponse) (σ := σ) a
+      iapply (isGrpcRpcMd_of_addr (Req := pbRangeRequestU) (Rep := pbRangeResponse) (σ := σ) a
         go!"/etcdserverpb.KV/Range" Svc (client.neverNoSpace (client.etcdRangeSpecVF Γ.kv fl)) true h) $$ Ha
   isplitl []
   · iapply (isGrpcRpcMd_mono (Req := pbDeleteRangeRequestU) (Rep := pbDeleteRangeResponse) a

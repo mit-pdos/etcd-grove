@@ -370,6 +370,15 @@ def kvMergeC (c src : KvC) : KvC :=
    if src.value = [] then c.value else src.value,
    if src.lease = 0 then c.lease else src.lease, c.uf ++ src.uf⟩
 
+/-- Unknown fields with one more record are not empty. -/
+theorem kvUfApp_ne_nil (u : List w8) (n t : Nat) (x : List w8) : ¬ u ++ Wire.tag n t ++ x = [] := by
+  intro h
+  have h1 := varintSize_pos1 (n * 8 + t)
+  have h2 := congrArg List.length h
+  simp only [List.length_append, List.length_nil, Wire.tag] at h2
+  simp only [varintSize] at h1
+  omega
+
 theorem kvMergeC_empty (src : KvC) : kvMergeC kvEmpty src = src := by
   rcases src with ⟨k, a2, a3, a4, v, a6, u⟩
   simp only [kvMergeC, kvEmpty, List.nil_append]

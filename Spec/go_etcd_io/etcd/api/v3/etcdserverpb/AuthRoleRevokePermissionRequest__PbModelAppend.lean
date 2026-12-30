@@ -39,6 +39,22 @@ abbrev AuthRoleRevokePermissionRequest.PbModelAppend.spec : Prop :=
       l.[etcdserverpb.AuthRoleRevokePermissionRequest, go!"unknownFields"] ↦{dq} us ∗ us ↦*{du} c.uf ∗
       b' ↦* (bs ++ authRoleRevokePermissionReqEnc c) ∗ ownSliceCap w8 b' (DFrac.own 1) ∗ sliceKeep w8 b b' }}
 
+/-- At any content (`specFail`): `nil` only if the strings are valid UTF-8. -/
+abbrev AuthRoleRevokePermissionRequest.PbModelAppend.specFail : Prop :=
+  ∀ (l : Loc) (dq d2 d3 du : DFrac) (s2 s3 us : GoSlice) (c : AuthRoleRevokePermissionReqC) (b : GoSlice) (bs : List w8)
+    (cached : Bool),
+  l ≠ null →
+  {{ authRoleRevokePermissionReqFields (GF := GF) l dq s2 s3 c ∗ s2 ↦*{d2} c.key ∗ s3 ↦*{d3} c.rangeEnd ∗
+      l.[etcdserverpb.AuthRoleRevokePermissionRequest, go!"unknownFields"] ↦{dq} us ∗ us ↦*{du} c.uf ∗
+      b ↦* bs ∗ ownSliceCap w8 b (DFrac.own 1) }}
+    (App (App (Val (l @!! go.GoType.PointerType etcdserverpb.AuthRoleRevokePermissionRequest.ty @!! go!"PbModelAppend"))
+      (Val #b)) (Val #cached))
+  {{ (b' : GoSlice) (err : GoInterface), RET (PairV #b' #err);
+      authRoleRevokePermissionReqFields l dq s2 s3 c ∗ s2 ↦*{d2} c.key ∗ s3 ↦*{d3} c.rangeEnd ∗
+      l.[etcdserverpb.AuthRoleRevokePermissionRequest, go!"unknownFields"] ↦{dq} us ∗ us ↦*{du} c.uf ∗
+      (∃ (bs' : List w8), b' ↦* bs' ∗ ownSliceCap w8 b' (DFrac.own 1)) ∗ sliceKeep w8 b b' ∗
+      ⌜err = GoInterface.nil → authRoleRevokePermissionReqStrOk c⌝ }}
+
 end spec
 
 end EtcdGrove

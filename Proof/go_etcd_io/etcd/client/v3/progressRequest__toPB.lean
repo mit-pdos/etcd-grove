@@ -5,6 +5,7 @@ module
 
 public import Spec.go_etcd_io.etcd.client.v3.progressRequest__toPB
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.WatchIface
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.WatchIfaceU
 
 @[expose] public section
 
@@ -37,8 +38,8 @@ theorem progressRequest.toPB.wp_proof : progressRequest.toPB.spec (GF := GF) (hG
   generalize «$r0_ptr» = p at *
   irename : (ow ↦ (_ : etcdserverpb.WatchRequest_ProgressRequest) : IProp GF) => How
   irename : (cr ↦ zero_val etcdserverpb.WatchProgressRequest : IProp GF) => Hcr
-  ihave Hs : iprop(|={⊤}=> (v3rpc.pbWatchRequest (GF := GF)).send p .progress) $$ [Hp How Hcr]
-  · iapply v3rpc.pbWatchRequest_send_progress p
+  ihave Hs : iprop(|={⊤}=> (v3rpc.pbWatchRequestU (GF := GF)).send p .progress) $$ [Hp How Hcr]
+  · iapply v3rpc.pbWatchRequestU_send_progress p
     unfold v3rpc.watchReqLit
     iexists _
     iframe Hp

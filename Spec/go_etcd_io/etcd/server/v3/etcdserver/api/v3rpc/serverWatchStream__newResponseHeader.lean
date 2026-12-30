@@ -31,7 +31,7 @@ variable [mvcc_sem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
 
 /-- **`sws.newResponseHeader(rev)`**: a fresh header, frozen (`EtcdPb.hdrRoC`: protobuf's read-only
 message, no unknown fields), with the server's cluster and member ids, the revision `rev`, some term and
-leader (#81 S-B for Watch, L3: what the reply's producer law `pbWatchResponse_send_intro` takes). -/
+leader (#81 S-B for Watch, L3: what the reply's producer law `pbWatchResponseU_send_intro` takes). -/
 abbrev v3rpc.serverWatchStream.newResponseHeader.spec : Prop :=
   ∀ (sws : Loc) (r : v3rpc.WRun GF) (Up : Nat → v3rpc.WatchReqM → IProp GF)
     (Dn : Nat → v3rpc.WatchRespM → IProp GF) (st : GoInterface) (ci : GoInterfaceOk) (tok : Option GoString)

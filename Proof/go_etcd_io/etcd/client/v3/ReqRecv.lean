@@ -467,6 +467,19 @@ end
 
 /-! ## The received requests -/
 
+/-- **A received range request gives the server's predicate and the frozen message.** -/
+theorem rangeReqRecvU_is (r : Loc) (o : OpFull) :
+    rangeReqRecvU (GF := GF) r o ⊢ txn.rangeRequestIs r o ∗ ∃ c : RangeReqC, rangeReqRoC r c := by
+  unfold rangeReqRecvU
+  simp only [pbRangeReqC_roC]
+  iintro ⟨%c, #H, #N, %hc⟩
+  obtain ⟨rfl, hw, -, -⟩ := hc
+  have hk : c.key.length < grpcMsgMax := by rw [opWireLen_rangeReqToM] at hw; omega
+  isplitl
+  · iapply rangeReqRoC_is r c hk
+    iframe H N
+  · iexists c; iexact H
+
 /-- **A received delete-range request gives the server's predicate.** -/
 theorem delRangeReqRecvU_isU (r : Loc) (o : OpFull) :
     delRangeReqRecvU (GF := GF) r o ⊢ txn.deleteRangeRequestIsU r o := by
