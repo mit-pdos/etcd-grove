@@ -1,0 +1,55 @@
+land03-dgwlc closures: lean be378aff636 (before) vs merge 73434ca3583 = p2-dgwlc-port/2026-12-23 @ bb29cd3ce5f + lean (after)
+Method: etc/tcb-report.py --reuse --roots '(^|\.)<thm>$' on the merge's build: /shared/tmp/land03/dgwlc/roots-<thm>.md.
+before: /shared/tmp/land03/httpreq/roots-<thm>.md (merge b9ef39aa934; lean be378aff636 = it + theorem renames in
+net/http (WithContext_implOk -> Request.WithContext.wp_proof, theorems, not axioms), axiom-tok entries and baseline rows:
+no axiom or opaque name differs). Compared with /shared/tmp/land03/httpreq/cmp.py.
+Fingerprints: etc/tcb-report.py --check against lean's baselines (/shared/tmp/coord-03/dgwlc-tcb-check.txt).
+
+== etcd_robust (root etcd_safe)
+  axioms 98 -> 98
+  axioms removed: none
+  axioms added:   none
+  trusted opaques 145 -> 145
+  opaques removed: none
+  opaques added:   none
+== etcd_robust_nocrash (root etcd_safe_nocrash)
+  axioms 98 -> 98
+  axioms removed: none
+  axioms added:   none
+  trusted opaques 145 -> 145
+  opaques removed: none
+  opaques added:   none
+== k8s_robust (root k8s_robust)
+  axioms 118 -> 118
+  axioms removed: none
+  axioms added:   none
+  trusted opaques 179 -> 179
+  opaques removed: none
+  opaques added:   none
+== k8s_robust_nocrash (root k8s_safe_nocrash)
+  axioms 118 -> 118
+  axioms removed: none
+  axioms added:   none
+  trusted opaques 179 -> 179
+  opaques removed: none
+  opaques added:   none
+== k8s_robust_single_process (root k8s_robust_single_process)
+  axioms 119 -> 119
+  axioms removed: none
+  axioms added:   none
+  trusted opaques 175 -> 175
+  opaques removed: none
+  opaques added:   none
+== etcd_wal_safe (root etcd_wal_safe)
+  axioms 15 -> 15
+  axioms removed: none
+  axioms added:   none
+  trusted opaques 37 -> 37
+  opaques removed: none
+  opaques added:   none
+
+Unfinished proofs (`sorry`) reached: 0 for all six, before and after.
+Fingerprint changes per statement (collections etcd-robust, k8s-robust, k8s-all-single-process, wal-safe):
+  etcd_robust, etcd_robust_nocrash: auth.authStore.AuthInfoFromTLS.implOk, v3rpc.logUnaryRequestStats.implOk
+  k8s_robust, k8s_robust_nocrash, k8s_robust_single_process: those two and storagefeature.defaultFeatureSupportChecker.CheckClient.implOk
+  etcd_wal_safe: none

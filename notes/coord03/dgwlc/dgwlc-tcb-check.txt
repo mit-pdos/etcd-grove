@@ -1,0 +1,34 @@
+land03-dgwlc TCB check: merge 73434ca3583 = p2-dgwlc-port/2026-12-23 @ bb29cd3ce5f + lean be378aff636
+Method: full lake build (green), then etc/tcb-report.py --check (main baseline = lean's), and
+etc/tcb-report.py --reuse --collection etc/tcb-collections/<c>.txt --check for all 92 collections
+(baselines = lean's side). Logs: /shared/tmp/coord-03/dgwlc-tcbcheck-main.log, /shared/tmp/coord-03/dgwlc-coll/*.log.
+
+Axioms / sorries / opaques ADDED: none.  REMOVED: none.  (main baseline and every collection)
+pbTxnRequestT_reg: not in the trust base (proved on lean, K-a2 2026-12-28): the approved row is moot.
+etcd_dist.pbDowngradeRequestT_reg / pbDowngradeResponseT_reg: gone on lean (zp3-ax-streams); not reached.
+
+Rows that differ from lean's baseline (fingerprint only), 3:
+axiom                                                           lean FP               new FP                approved (E, old lean)  match?
+auth.authStore.AuthInfoFromTLS.implOk                           13091491785417684088  4034811326309541904   17516196463283837827    MISMATCH
+storagefeature.defaultFeatureSupportChecker.CheckClient.implOk  7840588451336547636   10868441943888065708  15764485126184415888    MISMATCH
+v3rpc.logUnaryRequestStats.implOk                               6542080592673026654   10547451557394078464  17829485442756348442    MISMATCH
+
+Collections failing (only these rows):
+  AuthInfoFromTLS: etcd-all-single-process etcd-dist etcd-main etcd-robust-stage1 etcd-robust k8s-all-single-process k8s-dist k8s-robust putget-dist server
+  CheckClient:     k8s-all-single-process k8s-dist k8s-robust
+  logUnaryRequestStats: etcd-dist etcd-main etcd-robust-stage1 etcd-robust k8s-all-single-process k8s-dist k8s-robust putget-dist v3rpc
+All other 81 collections match.
+
+Why the mismatches (report's "reached definitions whose hash changed", vs .lake/tcb.prev.json = lean's run):
+  AuthInfoFromTLS, CheckClient: changed DowngradeInfo.TypeAssumptions; now reached DowngradeInfo.GetEnabled.impl.
+  logUnaryRequestStats: changed DowngradeInfo.TypeAssumptions, etcdserver.Assumptions, EtcdServer.TypeAssumptions,
+    v3rpc.maintenanceServer.TypeAssumptions, hasherAdapter.TypeAssumptions, etcdserver.isPkgInit_inst,
+    serverVersionAdapter.TypeAssumptions; now reached GetEnabled.impl, EtcdServer.{Downgrade,Version,downgradeCancel,
+    downgradeEnable,downgradeValidate}.impl, maintenanceServer.Downgrade.impl, convertToClusterVersion(.impl),
+    serverVersionAdapter.{DowngradeCancel,DowngradeEnable}.impl.
+  These are exactly the causes E approved (#102: "only through newly translated generated code (DowngradeInfo.GetEnabled
+  and that type's assumptions); logUnaryRequestStats also through etcdserver's isPkgInit_inst"). The values differ
+  because the base moved: E's table had lean FPs 16311230145502584043 / 11599279088460200480 / 1278308304579608004; lean
+  is now 13091491785417684088 / 7840588451336547636 / 6542080592673026654 (the http request change and later lean
+  commits). The fingerprint is a hash over the whole reached set, so the same branch delta on a new base gives new values.
+  No other row changed; nothing new reached beyond the downgrade translation.
