@@ -94,11 +94,24 @@ theorem pbLeaseGrantRespC_marshalFailOk_linked : PbMarshalFailOk (pbLeaseGrantRe
   pbLeaseGrantRespC_marshalFailOk LeaseGrantResponse.wp_PbModelSize LeaseGrantResponse.wp_PbModelAppendFail
     LeaseGrantResponse.PbModelIsInit.wp_proof
 
+open models_lab.pbcodec in
+theorem LeaseGrantResponse.wp_PbModelAppendExact : LeaseGrantResponse.PbModelAppend.specExact (GF := GF) (hG := hG) :=
+  LeaseGrantResponse.PbModelAppend.wp_proofExact AppendTag.wp AppendVarint.wp AppendString.wp ValidString.wp
+    ResponseHeader.wp_PbModelSize
+    ResponseHeader.wp_PbModelAppend
+
+/-- **`etcdserverpb.LeaseGrantResponse`'s generated marshal writes the content's encoding at every size** (`PbExactOk`), over the
+linked proofs. -/
+theorem pbLeaseGrantRespC_exactOk_linked : PbExactOk (pbLeaseGrantRespC (GF := GF)) pbLeaseGrantRespO
+    (fun c => (pbLeaseGrantRespC (GF := GF)).data.marshals ((pbLeaseGrantRespC (GF := GF)).data.modelOf c)) :=
+  pbLeaseGrantRespC_exactOk LeaseGrantResponse.wp_PbModelSize LeaseGrantResponse.wp_PbModelSizeOwned LeaseGrantResponse.wp_PbModelAppendExact
+
 end linked
 
 -- the axioms of the checks: Lean's only
 #print axioms pbLeaseGrantRespC_codecOk_linked
 #print axioms pbLeaseGrantRespC_ownedOk_linked
+#print axioms pbLeaseGrantRespC_exactOk_linked
 #print axioms pbLeaseGrantRespC_marshalFailOk_linked
 
 end EtcdGrove

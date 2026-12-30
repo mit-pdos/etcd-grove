@@ -89,11 +89,23 @@ theorem pbAuthRoleDeleteRespC_marshalFailOk_linked :
   pbMarshalFailOk_of_total _ _ pbAuthRoleDeleteRespC_codecOk_linked
     pbAuthRoleDeleteRespC_ownedOk_linked (fun _ => trivial)
 
+open models_lab.pbcodec in
+theorem AuthRoleDeleteResponse.wp_PbModelAppendExact : AuthRoleDeleteResponse.PbModelAppend.specExact (GF := GF) (hG := hG) :=
+  AuthRoleDeleteResponse.PbModelAppend.wp_proofExact AppendTag.wp AppendVarint.wp ResponseHeader.wp_PbModelSize
+    ResponseHeader.wp_PbModelAppend
+
+/-- **`etcdserverpb.AuthRoleDeleteResponse`'s generated marshal writes the content's encoding at every size** (`PbExactOk`), over the
+linked proofs. -/
+theorem pbAuthRoleDeleteRespC_exactOk_linked : PbExactOk (pbAuthRoleDeleteRespC (GF := GF)) pbAuthRoleDeleteRespO
+    (fun c => (pbAuthRoleDeleteRespC (GF := GF)).data.marshals ((pbAuthRoleDeleteRespC (GF := GF)).data.modelOf c)) :=
+  pbAuthRoleDeleteRespC_exactOk AuthRoleDeleteResponse.wp_PbModelSize AuthRoleDeleteResponse.wp_PbModelSizeOwned AuthRoleDeleteResponse.wp_PbModelAppendExact
+
 end linked
 
 -- the axioms of the checks: Lean's only
 #print axioms pbAuthRoleDeleteRespC_codecOk_linked
 #print axioms pbAuthRoleDeleteRespC_ownedOk_linked
+#print axioms pbAuthRoleDeleteRespC_exactOk_linked
 #print axioms pbAuthRoleDeleteRespC_marshalFailOk_linked
 
 end EtcdGrove

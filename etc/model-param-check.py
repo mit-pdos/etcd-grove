@@ -4,7 +4,7 @@
 Runs `etc/ModelParamCheck.lean` (see its header for the rules) on the root modules of
 `etc/tcb-report.py` (every `Link`/`MainLinked`/`Results` module, in the groups
 `etc/proof_roots.py` imports together), with the modules declaring a registration added to the
-main group, and its selftests (rule 6's negative tests) on the registration modules alone. Then:
+main group, and its selftests (rule 6's negative tests) on the registration modules and `SELFTEST_MODULES`. Then:
 
 - every `hit` not covered (rule 1), `atom` (rule 2), bad `reg` (rules 3, 4) or bad `sat` (rule 7)
   is a failure, but for the pair entries of `etc/model-param-allow.txt` (`judge_pairs`: a returned
@@ -17,7 +17,8 @@ main group, and its selftests (rule 6's negative tests) on the registration modu
   files are the translations `etc/goose.py --check` checks);
 - every selftest must behave as declared (refused, or the one that must pass), and the pair
   entries' selftests too (`PAIR_SELFTESTS`, on the `PAIRTESTS` declarations' lines);
-- exactly `MIN_REGS` registrations, each with its `Sat` theorem.
+- exactly `MIN_REGS` registrations, each with its `Sat` theorem;
+- the marshal laws (`PbExactOk`, `PbExactSeqOk`) in no trusted statement but through `CodecOk` (`exact`, `exactwalk` lines).
 
     etc/model-param-check.py [--json FILE] [--reuse] [--no-cache] [--cache-dir DIR] [-v]
 
@@ -74,7 +75,8 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.join(ROOT, "etc"))
 import proof_roots  # noqa: E402
 
-MIN_REGS = 48  # - 34 (K-a2, 2026-12-28): `Put`'s two and thirty-two more requests, whose models are proved to be protobuf's codec (MsgCodecLinked.lean)
+MIN_REGS = 12  # - 2 (2026-12-28): DowngradeRequest and DowngradeResponse (MsgCodecLinked.lean); - 3 (2026-12-28): StatusResponse, RangeStreamResponse and WatchResponse (MsgCodecLinked.lean); - 2 (2026-12-28): RangeResponse and DeleteRangeResponse; - 2 (2026-12-28): TxnRequest and TxnResponse, by CodecOk's third alternative; - 27 (2026-12-28): twenty-seven replies, whose models are proved to be protobuf's codec (MsgCodecLinked.lean, MaintRepCodec.lean)
+# 48: - 34 (K-a2, 2026-12-28): `Put`'s two and thirty-two more requests, whose models are proved to be protobuf's codec (MsgCodecLinked.lean)
 # 82: + 2 Snapshot stream registrations (#102 item 2)
 # 80: + 2 Downgrade (request and response, #102 item 10); 78: + 10 auth queries (UserGet, UserList, RoleGet, RoleList, AuthStatus request and response, #102 item 5); 68: + 2 Status (request and response, #101 items 4/10); 66: + the RangeStream stream registrations (pbRangeRequestST_reg, pbRangeStreamResponseT_reg, #101 item 7)
 # 64: + 12 Auth admin registrations (AuthDisable, UserDelete, UserChangePassword, UserRevokeRole,
@@ -126,6 +128,12 @@ CACHE_TAG = "model-param"
 from lean_cache import NoCache, KeyContext, cache_get, cache_put  # noqa: E402
 
 
+# The modules of the two models the selftests are written over (etc/ModelParamCheck.lean's `SELFTESTS`): the
+# selftests' run imports them whether or not they still hold a registration.
+SELFTEST_MODULES = ("Proof.go_etcd_io.etcd.client.v3.PerTypeKV",
+                    "Proof.go_etcd_io.etcd.client.v3.PerTypeKVReplies")
+
+
 def run(json_path, cache_dir=None):
     """Run etc/ModelParamCheck.lean on every group (from the cache when `cache_dir` is given);
     returns (runs from the cache, runs)."""
@@ -139,7 +147,7 @@ def run(json_path, cache_dir=None):
         runs.append([])
         main = runs[-1]
     main.extend(m for m in regs if m not in main)
-    jobs = [(mods, False) for mods in runs] + [(regs, True)]
+    jobs = [(mods, False) for mods in runs] + [(sorted({*regs, *SELFTEST_MODULES}), True)]
     ctx = None
     if cache_dir is not None:
         try:
@@ -402,6 +410,7 @@ def main():
     fails.update(allow_bad)
     regs, sats = {}, collections.defaultdict(set)
     axioms = set()
+    exact_walked = 0
     selftests = []
     for o in objs:
         t = o["t"]
@@ -422,6 +431,10 @@ def main():
                     not code_line_ok(o["module"], o["axiom"]):
                 fails.add(f"rule 7: {o['theorem']} rests on {o['axiom']}, not an axiom line of "
                           f"{o['module']}")
+        elif t == "exact":
+            fails.add(f"marshal law: {o['name']}: {o['bad']}")
+        elif t == "exactwalk":
+            exact_walked += o["n"]
         elif t == "selftest":
             selftests.append(o)
     # each refusal must be for its intended reason (a substring of the refusing line)
@@ -436,13 +449,16 @@ def main():
            "an unbounded membership binder": '"t":"atom"',
            "a Sat theorem over an Empty binder": "no theorem of type",
            "a Sat theorem over a hand-written False Assumptions": "no theorem of type",
-           "a wireLen witness of wireLen m - wireLen m": "wireLen"}
+           "a wireLen witness of wireLen m - wireLen m": "wireLen",
+           "a marshal law outside": '"t":"exact"'}
     for st in selftests:
         for k, w in why.items():
             if st["name"].startswith(k) and st.get("refused") and w not in st.get("by", ""):
                 fails.add(f"selftest refused for another reason: {st['name']} ({st.get('by', '')[:200]})")
         if not st["ok"]:
             fails.add(f"selftest failed: {st['name']} ({st.get('why', st.get('by', ''))})")
+    if exact_walked == 0:
+        fails.add("marshal law: no trusted statement was walked")
     if len(selftests) == 0:
         fails.add("no selftest ran")
     if not any(o["t"] == "pairtests" and o.get("ok") for o in objs):

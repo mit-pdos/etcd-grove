@@ -1,4 +1,4 @@
-// Package encinj attacks the draft injectivity laws of the opaque encodings kvEncode (mvccpb.KeyValue),
+// Package encinj attacks the draft injectivity laws of the encodings kvEncode (mvccpb.KeyValue),
 // userEncode (authpb.User), roleEncode (authpb.Role): it enumerates values that differ only in the
 // corners protobuf might conflate (proto3 zero-value elision, nil vs empty, an empty vs absent
 // sub-message, unknown fields, negative enums, repeated empty messages) and panics if two values that

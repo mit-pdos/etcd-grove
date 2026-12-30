@@ -283,26 +283,6 @@ def hdrOwn (h : Loc) (m : HdrM) : IProp GF :=
     structFieldRef etcdserverpb.ResponseHeader go!"RaftTerm" h ↦ m.raftTerm ∗
     structFieldRef etcdserverpb.ResponseHeader go!"LeaderId" h ↦ m.leaderId)
 
-/-- **A decoded `*pb.WatchResponse`** at `l` holding `m`, owned by the receiver (the watch
-slice's unit W-C: the client's `Recv()` decodes into a fresh message): its fields and its
-header's owned, its events' slice and the events read-only (`mvcc.evIs`: protobuf's frozen `Event`s with
-no unknown fields, since D-W), and (#101 item 11, 2026-12-21, I-W) the slice's spare capacity owned: protobuf-go
-builds a repeated field by `append` into the fresh message's nil slice, so nothing else refers to its backing
-array past `len`; the client's reassembly of fragments appends to a received response's `Events`
-(`watchGRPCStream.run`, `cur.Events = append(cur.Events, pbresp.Events...)`). -/
-def watchRespRecv (l : Loc) (m : WatchRespM) : IProp GF :=
-  iprop(⌜l ≠ null⌝ ∗ ∃ (h : Loc) (sl : GoSlice) (ps : List Loc),
-    structFieldRef etcdserverpb.WatchResponse go!"Header" l ↦ h ∗ hdrOwn h m.hdr ∗
-    structFieldRef etcdserverpb.WatchResponse go!"WatchId" l ↦ m.watchId ∗
-    structFieldRef etcdserverpb.WatchResponse go!"Created" l ↦ m.created ∗
-    structFieldRef etcdserverpb.WatchResponse go!"Canceled" l ↦ m.canceled ∗
-    structFieldRef etcdserverpb.WatchResponse go!"CompactRevision" l ↦ m.compactRev ∗
-    structFieldRef etcdserverpb.WatchResponse go!"CancelReason" l ↦ m.cancelReason ∗
-    structFieldRef etcdserverpb.WatchResponse go!"Fragment" l ↦ m.fragment ∗
-    structFieldRef etcdserverpb.WatchResponse go!"Events" l ↦ sl ∗ sl ↦*□ ps ∗
-    ownSliceCap Loc sl (DFrac.own 1) ∗
-    ⌜ps.length = m.evs.length⌝ ∗ [∗list] x ∈ ps.zip m.evs, mvcc.evIs x.1 x.2)
-
 /-- **A create request's fields the client sends** at `cr` (`m`; read-only): the fields the
 server reads (`createReqOwn`'s), their contents, its unknown fields nil and its runtime cells in
 protobuf's invariant (`pbMsg`; the F10 class: see `watchReqSend`). -/
@@ -397,6 +377,26 @@ def watchEvRd (e : Loc) (ev : mvcc.EvM) : IProp GF :=
 
 instance watchEvRd_persistent (e : Loc) (ev : mvcc.EvM) : Persistent (watchEvRd (GF := GF) e ev) := by
   unfold watchEvRd; infer_instance
+
+/-- **A decoded `*pb.WatchResponse`** at `l` holding `m`, owned by the receiver (the watch
+slice's unit W-C: the client's `Recv()` decodes into a fresh message): its fields and its
+header's owned, its events' slice and the events read-only (`watchEvRd`: a decoded event may
+carry any valid unknown fields, which no reader looks at), and (#101 item 11, 2026-12-21, I-W) the slice's spare capacity owned: protobuf-go
+builds a repeated field by `append` into the fresh message's nil slice, so nothing else refers to its backing
+array past `len`; the client's reassembly of fragments appends to a received response's `Events`
+(`watchGRPCStream.run`, `cur.Events = append(cur.Events, pbresp.Events...)`). -/
+def watchRespRecv (l : Loc) (m : WatchRespM) : IProp GF :=
+  iprop(⌜l ≠ null⌝ ∗ ∃ (h : Loc) (sl : GoSlice) (ps : List Loc),
+    structFieldRef etcdserverpb.WatchResponse go!"Header" l ↦ h ∗ hdrOwn h m.hdr ∗
+    structFieldRef etcdserverpb.WatchResponse go!"WatchId" l ↦ m.watchId ∗
+    structFieldRef etcdserverpb.WatchResponse go!"Created" l ↦ m.created ∗
+    structFieldRef etcdserverpb.WatchResponse go!"Canceled" l ↦ m.canceled ∗
+    structFieldRef etcdserverpb.WatchResponse go!"CompactRevision" l ↦ m.compactRev ∗
+    structFieldRef etcdserverpb.WatchResponse go!"CancelReason" l ↦ m.cancelReason ∗
+    structFieldRef etcdserverpb.WatchResponse go!"Fragment" l ↦ m.fragment ∗
+    structFieldRef etcdserverpb.WatchResponse go!"Events" l ↦ sl ∗ sl ↦*□ ps ∗
+    ownSliceCap Loc sl (DFrac.own 1) ∗
+    ⌜ps.length = m.evs.length⌝ ∗ [∗list] x ∈ ps.zip m.evs, watchEvRd x.1 x.2)
 
 /-- **A received watch response** (`m`'s wire part): its fields read-only, its header owned (`hdrOwn`:
 the decoded header is the receiver's own allocation, and the client's users write it, `Election.observe`'s

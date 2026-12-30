@@ -33,7 +33,7 @@ initializer's fact; D19l (iii), 2026-10-18); the values are read at any fraction
 abbrev prometheus.GaugeVec.WithLabelValues.spec : Prop :=
   ∀ (gv : Loc) (lvs : GoSlice) (ls vs : List GoString) (dq : DFrac),
   {{ isPkgInitSome (PROP := IProp GF) pkg_id.github_com.prometheus.client_golang.prometheus ∗
-      ⌜prometheus.vecLabels gv ls ∧ prometheus.labelValuesOk ls vs⌝ ∗ lvs ↦*{dq} vs }}
+      ⌜prometheus.vecLabels .gauge gv ls ∧ prometheus.labelValuesOk ls vs⌝ ∗ lvs ↦*{dq} vs }}
     (App (Val (gv @!! go.GoType.PointerType github_com.prometheus.client_golang.prometheus.GaugeVec.ty @!! go!"WithLabelValues"))
       (Val #lvs))
   {{ (g : GoInterface), RET #g; ∃ gi : GoInterfaceOk, ⌜g = GoInterface.ok gi⌝ ∗

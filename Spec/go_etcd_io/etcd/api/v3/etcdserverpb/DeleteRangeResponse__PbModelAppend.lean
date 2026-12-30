@@ -46,6 +46,28 @@ abbrev DeleteRangeResponse.PbModelAppend.spec : Prop :=
       l.[etcdserverpb.DeleteRangeResponse, go!"unknownFields"] ↦{dq} us ∗ us ↦*{du} c.uf ∗
       b' ↦* (bs ++ delRangeRespEnc c) ∗ ownSliceCap w8 b' (DFrac.own 1) ∗ sliceKeep w8 b b' }}
 
+/-- **At every size, whatever the size caches hold** (K-a2's repair, `PbExactOk`): if `nil` comes back, the encoding was
+appended. A sub-message's length prefix is compared with what follows it, so a stale or wrapped size is an error. -/
+abbrev DeleteRangeResponse.PbModelAppend.specExact : Prop :=
+  ∀ (l : Loc) (dq ds du : DFrac) (ph : Loc) (ss : GoSlice) (ps : List Loc) (us : GoSlice) (c : DelRangeRespC)
+    (b : GoSlice) (bs : List w8) (cached : Bool),
+  l ≠ null →
+  {{ isPkgInit (PROP := IProp GF) pkg_id.sync.atomic ∗
+      l.[etcdserverpb.DeleteRangeResponse, go!"Header"] ↦{dq} ph ∗
+      l.[etcdserverpb.DeleteRangeResponse, go!"Deleted"] ↦{dq} c.deleted ∗
+      l.[etcdserverpb.DeleteRangeResponse, go!"PrevKvs"] ↦{dq} ss ∗ ss ↦*{ds} ps ∗
+      optHdr ph c.header ∗ ([∗list] p;k ∈ ps;c.prevKvs, kvRoC p k) ∗
+      l.[etcdserverpb.DeleteRangeResponse, go!"unknownFields"] ↦{dq} us ∗ us ↦*{du} c.uf ∗
+      b ↦* bs ∗ ownSliceCap w8 b (DFrac.own 1) }}
+    (App (App (Val (l @!! go.GoType.PointerType etcdserverpb.DeleteRangeResponse.ty @!! go!"PbModelAppend"))
+      (Val #b)) (Val #cached))
+  {{ (b' : GoSlice) (err : GoInterface), RET (PairV #b' #err);
+      l.[etcdserverpb.DeleteRangeResponse, go!"Header"] ↦{dq} ph ∗
+      l.[etcdserverpb.DeleteRangeResponse, go!"Deleted"] ↦{dq} c.deleted ∗
+      l.[etcdserverpb.DeleteRangeResponse, go!"PrevKvs"] ↦{dq} ss ∗ ss ↦*{ds} ps ∗
+      l.[etcdserverpb.DeleteRangeResponse, go!"unknownFields"] ↦{dq} us ∗ us ↦*{du} c.uf ∗
+      (⌜err = GoInterface.nil⌝ -∗ b' ↦* (bs ++ delRangeRespEnc c) ∗ ownSliceCap w8 b' (DFrac.own 1)) }}
+
 end spec
 
 end EtcdGrove

@@ -5,7 +5,7 @@ Lean-first.
 -/
 module
 
-public import Proof.go_etcd_io.etcd.api.v3.mvccpb.PbKeyValue
+public import Proof.go_etcd_io.etcd.api.v3.mvccpb.PbKeyValueC
 
 @[expose] public section
 
@@ -32,6 +32,17 @@ abbrev mvccpb.KeyValue.PbModelSize.spec : Prop :=
   {{ (n : w64), RET #n; ⌜(cached = false ∨ fr = true) → kvSize c < 2 ^ 63 →
         sint.Z n = kvSize c⌝ ∗
       (⌜cached = false ∧ kvSize c < 2 ^ 63⌝ -∗ kvFresh l c) }}
+
+/-- **On an owned message** (`kvOwnAt`, its size cache `sc`): uncached, or cached with the size stored, the size for
+a content below `2^63`, the cache then the size's; the message, its slices the caller's, otherwise unchanged. -/
+abbrev mvccpb.KeyValue.PbModelSize.specOwned : Prop :=
+  ∀ (l : Loc) (q : KvOwnSl) (c : KvC) (sc : w32) (cached : Bool),
+  (cached = true → sc = cacheStore (kvSize c)) →
+  {{ isPkgInit (PROP := IProp GF) pkg_id.sync.atomic ∗ kvOwnAt (GF := GF) l q c sc }}
+    (App (Val (l @!! go.GoType.PointerType mvccpb.KeyValue.ty @!! go!"PbModelSize"))
+      (Val #cached))
+  {{ (n : w64), RET #n; ∃ sc' : w32, kvOwnAt l q c sc' ∗
+      ⌜kvSize c < 2 ^ 63 → sint.Z n = kvSize c ∧ sc' = cacheStore (kvSize c)⌝ }}
 
 end spec
 

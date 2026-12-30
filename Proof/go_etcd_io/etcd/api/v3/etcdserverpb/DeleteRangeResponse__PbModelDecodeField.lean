@@ -307,7 +307,7 @@ theorem DeleteRangeResponse.PbModelDecodeField.wp_proof
            isplitr
            · iapply ownSlice_nil
            isplitr
-           · ipureintro; exact ⟨rfl, rfl, rfl, rfl⟩
+           · ipureintro; exact ⟨rfl, rfl, rfl, rfl, fun _ => rfl⟩
            isplitr
            · iapply ownSlice_nil
            isplitr

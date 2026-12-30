@@ -46,12 +46,11 @@ local macro "frag_send" esT:term:max scT:term:max frT:term:max : tactic => `(tac
       isplitr; · iexact HesF
       isplitr; · iapply v3rpc.evIs_zip_sub; iexact Hevs
       ipureintro
-      exact ⟨trivial, hh, hhu, h1, h2, h3, h4, h5, hfr, by simp only [List.length_take, List.length_drop, hlen]⟩
+      exact ⟨trivial, hh, hhu, h1, h2, h3, h4, h5, hfr, by simp only [List.length_take, List.length_drop, hlen], hu8⟩
     imod (v3rpc.watchRespLit_send _ _) $$ Hlit with #Hmsg
-    ihave #Hm2 : v3rpc.watchRespMsg «$r0_ptr»
-        (v3rpc.fragOf m ((m.evs.drop k).take j) (decide (k + j < m.evs.length))) $$ Hmsg
-    iunfold v3rpc.watchRespMsg at Hm2
-    icases Hm2 with ⟨-, %h', %sl', %qs', %hc', -, -, -, -, -, -, -, -, -, #cFrag, -⟩
+    ihave #Hm2 := v3rpc.pbWatchResponseU_send_fz _ _ $$ Hmsg
+    iunfold v3rpc.watchRespFz at Hm2
+    icases Hm2 with ⟨-, %h', %sl', %qs', -, -, -, -, -, -, #cFrag, -⟩
     rw [show (v3rpc.fragOf m ((m.evs.drop k).take j) (decide (k + j < m.evs.length))).fragment =
       decide (k + j < m.evs.length) from rfl]
     try wp_auto
@@ -112,7 +111,7 @@ theorem v3rpc.sendFragments.wp_proof
   wp_start as ⟨Hlit, HS, #Hsend⟩
   iunfold v3rpc.watchRespLit at Hlit
   icases Hlit with ⟨%v, %hc, %ps, %ds, Hwr, #Hh, Hps, #Hevs, %Hp⟩
-  obtain ⟨hu, hh, hhu, h1, h2, h3, h4, h5, h6, hlen⟩ := Hp
+  obtain ⟨hu, hh, hhu, h1, h2, h3, h4, h5, h6, hlen, hu8⟩ := Hp
   ihave #Hroc := v3rpc.evIs_zip_eventRoC ps m.evs hlen $$ Hevs
   ihave %Hwr0 := typedPointsto_not_null _ _ _ $$ Hwr
   wp_auto
@@ -156,7 +155,7 @@ theorem v3rpc.sendFragments.wp_proof
     · iunfold v3rpc.watchRespLit
       iexists { v with sizeCache' := sc' }, hc, ps, ds2
       iframe Hwr Hh Hps Hevs
-      ipureintro; exact ⟨hu, hh, hhu, h1, h2, h3, h4, h5, h6, hlen⟩
+      ipureintro; exact ⟨hu, hh, hhu, h1, h2, h3, h4, h5, h6, hlen, hu8⟩
     imod (v3rpc.watchRespLit_send wr m) $$ Hlit with #Hmsg
     try wp_auto
     wp_bind (App (Val #send) (Val #wr))
@@ -185,7 +184,7 @@ theorem v3rpc.sendFragments.wp_proof
       · iunfold v3rpc.watchRespLit
         iexists { v with sizeCache' := sc' }, hc, ps, ds2
         iframe Hwr Hh Hps Hevs
-        ipureintro; exact ⟨hu, hh, hhu, h1, h2, h3, h4, h5, h6, hlen⟩
+        ipureintro; exact ⟨hu, hh, hhu, h1, h2, h3, h4, h5, h6, hlen, hu8⟩
       imod (v3rpc.watchRespLit_send wr m) $$ Hlit with #Hmsg
       try wp_auto
       wp_bind (App (Val #send) (Val #wr))

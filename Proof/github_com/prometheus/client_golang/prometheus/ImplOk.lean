@@ -78,14 +78,14 @@ abbrev prometheus.NewCounter.implSpec (impl : val) : Prop :=
 the name with the variable labels `ls` (valid, distinct: no error), and a `*CounterVec` embedding a
 `*MetricVec` whose `metricMap` holds it; `Describe` (`vec.go:124`, `vec.go:328`) sends it. `vl`:
 `vecLabels`. -/
-abbrev prometheus.NewCounterVec.implSpec (impl : val) (vl : Loc → List GoString → Prop) : Prop :=
+abbrev prometheus.NewCounterVec.implSpec (impl : val) (vl : prometheus.VecKind → Loc → List GoString → Prop) : Prop :=
   ∀ (o : CounterOpts) (ns sub name help : GoString) (ls : List GoString) (s : GoSlice) (dq : DFrac),
   prometheus.counterOpts o ns sub name help →
   prometheus.nameOk (prometheus.fqName ns sub name) →
   prometheus.labelNamesOk ls →
   {{ (s ↦*{dq} ls : IProp GF) }}
     (App (App (Val impl) (Val #o)) (Val #s))
-  {{ (v : Loc), RET #v; ⌜vl v ls⌝ ∗
+  {{ (v : Loc), RET #v; ⌜vl .counter v ls⌝ ∗
       prometheus.collectorName (interface.mk (go.GoType.PointerType CounterVec.ty) #v)
         (prometheus.fqName ns sub name) }}
 
@@ -102,24 +102,24 @@ abbrev prometheus.NewGauge.implSpec (impl : val) : Prop :=
       prometheus.collectorName g (prometheus.fqName ns sub name) }}
 
 /-- What `NewGaugeVec`'s body does (`gauge.go:153-177`): as `NewCounterVec`'s, a `*GaugeVec`. -/
-abbrev prometheus.NewGaugeVec.implSpec (impl : val) (vl : Loc → List GoString → Prop) : Prop :=
+abbrev prometheus.NewGaugeVec.implSpec (impl : val) (vl : prometheus.VecKind → Loc → List GoString → Prop) : Prop :=
   ∀ (o : GaugeOpts) (ns sub name help : GoString) (ls : List GoString) (s : GoSlice) (dq : DFrac),
   prometheus.counterOpts o ns sub name help →
   prometheus.nameOk (prometheus.fqName ns sub name) →
   prometheus.labelNamesOk ls →
   {{ (s ↦*{dq} ls : IProp GF) }}
     (App (App (Val impl) (Val #o)) (Val #s))
-  {{ (v : Loc), RET #v; ⌜vl v ls⌝ ∗
+  {{ (v : Loc), RET #v; ⌜vl .gauge v ls⌝ ∗
       prometheus.collectorName (interface.mk (go.GoType.PointerType GaugeVec.ty) #v)
         (prometheus.fqName ns sub name) }}
 
 /-- What `GaugeVec.With`'s body does (`gauge.go:249-255`): `GetMetricWith(labels)` (the map's keys
 exactly the labels, its values valid UTF-8: no error) finds or makes the vector's `*gauge`, whose `Set`
 (translated, `gauge.go:107`) returns. -/
-abbrev prometheus.GaugeVec.With.implSpec (impl : val) (vl : Loc → List GoString → Prop) : Prop :=
+abbrev prometheus.GaugeVec.With.implSpec (impl : val) (vl : prometheus.VecKind → Loc → List GoString → Prop) : Prop :=
   ∀ (gv : Loc) (labels : Loc) (ls : List GoString) (M : GMap GoString GoString) (dq : DFrac),
   {{ isPkgInitSome (PROP := IProp GF) pkg_id.github_com.prometheus.client_golang.prometheus ∗
-      ⌜vl gv ls ∧ prometheus.labelMapOk ls M⌝ ∗ labels ↦${dq} M }}
+      ⌜vl .gauge gv ls ∧ prometheus.labelMapOk ls M⌝ ∗ labels ↦${dq} M }}
     (App (App (Val impl) (Val #gv)) (Val #labels))
   {{ (g : GoInterface), RET #g; ∃ gi : GoInterfaceOk,
       ⌜g = GoInterface.ok gi ∧ gi.ty = go.GoType.PointerType gauge.ty⌝ ∗
@@ -128,10 +128,10 @@ abbrev prometheus.GaugeVec.With.implSpec (impl : val) (vl : Loc → List GoStrin
 /-- What `CounterVec.With`'s body does (`counter.go:295-301`): `GetMetricWith(labels)` (the map's keys
 exactly the labels, its values valid UTF-8: no error, so no panic) finds or makes the vector's `*counter`,
 whose `Inc` and `Add` (translated) return. -/
-abbrev prometheus.CounterVec.With.implSpec (impl : val) (vl : Loc → List GoString → Prop) : Prop :=
+abbrev prometheus.CounterVec.With.implSpec (impl : val) (vl : prometheus.VecKind → Loc → List GoString → Prop) : Prop :=
   ∀ (cv : Loc) (labels : Loc) (ls : List GoString) (M : GMap GoString GoString) (dq : DFrac),
   {{ isPkgInitSome (PROP := IProp GF) pkg_id.github_com.prometheus.client_golang.prometheus ∗
-      ⌜vl cv ls ∧ prometheus.labelMapOk ls M⌝ ∗ labels ↦${dq} M }}
+      ⌜vl .counter cv ls ∧ prometheus.labelMapOk ls M⌝ ∗ labels ↦${dq} M }}
     (App (App (Val impl) (Val #cv)) (Val #labels))
   {{ (c : GoInterface), RET #c; ∃ ci : GoInterfaceOk,
       ⌜c = GoInterface.ok ci ∧ ci.ty = go.GoType.PointerType counter.ty⌝ ∗
@@ -166,7 +166,7 @@ abbrev prometheus.NewHistogram.implSpec (impl : val) (ok : Loc → Prop) : Prop 
 
 /-- What `NewHistogramVec`'s body does (`histogram.go:1183-1214`): as `NewCounterVec`'s (the label
 `le` is reserved), a `*HistogramVec`. -/
-abbrev prometheus.NewHistogramVec.implSpec (impl : val) (vl : Loc → List GoString → Prop) : Prop :=
+abbrev prometheus.NewHistogramVec.implSpec (impl : val) (vl : prometheus.VecKind → Loc → List GoString → Prop) : Prop :=
   ∀ (o : HistogramOpts) (ns sub name help : GoString) (bk : GoSlice) (bs : List w64)
     (ls : List GoString) (s : GoSlice) (dq dq' : DFrac),
   prometheus.histOpts o ns sub name help bk →
@@ -176,7 +176,7 @@ abbrev prometheus.NewHistogramVec.implSpec (impl : val) (vl : Loc → List GoStr
   go!"le" ∉ ls →
   {{ (s ↦*{dq} ls : IProp GF) ∗ bk ↦*{dq'} bs }}
     (App (App (Val impl) (Val #o)) (Val #s))
-  {{ (v : Loc), RET #v; ⌜vl v ls⌝ ∗
+  {{ (v : Loc), RET #v; ⌜vl .histogram v ls⌝ ∗
       prometheus.collectorName (interface.mk (go.GoType.PointerType HistogramVec.ty) #v)
         (prometheus.fqName ns sub name) }}
 
@@ -192,11 +192,11 @@ variable [package_sem : github_com.prometheus.client_golang.prometheus.Assumptio
 /-- What `CounterVec.WithLabelValues`'s body does (`counter.go:283-289`): `GetMetricWithLabelValues`
 finds or makes (`newMetric`: a `*counter` like `NewCounter`'s) the counter of the values (as many as
 the labels, valid UTF-8: no error, so no panic) and returns it, a `*counter`. `vl`: `vecLabels`. -/
-abbrev prometheus.CounterVec.WithLabelValues.implSpec (impl : val) (vl : Loc → List GoString → Prop) :
+abbrev prometheus.CounterVec.WithLabelValues.implSpec (impl : val) (vl : prometheus.VecKind → Loc → List GoString → Prop) :
     Prop :=
   ∀ (cv : Loc) (lvs : GoSlice) (ls vs : List GoString) (dq : DFrac),
   {{ isPkgInitSome (PROP := IProp GF) pkg_id.github_com.prometheus.client_golang.prometheus ∗
-      ⌜vl cv ls ∧ prometheus.labelValuesOk ls vs⌝ ∗ lvs ↦*{dq} vs }}
+      ⌜vl .counter cv ls ∧ prometheus.labelValuesOk ls vs⌝ ∗ lvs ↦*{dq} vs }}
     (App (App (Val impl) (Val #cv)) (Val #lvs))
   {{ (c : GoInterface), RET #c; ∃ ci : GoInterfaceOk,
       ⌜c = GoInterface.ok ci ∧ ci.ty = go.GoType.PointerType counter.ty⌝ ∗
@@ -204,11 +204,11 @@ abbrev prometheus.CounterVec.WithLabelValues.implSpec (impl : val) (vl : Loc →
 
 /-- What `GaugeVec.WithLabelValues`'s body does (`gauge.go:237-243`): as `CounterVec`'s, the vector's
 `*gauge` (`isGauge`) of the values, whose `Inc`, `Dec` and `Add` (translated) return. -/
-abbrev prometheus.GaugeVec.WithLabelValues.implSpec (impl : val) (vl : Loc → List GoString → Prop) :
+abbrev prometheus.GaugeVec.WithLabelValues.implSpec (impl : val) (vl : prometheus.VecKind → Loc → List GoString → Prop) :
     Prop :=
   ∀ (gv : Loc) (lvs : GoSlice) (ls vs : List GoString) (dq : DFrac),
   {{ isPkgInitSome (PROP := IProp GF) pkg_id.github_com.prometheus.client_golang.prometheus ∗
-      ⌜vl gv ls ∧ prometheus.labelValuesOk ls vs⌝ ∗ lvs ↦*{dq} vs }}
+      ⌜vl .gauge gv ls ∧ prometheus.labelValuesOk ls vs⌝ ∗ lvs ↦*{dq} vs }}
     (App (App (Val impl) (Val #gv)) (Val #lvs))
   {{ (g : GoInterface), RET #g; ∃ gi : GoInterfaceOk, ⌜g = GoInterface.ok gi⌝ ∗
       prometheus.metric.gaugeSpec gi ∗ prometheus.metric.isGauge gi ∗ lvs ↦*{dq} vs }}
@@ -216,10 +216,10 @@ abbrev prometheus.GaugeVec.WithLabelValues.implSpec (impl : val) (vl : Loc → L
 /-- What `HistogramVec.WithLabelValues`'s body does (`histogram.go:1263-1269`): as `CounterVec`'s, the
 vector's `*histogram` of the values, one the package built (`ok`). -/
 abbrev prometheus.HistogramVec.WithLabelValues.implSpec (impl : val)
-    (vl : Loc → List GoString → Prop) (ok : Loc → Prop) : Prop :=
+    (vl : prometheus.VecKind → Loc → List GoString → Prop) (ok : Loc → Prop) : Prop :=
   ∀ (hv : Loc) (lvs : GoSlice) (ls vs : List GoString) (dq : DFrac),
   {{ isPkgInitSome (PROP := IProp GF) pkg_id.github_com.prometheus.client_golang.prometheus ∗
-      ⌜vl hv ls ∧ prometheus.labelValuesOk ls vs⌝ ∗ lvs ↦*{dq} vs }}
+      ⌜vl .histogram hv ls ∧ prometheus.labelValuesOk ls vs⌝ ∗ lvs ↦*{dq} vs }}
     (App (App (Val impl) (Val #hv)) (Val #lvs))
   {{ (o : GoInterface), RET #o; ∃ l : Loc,
       ⌜o = GoInterface.ok ⟨go.GoType.PointerType histogram.ty, #l⟩ ∧ ok l⌝ ∗ lvs ↦*{dq} vs }}

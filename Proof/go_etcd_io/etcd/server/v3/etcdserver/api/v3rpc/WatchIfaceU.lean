@@ -15,8 +15,8 @@ What is here, and what is not yet:
   `mvcc.evIs_roC`, `watchEvToM_evCOf`), through W1 over protobuf's frozen events
   (`pbWatchResponseU_send_introRoC`); W1c `pbWatchResponseU_send_ctrl`, W2, W3 `pbWatchResponseU_send_fz`, W4;
   all proved;
-- W5 `pbWatchResponseU_recv_view` (over the restated `watchRespRecvU`, the header owned), proved from the
-  decoded header's owned fields, #37's E9 law `EtcdPb.hdrDecSt_fields` (`PbRespHeaderIntro.lean`).
+- W5 `pbWatchResponseU_recv_view`; the decoded reply is the client's owned view `watchRespRecv`
+  (`watchRespDecC_recv`), its header by #37's E9 law `EtcdPb.hdrDecSt_fields` (`PbRespHeaderIntro.lean`).
 -/
 module
 
@@ -144,7 +144,7 @@ theorem pbWatchResponseU_send_introRoC (l : Loc) (v : etcdserverpb.WatchResponse
     (h4 : v.CompactRevision' = m.compactRev) (h5 : v.CancelReason' = m.cancelReason)
     (h6 : v.Fragment' = m.fragment) (hev : es.map watchEvToM = m.evs)
     (hes : ∀ e ∈ es, e.kv.isSome ∧ (e.type = W32 0 ∨ e.type = W32 1)) (hhu : hc.uf = [])
-    (hesu : ∀ e ∈ es, evNoUf e) :
+    (hesu : ∀ e ∈ es, evNoUf e) (hu8 : models_lab.pbcodec.utf8Valid m.cancelReason = true) :
     l ↦ v ∗ EtcdPb.hdrRoC v.Header' hc ∗ v.Events' ↦*{ds} ps ∗
       ([∗list] p;e ∈ ps;es, EtcdPb.eventRoC p e) ⊢
       |={⊤}=> (pbWatchResponseU (GF := GF)).send l m := by
@@ -159,7 +159,8 @@ theorem pbWatchResponseU_send_introRoC (l : Loc) (v : etcdserverpb.WatchResponse
   ihave Hu : v.unknownFields' ↦*{DFrac.own 1} ([] : List w8) $$ []
   · rw [hu]; iapply ownSlice_nil
   iapply (watchRespSendU_of_lit l v (some hc) ps es ds (DFrac.own 1) [] (ufWire_nil _) m hm
-    ⟨rfl, hes⟩ ⟨rfl, fun h e => by simp only [Option.some.injEq] at e; subst e; exact hhu, hesu⟩)
+    ⟨rfl, hes⟩ ⟨rfl, fun h e => by simp only [Option.some.injEq] at e; subst e; exact hhu, hesu⟩
+    (by rw [h5]; exact hu8))
   rw [show EtcdPb.optHdr (GF := GF) v.Header' (some hc) = EtcdPb.hdrRoC v.Header' hc from rfl]
   iframe Hl Hs Hes Hu
   iexact Hh
@@ -192,7 +193,8 @@ theorem pbWatchResponseU_send_intro (l : Loc) (v : etcdserverpb.WatchResponse) (
     (hu : v.unknownFields' = slice.nil) (hh : watchHdrToM hc = m.hdr) (hhu : hc.uf = [])
     (h1 : v.WatchId' = m.watchId) (h2 : v.Created' = m.created) (h3 : v.Canceled' = m.canceled)
     (h4 : v.CompactRevision' = m.compactRev) (h5 : v.CancelReason' = m.cancelReason)
-    (h6 : v.Fragment' = m.fragment) (hlen : ps.length = m.evs.length) :
+    (h6 : v.Fragment' = m.fragment) (hlen : ps.length = m.evs.length)
+    (hu8 : models_lab.pbcodec.utf8Valid m.cancelReason = true) :
     l ↦ v ∗ EtcdPb.hdrRoC v.Header' hc ∗ v.Events' ↦*{ds} ps ∗
       ([∗list] x ∈ ps.zip m.evs, mvcc.evIs x.1 x.2) ⊢
       |={⊤}=> (pbWatchResponseU (GF := GF)).send l m := by
@@ -206,7 +208,7 @@ theorem pbWatchResponseU_send_intro (l : Loc) (v : etcdserverpb.WatchResponse) (
     (by
       intro e he
       obtain ⟨ev, -, rfl⟩ := List.mem_map.1 he
-      exact evCOf_noUf ev))
+      exact evCOf_noUf ev) hu8)
   iframe Hl Hh Hs
   iapply (evIs_zip_eventRoC ps m.evs hlen)
   iexact Hevs
@@ -217,13 +219,13 @@ theorem pbWatchResponseU_send_ctrl (l : Loc) (v : etcdserverpb.WatchResponse) (h
     (hh : watchHdrToM hc = m.hdr) (hhu : hc.uf = [])
     (h1 : v.WatchId' = m.watchId) (h2 : v.Created' = m.created) (h3 : v.Canceled' = m.canceled)
     (h4 : v.CompactRevision' = m.compactRev) (h5 : v.CancelReason' = m.cancelReason)
-    (h6 : v.Fragment' = m.fragment) :
+    (h6 : v.Fragment' = m.fragment) (hu8 : models_lab.pbcodec.utf8Valid m.cancelReason = true) :
     l ↦ v ∗ EtcdPb.hdrRoC v.Header' hc ⊢ |={⊤}=> (pbWatchResponseU (GF := GF)).send l m := by
   iintro ⟨Hl, Hh⟩
   ihave Hs : v.Events' ↦*{DFrac.discard} ([] : List Loc) $$ []
   · rw [he]; iapply ownSlice_nil
   iapply (pbWatchResponseU_send_introRoC l v hc [] [] DFrac.discard m hu hh h1 h2 h3 h4 h5 h6
-    (by rw [hev]; rfl) (by simp) hhu (by simp))
+    (by rw [hev]; rfl) (by simp) hhu (by simp) hu8)
   iframe Hl Hh Hs
   iapply BigSepL2.bigSepL2_nil.2
   iempintro
@@ -269,35 +271,40 @@ theorem optHdrDec_some (ph : Loc) (o : Option EtcdPb.HdrC) (h : EtcdPb.HdrC) (e 
     EtcdPb.optHdrDec (GF := GF) ph o ⊢ EtcdPb.hdrDecSt ph h := by
   subst e; exact .rfl
 
-/-- **(W5) Reader**: a received reply, its fields and events read-only, its header owned (the restated
-`recv`'s split; the header's fields by #37's E9 `EtcdPb.hdrDecSt_fields`, the events by #37's E3/E4). -/
-theorem pbWatchResponseU_recv_view (p : Loc) (m : WatchRespM) :
-    (pbWatchResponseU (GF := GF)).recv p m ⊢ |={⊤}=> watchRespRd p m := by
-  show watchRespRecvU p m ⊢ _
-  unfold watchRespRecvU
-  iintro ⟨%c, #Hr, Hh, %Hc⟩
-  obtain ⟨hw, hhs, hes⟩ := Hc
+/-- **The decoded reply is the client's view of it** (`watchRespRecv`, at every model of its wire part): its
+fields, its header and its `Events` slice with the spare capacity owned (the receiver's own allocations; the
+client appends a reply's later fragments to the first one's events), its events frozen, read through #37's E3/E4
+(`eventsRoC_watchEvRd`). -/
+theorem watchRespDecC_recv (l : Loc) (c : EtcdPb.WatchRespC) (m : WatchRespM)
+    (hw : watchRespToW c = watchRespWire m) (hs : watchRespShape c) :
+    EtcdPb.watchRespDecC (GF := GF) l c ⊢ |={⊤}=> watchRespRecv l m := by
+  obtain ⟨hhs, hes⟩ := hs
   obtain ⟨h, hch⟩ := Option.isSome_iff_exists.1 hhs
   have e := congrArg (fun w : WatchRespM => (w.hdr, w.watchId, w.created, w.canceled, w.compactRev,
     w.cancelReason, w.fragment, w.evs)) hw
   simp only [watchRespToW, watchRespWire, hch, Option.map_some, Option.getD_some, Prod.mk.injEq] at e
   obtain ⟨e0, e1, e2, e3, e4, e5, e6, e7⟩ := e
-  iunfold EtcdPb.watchRespRest at Hr
-  icases Hr with ⟨%Hn, #F2, #F3, #F4, #F5, #F6, #F7, %ss, %ps, #F8, #Hps, #Hes⟩
-  iunfold EtcdPb.watchRespHdrOwn at Hh
-  icases Hh with ⟨%ph, #F1, Hd⟩
-  ihave Hd := optHdrDec_some ph c.header h hch $$ Hd
-  ihave ⟨%Hhn, Hf⟩ := EtcdPb.hdrDecSt_fields ph h $$ Hd
+  unfold EtcdPb.watchRespDecC watchRespRecv
+  iintro ⟨%ph, %ss, %ps, %v, Hl, %Hv, Hd, ⟨Hps, Hcap⟩, #Hes, -⟩
+  icases typedPointsto_not_null_dup _ _ _ $$ Hl with ⟨Hl, %Hl0⟩
+  rcases v with ⟨st, ph', wi, cr, ca, cv, cn, fr, ss', us, sc'⟩
+  simp only at Hv
+  obtain ⟨h0, h1, h2, h3, h4, h5, h6, h7, -, -⟩ := Hv
+  subst h0 h7
+  iStructNamed Hl
+  ihave Hd := optHdrDec_some _ c.header h hch $$ Hd
+  ihave ⟨%Hhn, Hf⟩ := EtcdPb.hdrDecSt_fields _ h $$ Hd
   iunfold EtcdPb.hdrFields at Hf
   icases Hf with ⟨G1, G2, G3, G4, G5⟩
   ihave %Hlen := BigSepL2.bigSepL2_length $$ Hes
   ihave #Hev := eventsRoC_watchEvRd ps c.events hes $$ Hes
+  imod ownSlice_persist _ _ _ $$ Hps with #Hps
   imodintro
-  unfold watchRespRd
   isplitr
-  · ipureintro; exact Hn
-  iexists ph, ss, ps
-  rw [← e0, ← e1, ← e2, ← e3, ← e4, ← e5, ← e6, ← e7]
+  · ipureintro; exact Hl0
+  iexists ph', ss', ps
+  rw [← e0, ← e1, ← e2, ← e3, ← e4, ← e5, ← e6, ← e7, ← h1, ← h2, ← h3, ← h4, ← h5, ← h6]
+  iframe Header WatchId Created Canceled CompactRevision CancelReason Fragment Events Hcap
   iframe #
   isplitl [G1 G2 G3 G4 G5]
   · unfold hdrOwn
@@ -305,6 +312,22 @@ theorem pbWatchResponseU_recv_view (p : Loc) (m : WatchRespM) :
     iframe
     ipureintro; exact Hhn
   ipureintro; rw [List.length_map]; exact Hlen
+
+/-- **(W5) Reader**: a received reply, its fields and events read-only, its header owned. -/
+theorem pbWatchResponseU_recv_view (p : Loc) (m : WatchRespM) :
+    (pbWatchResponseU (GF := GF)).recv p m ⊢ |={⊤}=> watchRespRd p m := by
+  show watchRespRecv p m ⊢ _
+  unfold watchRespRecv watchRespRd
+  iintro ⟨%Hn, %h, %sl, %ps, H0, Hho, H1, H2, H3, H4, H5, H6, H7, #Hps, -, %Hlen, #Hevs⟩
+  ipersist H0; ipersist H1; ipersist H2; ipersist H3; ipersist H4; ipersist H5; ipersist H6
+  ipersist H7
+  imodintro
+  isplitr
+  · ipureintro; exact Hn
+  iexists h, sl, ps
+  iframe Hho
+  iframe #
+  ipureintro; exact Hlen
 
 /-! ### The requests -/
 
@@ -599,6 +622,85 @@ theorem pbWatchRequestU_codecAtW :
       unfold watchReqSendU; rw [hm]; exact .rfl
     · show watchReqRecv l m ⊣⊢ watchReqRecv l m'
       rw [← watchReqRecv_wire l m, ← watchReqRecv_wire l m', hm]; exact .rfl
+
+open Iris.ProofMode in
+/-- **The restated watch response model is protobuf's codec at `pbWatchRespC` on its wire part** (no
+hypothesis: the sender's copy is frozen already, the receiver's is the decoded object). -/
+theorem pbWatchResponseU_codecAtW :
+    (pbWatchResponseU (GF := GF)).CodecAtW watchRespWire watchRespEnc EtcdPb.pbWatchRespC
+      EtcdPb.pbWatchRespO watchRespToW := by
+  refine ⟨rfl, ?_, ?_, ?_, ?_, ?_⟩
+  · -- soundness
+    rintro w bs ⟨c, rfl, ⟨hu, hm, -⟩, rfl⟩
+    exact ⟨c, rfl, (EtcdPb.pbWatchRespC_marshals c).2 hm, (EtcdPb.pbWatchRespC_ufValid c).2 hu, rfl⟩
+  · -- the sender's message: frozen, comes back
+    intro l m
+    rw [pbWatchResponseU_send]
+    unfold watchRespSendU
+    rw [EtcdPb.pbWatchRespC_roC]
+    iintro ⟨%c, #Hc, %Hm⟩
+    obtain ⟨hw, hs, hnu, hu8⟩ := Hm
+    ihave %Hu := EtcdPb.watchRespRoC_valid l c $$ Hc
+    iexists PbHold.frozen, c
+    simp only [pbHeld, EtcdPb.pbWatchRespC_roC]
+    isplitr
+    · ipureintro
+      exact ⟨hw, fun hmar => ⟨c, hw, ⟨Hu, (EtcdPb.pbWatchRespC_marshals c).1 hmar, hs⟩, rfl⟩,
+        fun h => absurd h (Nat.lt_irrefl _)⟩
+    isplitr
+    · iexact Hc
+    · iintro -
+      iexists c
+      isplitr
+      · iexact Hc
+      · ipureintro; exact ⟨hw, hs, hnu, hu8⟩
+  · -- an owned message is any owned message
+    intro l
+    exact .rfl
+  · -- the decoded message: the client's view of it, at every model of its wire part
+    intro l c _ huniq henc m hm
+    obtain ⟨c', hc', ⟨hu', hu8, hs'⟩, he⟩ := henc
+    have hcc : c' = c := huniq c' ((EtcdPb.pbWatchRespC_marshals c').2 hu8)
+      ((EtcdPb.pbWatchRespC_ufValid c').2 hu') he.symm
+    subst hcc
+    change (EtcdPb.pbWatchRespC (GF := GF)).data.decC l c' ⊢ |={⊤}=> watchRespRecv l m
+    exact watchRespDecC_recv l c' m hm.symm hs'
+  · -- the model reads only its wire part
+    intro m m' hm
+    refine ⟨?_, rfl, fun l => ?_, fun l => ?_⟩
+    · show watchRespTree m = watchRespTree m'
+      rw [← watchRespTree_wire m, ← watchRespTree_wire m', hm]
+    · show watchRespSendU l m ⊣⊢ watchRespSendU l m'
+      unfold watchRespSendU; rw [hm]; exact .rfl
+    · show watchRespRecv l m ⊣⊢ watchRespRecv l m'
+      have hr : ∀ m0 : WatchRespM, watchRespRecv (GF := GF) l m0 = watchRespRecv l (watchRespWire m0) :=
+        fun _ => rfl
+      rw [hr m, hm, ← hr m']; exact .rfl
+
+/-- **The server's watch responses marshal** (`SendMarshalsW`): each one's reason is valid UTF-8, its only string. -/
+theorem pbWatchResponseU_sendMarshals :
+    (pbWatchResponseU (GF := GF)).SendMarshalsW watchRespWire watchRespEnc EtcdPb.pbWatchRespC
+      EtcdPb.pbWatchRespO watchRespToW := by
+  intro l m
+  rw [pbWatchResponseU_send]
+  unfold watchRespSendU
+  rw [EtcdPb.pbWatchRespC_roC]
+  iintro ⟨%c, #Hc, %Hm⟩
+  obtain ⟨hw, hs, hnu, hu8⟩ := Hm
+  ihave %Hu := EtcdPb.watchRespRoC_valid l c $$ Hc
+  iexists PbHold.frozen, c
+  simp only [pbHeld, EtcdPb.pbWatchRespC_roC]
+  isplitr
+  · ipureintro
+    exact ⟨hw, (EtcdPb.pbWatchRespC_marshals c).2 hu8, ⟨c, hw, ⟨Hu, hu8, hs⟩, rfl⟩,
+      fun h => absurd h (Nat.lt_irrefl _)⟩
+  isplitr
+  · iexact Hc
+  · iintro -
+    iexists c
+    isplitr
+    · iexact Hc
+    · ipureintro; exact ⟨hw, hs, hnu, hu8⟩
 
 end laws
 

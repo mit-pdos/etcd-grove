@@ -8,6 +8,7 @@ module
 
 public import Spec.go_etcd_io.etcd.api.v3.etcdserverpb.RangeStreamResponse__PbModelSize
 public import Spec.go_etcd_io.etcd.api.v3.etcdserverpb.RangeResponse__PbModelSize
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbTxnRequestFresh
 public import Net.Spec.models_lab.pbcodec.SizeVarint
 public import Net.Proof.models_lab.pbcodec.WireDefs
 public import Perennial.Spec.sync.atomic.LoadInt32
@@ -41,7 +42,7 @@ instance rangeStreamResp_ite_persistent' (P Q : IProp GF) [Persistent P] [Persis
 theorem rangeStreamRespFresh_split (l : Loc) (c : RangeStreamRespC) (ph : Loc) (fr : Bool) :
     (l.[etcdserverpb.RangeStreamResponse, go!"RangeResponse"] ↦□ ph : IProp GF) -∗
       (if fr then rangeStreamRespFresh l c else True) -∗
-      (if fr then pbFresh etcdserverpb.RangeStreamResponse l c.uf (rangeStreamRespSize c) else True) ∗
+      (if fr then guardF (rangeStreamRespSize c) (pbFresh etcdserverpb.RangeStreamResponse l c.uf (rangeStreamRespSize c)) else True) ∗
       (if fr then rangeStreamRespSubFresh ph c else True) := by
   cases fr
   · simp only [Bool.false_eq_true, ↓reduceIte]
@@ -56,13 +57,13 @@ theorem rangeStreamRespFresh_split (l : Loc) (c : RangeStreamRespC) (ph : Loc) (
 
 theorem rangeStreamRespSubFresh_rr (ph : Loc) (h : RangeRespC) (u : List w8) (fr : Bool) :
     (if fr then rangeStreamRespSubFresh (GF := GF) ph ⟨some h, u⟩ else True) ⊢
-      (if fr then rangeRespFresh ph h else True) := by
+      (if fr then guardF (rangeRespSize h) (rangeRespFresh ph h) else True) := by
   cases fr
   · simp only [Bool.false_eq_true, ↓reduceIte]; iintro -; itrivial
   · simp only [↓reduceIte]; unfold rangeStreamRespSubFresh; iintro H; iexact H
 
 theorem rangeStreamRespSubFresh_rr' (ph : Loc) (h : RangeRespC) (u : List w8) :
-    rangeStreamRespSubFresh (GF := GF) ph ⟨some h, u⟩ ⊢ rangeRespFresh ph h := by
+    rangeStreamRespSubFresh (GF := GF) ph ⟨some h, u⟩ ⊢ guardF (rangeRespSize h) (rangeRespFresh ph h) := by
   unfold rangeStreamRespSubFresh; iintro H; iexact H
 
 set_option goose.wp.extras true
@@ -82,7 +83,9 @@ theorem RangeStreamResponse.PbModelSize.wp_proof
   iunfold rangeStreamRespSubs at Hsubs
   icases Hsubs with ⟨%ph, #HH, #Hh⟩
   ihave ⟨Hpf, #Hsf⟩ := rangeStreamRespFresh_split l c ph fr $$ HH Hfr
-  ihave ⟨%γ, #Hinv, Hset⟩ := pbFresh_opt etcdserverpb.RangeStreamResponse l c.uf (rangeStreamRespSize c) fr $$ Hpb Hpf
+  ihave Hpf := guardF_ite fr (rangeStreamRespSize c) (pbFresh etcdserverpb.RangeStreamResponse l c.uf (rangeStreamRespSize c)) $$ Hpf
+  ihave ⟨%γ, #Hinv, Hset⟩ := pbFresh_opt etcdserverpb.RangeStreamResponse l c.uf (rangeStreamRespSize c)
+    (fr && decide (rangeStreamRespSize c < 2 ^ 63)) $$ Hpb Hpf
   iunfold pbMsg at Hpb
   icases Hpb with ⟨-, ⟨%us, #HU, #HUs⟩, -⟩
   iunfold pbCacheInv at Hinv
@@ -94,7 +97,8 @@ theorem RangeStreamResponse.PbModelSize.wp_proof
   wp_apply (wp_LoadInt32 _ (DFrac.own 1))
   iinv Hinv with >Hi Hclose
   icases Hi with ⟨%st, %sc, %o, Hst, Hsc, Ho⟩
-  ihave ⟨Ho, %Hfsc⟩ := pbCacheSt_opt etcdserverpb.RangeStreamResponse l c.uf γ sc o (rangeStreamRespSize c) fr $$ Ho Hset
+  ihave ⟨Ho, %Hfsc⟩ := pbCacheSt_opt etcdserverpb.RangeStreamResponse l c.uf γ sc o (rangeStreamRespSize c)
+    (fr && decide (rangeStreamRespSize c < 2 ^ 63)) $$ Ho Hset
   iapply fupd_mask_intro (show (∅ : CoPset) ⊆ ⊤ \ ↑pbN from Std.LawfulSet.empty_subset)
   iintro Hclose2
   inext
@@ -111,7 +115,7 @@ theorem RangeStreamResponse.PbModelSize.wp_proof
     isplitr
     · ipureintro
       intro hsz
-      obtain ⟨hsc, -⟩ := Hfsc (hcf rfl)
+      obtain ⟨hsc, -⟩ := Hfsc (guardFr (hcf rfl) hsz)
       subst hsc
       unfold cacheStore at Hif ⊢
       split
@@ -121,7 +125,7 @@ theorem RangeStreamResponse.PbModelSize.wp_proof
       · rename_i hle
         simp only [hle, ↓reduceIte] at Hif
         word
-    · iintro %h; cases h.1
+    · iintro %h; cases h
   -- the size: each present sub-message's, then the unknown fields'
   all_goals obtain ⟨rc, hrc⟩ : ∃ rc, rc = c := ⟨c, rfl⟩
   all_goals rcases c with ⟨_ | h, u⟩
@@ -133,11 +137,12 @@ theorem RangeStreamResponse.PbModelSize.wp_proof
        try wp_auto)
     | (ihave %Hphn : ⌜ph ≠ null⌝ $$ [Hh]
        · iunfold rangeRespRoC at Hh; icases Hh with ⟨%H, -⟩; ipureintro; exact H
-       ihave Hhf := rangeStreamRespSubFresh_rr ph _ _ fr $$ Hsf
+       ihave #Hhg := rangeStreamRespSubFresh_rr ph h u fr $$ Hsf
+       ihave #Hhf := guardF_ite fr (rangeRespSize h) (rangeRespFresh ph h) $$ Hhg
        try wp_auto
        try simp only [decide_eq_false Hphn, Bool.not_false]
        try wp_auto
-       wp_apply (wp_RRSize ph _ _ fr hcf) $$ [$Hpkg $Hh $Hhf] as %k1 ⟨%Hk1, Hhfr⟩
+       wp_apply (wp_RRSize ph h _ (fr && decide (rangeRespSize h < 2 ^ 63)) (fun h h' => guardFr (hcf h) h')) $$ [$Hpkg $Hh $Hhf] as %k1 ⟨%Hk1, Hhfr⟩
        wp_apply wp_SizeVarint
        try wp_auto)
   all_goals
@@ -192,27 +197,25 @@ theorem RangeStreamResponse.PbModelSize.wp_proof
       all_goals
         unfold rangeStreamRespFresh
         isplitl [Hrf]
-        · unfold pbFresh pbCacheInv
+        · iapply guardF_intro
+          iintro %h1
+          unfold pbFresh pbCacheInv
           iexists γ
           iframe Hinv
           iapply Hrf
-          ipureintro; exact Hc.2
+          ipureintro; exact h1
         iexists _
         iframe HH
         unfold rangeStreamRespSubFresh
         simp only
         first
-          | (iapply Hhfr
-             ipureintro
-             have := Hc.2
-             simp only [rangeStreamRespSize, optLenSize, Option.map] at this
-             first | exact ⟨Hc.1, by omega⟩ | omega)
+          | (iapply guardF_intro; iintro %h1; iapply Hhfr; ipureintro; first | exact h1 | exact ⟨rfl, h1⟩)
           | itrivial
 
 /-- The owned call's freshness premise split: the cache's value and the sub-messages' witnesses. -/
 theorem rangeStreamRespOwnPre_split (sc : w32) (ph : Loc) (c : RangeStreamRespC) (cached : Bool) :
-    (if cached then ⌜sc = cacheStore (rangeStreamRespSize c)⌝ ∗ rangeStreamRespSubFresh (GF := GF) ph c else True) ⊢
-      ⌜cached = true → sc = cacheStore (rangeStreamRespSize c)⌝ ∗
+    (if cached then ⌜rangeStreamRespSize c < 2 ^ 63 → sc = cacheStore (rangeStreamRespSize c)⌝ ∗ rangeStreamRespSubFresh (GF := GF) ph c else True) ⊢
+      ⌜cached = true → rangeStreamRespSize c < 2 ^ 63 → sc = cacheStore (rangeStreamRespSize c)⌝ ∗
         (if cached then rangeStreamRespSubFresh ph c else True) := by
   cases cached
   · simp only [Bool.false_eq_true, ↓reduceIte]
@@ -273,6 +276,7 @@ theorem RangeStreamResponse.PbModelSize.wp_proofOwned
     isplitr
     · ipureintro
       intro hsz
+      have hsc := hsc hsz
       refine ⟨?_, hsc⟩
       subst hsc
       unfold cacheStore at Hif ⊢
@@ -283,7 +287,7 @@ theorem RangeStreamResponse.PbModelSize.wp_proofOwned
       · rename_i hle
         simp only [hle, ↓reduceIte] at Hif
         word
-    · iintro %_; iexact Hsf
+    · iexact Hsf
   -- the size: each present sub-message's, then the unknown fields'
   all_goals obtain ⟨rc, hrc⟩ : ∃ rc, rc = c := ⟨c, rfl⟩
   all_goals rcases c with ⟨_ | h, u⟩
@@ -301,8 +305,9 @@ theorem RangeStreamResponse.PbModelSize.wp_proofOwned
        first
          | (wp_apply (wp_RRSize ph h false false (fun h => by cases h)) $$ [$Hpkg $Hh] as %k1 ⟨%Hk1, Hhfr⟩
             · simp only [Bool.false_eq_true, ↓reduceIte]; itrivial)
-         | (wp_apply (wp_RRSize ph h true true (fun _ => rfl)) $$ [$Hpkg $Hh] as %k1 ⟨%Hk1, Hhfr⟩
-            · simp only [↓reduceIte]; iapply rangeStreamRespSubFresh_rr'; iexact Hsf)
+         | (wp_apply (wp_RRSize ph h true (true && decide (rangeRespSize h < 2 ^ 63)) (fun h h' => guardFr h h')) $$ [$Hpkg $Hh] as %k1 ⟨%Hk1, Hhfr⟩
+            · iapply (guardF_ite true (rangeRespSize h) (rangeRespFresh ph h))
+              simp only [↓reduceIte]; iapply rangeStreamRespSubFresh_rr'; iexact Hsf)
        wp_apply wp_SizeVarint
        try wp_auto)
   all_goals
@@ -360,16 +365,12 @@ theorem RangeStreamResponse.PbModelSize.wp_proofOwned
       intro hsz
       exact ⟨key hsz, cacheStore_of_sum M _ _
         (by first | exact Or.inl ⟨rfl, Hif⟩ | exact Or.inr ⟨rfl, Hif⟩) (key hsz)⟩
-    · iintro %Hc
-      first
+    · first
         | iexact Hsf
         | (unfold rangeStreamRespSubFresh
            simp only
            first
-             | (iapply Hhfr
-                ipureintro
-                simp only [rangeStreamRespSize, optLenSize, Option.map] at Hc
-                first | exact ⟨rfl, by omega⟩ | omega)
+             | (iapply guardF_intro; iintro %h1; iapply Hhfr; ipureintro; first | exact h1 | exact ⟨rfl, h1⟩)
              | itrivial)
 
 end proof

@@ -221,7 +221,6 @@ theorem rangeRespDecSt_read (l : Loc) (c : RangeRespC) (hu : rangeRespUfValid c)
   iintro H
   imod (rangeRespDecSt_dec l c hu E) $$ H with H
   iapply (rangeRespDecC_split l c E)
-  rw [pbRangeRespC_decC]
   iexact H
 
 variable [package_sem : go_etcd_io.etcd.api.v3.etcdserverpb.Assumptions]

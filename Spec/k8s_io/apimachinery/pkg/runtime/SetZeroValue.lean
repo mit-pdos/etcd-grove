@@ -3,7 +3,7 @@
 body, stage 6c of `notes/k8s-etcd3-plan.md`) of a non-nil `*T` holding `x` (of a Lean type `V`
 representing `T`), for a `T` of a `reflect.Kind` whose layout no model changes (`conversion.EnforcePtr`'s
 premises, #94 2026-12-15) and for which `reflect.Value.Set` has a spec (a defined type without type
-arguments, a pointer to one or a slice of one, `Spec/reflect/Value__Set.lean`, 2026-12-23) and
+arguments, a pointer to one or a slice of one, not an interface type, `Spec/reflect/Value__Set.lean`) and
 `reflect.Zero` one (`isDirectIface` has an answer, `Spec/reflect/Zero.lean`, 2026-12-23): the pointee is `V`'s zero value, no error. Lean-first (no Rocq counterpart).
 -/
 module
@@ -34,6 +34,7 @@ abbrev runtime.SetZeroValue.spec : Prop :=
     [IntoValTyped (GF := GF) V T] (x : V), go.layoutModelled T = false →
   (∃ k : Nat, go.kindOf (_root_.Perennial.underlying T) = some k) →
   (∃ n b, _root_.Perennial.reflect.directIfaceN n T = some b) →
+  go.isInterfaceType (_root_.Perennial.underlying T) = false →
   (go.identByName T = true ∨ ∃ E, T = go.GoType.SliceType E ∧ go.identByName E = true) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.k8s_io.apimachinery.pkg.runtime ∗ ⌜p ≠ null⌝ ∗ p ↦ x }}
     (App (Val (@! k8s_io.apimachinery.pkg.runtime.SetZeroValue))

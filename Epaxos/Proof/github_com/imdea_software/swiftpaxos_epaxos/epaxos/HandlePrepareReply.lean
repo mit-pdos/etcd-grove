@@ -1597,11 +1597,11 @@ theorem Replica.handlePrepareReply.wp_proof [ExtSemantics clockExt] [ClockSemOk]
       have hyf' : ({ y with Cmds' := ccs, bal' := yl.lastTriedBallot', vbal' := yl.lastTriedBallot', Status' := W8 4, Seq' := ((prReps lb m).getD j default).m.seq, Deps' := cds } : epaxos.Instance).bal' = (prInstC w lb m).bal ∧ ({ y with Cmds' := ccs, bal' := yl.lastTriedBallot', vbal' := yl.lastTriedBallot', Status' := W8 4, Seq' := ((prReps lb m).getD j default).m.seq, Deps' := cds } : epaxos.Instance).vbal' = (prInstC w lb m).vbal ∧ ({ y with Cmds' := ccs, bal' := yl.lastTriedBallot', vbal' := yl.lastTriedBallot', Status' := W8 4, Seq' := ((prReps lb m).getD j default).m.seq, Deps' := cds } : epaxos.Instance).Status' = (prInstC w lb m).status ∧ ({ y with Cmds' := ccs, bal' := yl.lastTriedBallot', vbal' := yl.lastTriedBallot', Status' := W8 4, Seq' := ((prReps lb m).getD j default).m.seq, Deps' := cds } : epaxos.Instance).Seq' = (prInstC w lb m).seq ∧ ((prInstC w lb m).status ≠ stEXECUTED → ({ y with Cmds' := ccs, bal' := yl.lastTriedBallot', vbal' := yl.lastTriedBallot', Status' := W8 4, Seq' := ((prReps lb m).getD j default).m.seq, Deps' := cds } : epaxos.Instance).Index' = W64 0) := by
         have hwx : w.status ≠ stEXECUTED := by intro h; rw [h] at hc; revert hc; decide
         simp only [prInstC, prInst, prLb_ltb, hprLb, hltb]
-        refine ⟨?_, ?_, ?_, ?_, ?_⟩ <;> first | trivial | rfl | exact fun _ => Hyf.2.2.2.2 hwx
+        refine ⟨?_, ?_, ?_, ?_, ?_⟩ <;> first | rfl | exact fun _ => Hyf.2.2.2.2 hwx | trivial
       have hf' : LbF ({ prYl yl prs' (prLr lb m) with ballot' := prMax lb m, cmds' := ccs, status' := W8 4, seq' := ((prReps lb m).getD j default).m.seq, deps' := cds } : epaxos.LeaderBookkeeping) { prLb lb m with status := stCOMMITTED } := by
         unfold LbF prYl; simp only [hprLb]
         obtain ⟨a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12⟩ := Hylf
-        refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;> first | trivial | rfl | assumption
+        refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;> first | assumption | rfl | trivial
       ihave Hx := inst_close_new (GF := GF) γ i ⟨toN m.replica, toN m.inst⟩ ptr _ (prInstC w lb m)
         { prLb lb m with status := stCOMMITTED } _ gs (prs ++ [l]) yl.clientProposals' hyf' rfl hf'
         (by simp [lbDepsOwned, stCOMMITTED, stPREACCEPTED, stPREACCEPTED_EQ]) hexl rfl
@@ -1690,11 +1690,11 @@ theorem Replica.handlePrepareReply.wp_proof [ExtSemantics clockExt] [ClockSemOk]
         have hyf' : ({ y with Cmds' := ccs, bal' := yl.lastTriedBallot', vbal' := yl.lastTriedBallot', Status' := W8 3, Seq' := ((prReps lb m).getD j default).m.seq, Deps' := cds } : epaxos.Instance).bal' = (prInstA w lb m).bal ∧ ({ y with Cmds' := ccs, bal' := yl.lastTriedBallot', vbal' := yl.lastTriedBallot', Status' := W8 3, Seq' := ((prReps lb m).getD j default).m.seq, Deps' := cds } : epaxos.Instance).vbal' = (prInstA w lb m).vbal ∧ ({ y with Cmds' := ccs, bal' := yl.lastTriedBallot', vbal' := yl.lastTriedBallot', Status' := W8 3, Seq' := ((prReps lb m).getD j default).m.seq, Deps' := cds } : epaxos.Instance).Status' = (prInstA w lb m).status ∧ ({ y with Cmds' := ccs, bal' := yl.lastTriedBallot', vbal' := yl.lastTriedBallot', Status' := W8 3, Seq' := ((prReps lb m).getD j default).m.seq, Deps' := cds } : epaxos.Instance).Seq' = (prInstA w lb m).seq ∧ ((prInstA w lb m).status ≠ stEXECUTED → ({ y with Cmds' := ccs, bal' := yl.lastTriedBallot', vbal' := yl.lastTriedBallot', Status' := W8 3, Seq' := ((prReps lb m).getD j default).m.seq, Deps' := cds } : epaxos.Instance).Index' = W64 0) := by
           have hwx : w.status ≠ stEXECUTED := by intro h; rw [h] at hc; revert hc; decide
           simp only [prInstA, prInst, prLb_ltb, hprLb, hltb]
-          refine ⟨?_, ?_, ?_, ?_, ?_⟩ <;> first | trivial | rfl | exact fun _ => Hyf.2.2.2.2 hwx
+          refine ⟨?_, ?_, ?_, ?_, ?_⟩ <;> first | rfl | exact fun _ => Hyf.2.2.2.2 hwx | trivial
         have hf' : LbF ({ prYl yl prs' (prLr lb m) with ballot' := prMax lb m, cmds' := ccs, status' := W8 3, seq' := ((prReps lb m).getD j default).m.seq, deps' := cds } : epaxos.LeaderBookkeeping) (prLbA lb m) := by
           unfold LbF prYl prLbA; simp only [hprLb]
           obtain ⟨a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12⟩ := Hylf
-          refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;> first | trivial | rfl | assumption
+          refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;> first | assumption | rfl | trivial
         have hdoA : lbDepsOwned (prLbA lb m) = false := by
           simp [prLbA, lbDepsOwned, stACCEPTED, stPREACCEPTED, stPREACCEPTED_EQ]
         ihave Hx := inst_close_new (GF := GF) γ i ⟨toN m.replica, toN m.inst⟩ ptr _ (prInstA w lb m)

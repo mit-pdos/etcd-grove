@@ -843,10 +843,51 @@ theorem respHdrs_ty (wr : GoInterface) (hs : List (GoString × GoString)) :
 
 /-! ### The client's side (continued) -/
 
-/-- `reqRest`'s fact, raw (opaque): of the method, host, path and body only. It takes `GooseSemantics` explicitly
-(etcd-grove#94 pinH H1v, 2026-12-16), as its reading does (`reqRestRaw.interp`, a typed points-to of `net/http.Request`,
-whose generated instances take it): the pin gate's G-6 needs an interpretation of exactly the opaque's type. -/
-opaque reqRestRaw [GooseSemantics] [HeapGS HasLC.hasLC GF] [go.Semantics] (r : Loc) (meth host path : GoString) (body : List w8) : IProp GF
+/-- **What a client request's own fields say it sends** (opaque; used under `□`): a request whose `Method` field is `m`,
+whose `Host` field is `h`, whose `URL` field points to a URL holding `u`, and whose `Body`, `GetBody` and `ContentLength`
+fields are `b`, `g` and `n` sends the method `m`, for `path` at `host`, with the body bytes `body` (`[]` for a streamed body,
+`Body.bytes`). `NewRequest` gives it of the fields it sets, all of them together: everything the request sends but its
+headers. So no request a program builds itself has it for a method `NewRequest` was not given (Go sends the method `""` as
+`GET`, go1.27.3 `net/http/request.go:683`), nor for parts of two requests. It is an `IProp`, not a pure fact, because `b` and `g` are
+pointers: which bytes they lead to depends on the heap, so the same values can come with other bytes in another execution. -/
+opaque reqSaysRaw [GooseSemantics] [HeapGS HasLC.hasLC GF] [go.Semantics] (m h : GoString)
+    (u : _root_.Perennial.net.url.URL) (b : GoInterface) (g : GoFunc) (n : w64) (host path : GoString) (body : List w8) : IProp GF
+
+/-- **A client request's shape**: `Method` is `meth`, the protocol is HTTP/1.1, and every field is zero but those and the
+ones named here as `v`'s own, which `NewRequest` sets (go1.27.3 `net/http/request.go:917-960`) and, for `ctx` and `Cancel`,
+`WithContext` and etcd's `HashByRev` too. -/
+def reqShape (v : _root_.Perennial.net.http.Request) (meth : GoString) : Prop :=
+  v = { (zeroValDef : _root_.Perennial.net.http.Request) with
+    Method' := meth, Proto' := go!"HTTP/1.1", ProtoMajor' := W64 1, ProtoMinor' := W64 1,
+    URL' := v.URL', Header' := v.Header', Body' := v.Body', Host' := v.Host', ctx' := v.ctx',
+    GetBody' := v.GetBody', ContentLength' := v.ContentLength', Cancel' := v.Cancel' }
+
+/-- The descriptor shared with the context's Done method. Only that
+method's channel or the copied Cancel field can close the request. -/
+def cancelFromDone (ctx : GoInterfaceOk) (ch : GoChan) : IProp GF :=
+  iprop(∃ (cd : context.ContextDesc (IProp GF)) (γch : ChanNames),
+    (□ (∀ Φ : val → IProp GF, True -∗
+      ▷ (∀ (d : GoChan) (γd : ChanNames), context.isContextDone cd d γd -∗ Φ #d) -∗
+      WP (App (Val #(methods ctx.ty go!"Done" ctx.v)) (Val #())) {{ Φ }})) ∗
+    context.isContextDone cd ch γch)
+
+/-- `reqRestRaw` over the predicate `says` in place of `reqSaysRaw`. -/
+def reqRestOf (says : GoString → GoString → _root_.Perennial.net.url.URL → GoInterface → GoFunc → w64 → GoString →
+    GoString → List w8 → IProp GF) (r : Loc) (meth host path : GoString) (body : List w8) : IProp GF :=
+  iprop(∃ (v : _root_.Perennial.net.http.Request) (u : _root_.Perennial.net.url.URL),
+    r ↦□ v ∗ v.URL' ↦□ u ∗ ⌜reqShape v meth⌝ ∗
+    □ says v.Method' v.Host' u v.Body' v.GetBody' v.ContentLength' host path body ∗
+    (⌜v.Cancel' = zeroValDef⌝ ∨ ∃ c : GoInterfaceOk, cancelFromDone c v.Cancel'))
+
+/-- **The request struct at `r`**, read-only for good, and its URL: a client request of method `meth` for `path` at `host`
+with the body bytes `body`. Its `Cancel` is `nil` or a context's `Done` channel.
+
+Nothing writes the struct after `NewRequest` or `WithContext` returns it. `Client.Do` writes only copies: `send` after
+`forkReq` (go1.27.3 `net/http/client.go:238-263`), and `setRequestCancel` either returns at once (no deadline, `:359-361`) or
+gets the fork (`:261-264`). `Transport.RoundTrip` copies it before it replaces the body (`transport.go:813-815`,
+`:836-838`). -/
+def reqRestRaw (r : Loc) (meth host path : GoString) (body : List w8) : IProp GF :=
+  reqRestOf reqSaysRaw r meth host path body
 
 /-- **A URL `url.URL.String` is specified for** (`Spec/net/url/URL__String.lean`): a scheme, no opaque part, no user, a host
 not omitted, no fragment. `url.Parse` of `http://`, a host and a path gives such a URL. -/
@@ -870,17 +911,13 @@ server dechunk the body (`notes/axiom-review/http-hdr-canonical.md`, `examples/p
 def reqOwn (r : Loc) (R : HReq) : IProp GF :=
   iprop(∃ hm : Loc, reqF go!"Header" r ↦□ hm ∗ hdrOwn hm R.hdr ∗ reqRest r R ∗ ⌜hdrsCanon R.hdr⌝)
 
-/-- `reqCtx`'s fact, raw (opaque). -/
-opaque reqCtxRaw [HeapGS HasLC.hasLC GF] [go.Semantics] (r : Loc) (ctx : GoInterfaceOk) : IProp GF
-
 /-- **The request at `r` has the context `ctx`** (persistent; k8s 7f-4, Addendum T-i,
 `notes/roundtripper-ctx-refuted.md`): what `r.WithContext(ctx)` returns (`WithContext_spec`). A
 request's context is its unexported `ctx` field, set on a new request by `WithContext`,
 `NewRequestWithContext` and `Clone` (net/http's own internal writes, in `Client.send`'s
 `setRequestCancel` and the server's `readRequest`, touch only requests it allocates); nothing changes
-it afterwards on a request the program holds (no spec here gives a whole
-`Request`'s points-to, so a program cannot overwrite the struct). -/
-def reqCtx (r : Loc) (ctx : GoInterfaceOk) : IProp GF := iprop(□ reqCtxRaw r ctx)
+it afterwards on a request the program holds (the struct is read-only, `reqRestRaw`): the field, read-only. -/
+def reqCtx (r : Loc) (ctx : GoInterfaceOk) : IProp GF := iprop(reqF go!"ctx" r ↦□ GoInterface.ok ctx)
 
 instance reqCtx_persistent (r : Loc) (ctx : GoInterfaceOk) : Persistent (reqCtx (GF := GF) r ctx) := by
   unfold reqCtx; infer_instance
@@ -1013,13 +1050,21 @@ def bodyHas (rd : GoInterface) : Body → IProp GF
 theorem bodyHas_fixed (rd : GoInterface) (bs : List w8) :
     bodyHas (GF := GF) rd (.fixed bs) = readerHas rd bs := rfl
 
-/-- Exclusive permission to send the request at this body kind. The fixed
-empty body must be distinguished from a stream, since both have empty
-bytes in HReq. NewRequest produces this permission and WithContext
-transfers it to the copy. Neither send operation gives it back. -/
-opaque reqStreamRaw [HeapGS HasLC.hasLC GF] [go.Semantics] (r : Loc) (K : Body) : IProp GF
+/-- **The right to send, once, the body `K` held by the fields `Body`, `GetBody`, `ContentLength`** (opaque, exclusive).
+`NewRequest` gives it for the reader it consumes; a send spends it. It tells a streamed body from an empty fixed one, which
+have the same `Body.bytes`. A shallow copy of the request has the same three fields, so it can be sent in the original's
+place, and only one of the two can. -/
+opaque reqSendRaw [GooseSemantics] [HeapGS HasLC.hasLC GF] [go.Semantics] (b : GoInterface) (g : GoFunc) (n : w64)
+    (K : Body) : IProp GF
 
-@[reducible] def reqStream (r : Loc) (K : Body) : IProp GF := reqStreamRaw r K
+/-- `reqStream` over the predicate `send` in place of `reqSendRaw`. -/
+def reqStreamOf (send : GoInterface → GoFunc → w64 → Body → IProp GF) (r : Loc) (K : Body) : IProp GF :=
+  iprop(∃ (b : GoInterface) (g : GoFunc) (n : w64), reqF go!"Body" r ↦□ b ∗ reqF go!"GetBody" r ↦□ g ∗
+    reqF go!"ContentLength" r ↦□ n ∗ send b g n K)
+
+/-- **The right to send the request at `r`, once, with the body `K`** (exclusive): the right of its three body fields.
+`NewRequest` gives it, `WithContext` moves it to the copy, and neither send operation gives it back. -/
+def reqStream (r : Loc) (K : Body) : IProp GF := reqStreamOf reqSendRaw r K
 
 /-- (etcd-grove#94 batch B r3, 2026-12-16) **The Go types of a client response's body**: `noBody`, `*body`,
 `*bodyEOFSignal`, `*gzipReader` or `*cancelTimerBody`. Every response body of this boundary comes from `RoundTrip` of

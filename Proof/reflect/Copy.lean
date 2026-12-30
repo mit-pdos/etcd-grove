@@ -1,21 +1,10 @@
 /-
-The trust boundary of `reflect.Copy` (see its spec).
-(etcd-grove#94 pinP, 2026-12-16) Perennial pinned the function table entry to an `opaque` body; the axiom is
-`reflect.Copy.implOk`, of that body, and `reflect.Copy.wp_proof` is a theorem from it.
-(etcd-grove#94 pinP2, 2026-12-16) Perennial now models `Copy` on slices (`goose/model/overlay/reflect/copy.go`,
-translated: `reflect.Copy.impl` is its translation, no longer an opaque), so the axiom is a statement about a
-translated body. It is not proved yet: its premise `reflSliceV w Obj sd` is opaque (`Proof/reflect/Values.lean`,
-shared with the `MakeSlice`/`Append`/`Value.Set` axioms), and the model's `Copy` reads the destination slice through
-the `Value`'s box (`w.ptr`, a pointer-any to a variable holding `sd`), which a pure `reflSliceV` cannot describe:
-the proof needs `reflSliceV` defined over Perennial's model as that box's persistent points-to (a spec-vocabulary
-change of `MakeSlice`, `Append`, `Value.Set`, `Copy` and their k8s callers; `notes/axiom-review/pinP2-refl.md`);
-then the axiom is an instance of Perennial's proved `reflect.Copy.spec` (`reflect.wp_Copy`).
-It takes the reflection extension (2026-12-23): the translated body's `reflectcore` operations have no
-step without it (`notes/axiom-review/reflect-stuck.md`).
+`reflect.Copy`, from Perennial's spec of its translated body (see the spec).
 -/
 module
 
 public import Spec.reflect.Copy
+public import Perennial.Proof.reflect.Link
 
 @[expose] public section
 
@@ -33,34 +22,44 @@ variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
+variable [reflect.Assumptions]
 variable [package_sem : github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Assumptions]
 
-/-- `reflect.Copy.spec` (`Spec/reflect/Copy.lean`) of a body `impl` in place of the table entry. -/
-abbrev reflect.Copy.implSpec (impl : val) : Prop :=
-  ∀ (w : _root_.Perennial.reflect.Value) (sd : GoSlice) (ds : List github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Obj)
-    (v : _root_.Perennial.reflect.Value) (p : Loc) (dq dq' : DFrac) (ss : GoSlice)
-    (os : List github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Obj),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.reflect ∗
-      ⌜reflSliceV w github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Obj.ty sd ∧
-        reflElem v (go.GoType.SliceType github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Obj.ty) p⌝ ∗
-      sd ↦* ds ∗ p ↦{dq} ss ∗ ss ↦*{dq'} os }}
-    (App (App (Val impl) (Val #w)) (Val #v))
-  {{ RET #(W64 (min ds.length os.length : Int)); p ↦{dq} ss ∗ ss ↦*{dq'} os ∗
-      sd ↦* (os.take ds.length ++ ds.drop os.length) }}
-
-include sem package_sem in
-/-- The trust boundary (see the spec's file header; go1.26.11 `reflect/value.go`, `Copy`).
-(etcd-grove#94 pinP, 2026-12-16) Stated of the `opaque` body `reflect.Copy.impl`, to which
-`reflect.Assumptions` pin the table entry; it takes the classes of the old axiom
-`reflect.Copy.wp_proof`. -/
-axiom reflect.Copy.implOk [HasExt reflectExt] [_root_.Perennial.reflect.Assumptions] :
-  reflect.Copy.implSpec (GF := GF) (hG := hG) _root_.Perennial.reflect.Copy.impl
-
-/-- `reflect.Copy.spec` from the axiom on the body `reflect.Assumptions` pin the entry to. -/
-theorem reflect.Copy.wp_proof [HasExt reflectExt] [_root_.Perennial.reflect.Assumptions] : reflect.Copy.spec (GF := GF) (hG := hG) := by
-  unfold reflect.Copy.spec
-  simp only [func_unfold]
-  exact reflect.Copy.implOk
+theorem reflect.Copy.wp_proof [HasExt reflectExt] : reflect.Copy.spec (GF := GF) (hG := hG) := by
+  intro w sd ds v p dqw dq dq' ss os
+  haveI : go.NotLayoutModelled github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Obj.ty :=
+    ⟨by unfold github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Obj.ty; decide⟩
+  haveI : github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Obj.ty ↓u
+      go.StructType github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Obj.fields :=
+    ⟨go.is_underlying (t := github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Obj.ty)⟩
+  iintro %Φ ⟨#Hinit, %Hpre, Hw, Hsd, Hp, Hss⟩ HΦ
+  obtain ⟨hro, k, hk, rfl⟩ := Hpre
+  rw [go.is_underlying] at hk
+  cases hk
+  icases (_root_.Perennial.reflect.Value.holds_indirect (k := 23) rfl (by decide) (by decide) rfl w dqw sd)
+    $$ Hw with ⟨%qd, %hq, Hqd, Hback⟩
+  obtain ⟨ht, ⟨hptr, hkd⟩, -, -⟩ := hq
+  wp_apply (_root_.Perennial.reflect.wp_Copy (V := github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Obj)
+    (Sd := go.SliceType github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Obj.ty)
+    (Ss := go.SliceType github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Obj.ty)
+    (E := github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Obj.ty) w
+    (_root_.Perennial.reflect.Value.mk (go.tok (go.SliceType github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Obj.ty))
+      (interface.mkOk (go.PointerType (go.SliceType github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Obj.ty)) #p)
+      (W64 ((23 : Nat) : Int) ||| W64 128 ||| W64 256))
+    qd p dqw dq dq' sd ss ds os
+    ht hptr hkd hro rfl rfl (show (W64 ((23 : Nat) : Int) ||| W64 128 ||| W64 256 : w64) &&& W64 31 = W64 23 by decide)
+    (show (W64 ((23 : Nat) : Int) ||| W64 128 ||| W64 256 : w64) &&& W64 96 = W64 0 by decide)
+    rfl rfl)
+    $$ [$Hinit $Hqd $Hp $Hsd $Hss] as ⟨Hqd, Hp, Hsd, Hss⟩
+  ihave Hw := Hback $$ Hqd
+  have hl : os.take ds.length ++ ds.drop os.length =
+      os.take (min ds.length os.length) ++ ds.drop (min ds.length os.length) := by
+    rcases Nat.le_total ds.length os.length with h | h
+    · rw [Nat.min_eq_left h, List.drop_eq_nil_of_le h, List.drop_eq_nil_of_le (Nat.le_refl _)]
+    · rw [Nat.min_eq_right h, List.take_of_length_le h, List.take_of_length_le (Nat.le_refl _)]
+  rw [hl]
+  iapply HΦ
+  iframe
 
 end proof
 

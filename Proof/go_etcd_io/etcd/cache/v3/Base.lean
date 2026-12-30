@@ -368,12 +368,14 @@ stats/opentelemetry, orca and `experimental`, are outside the model;
 (#81 group D stage 3, 2026-12-03) `UserSetDefaultScheme` holds `false`, read-only for good (its initializer;
 its only writer is `resolver.SetDefaultScheme`, which no verified code calls: calling it would need the cell,
 persisted here), which `grpc.NewClient` reads when it falls back to the dial's default scheme; and `KeepaliveMinServerPingTime`
-holds one second, read-only for good (its initializer; nothing outside grpc's own tests writes it), which `grpc.KeepaliveParams` reads. -/
+holds one second and `KeepaliveMinPingTime` ten, read-only for good (their initializers; nothing outside grpc's own tests writes them), which
+`grpc.KeepaliveParams` and `grpc.WithKeepaliveParams` read. -/
 def internalInit : IProp GF :=
   iprop(hookCells GoInterface hooksAny ∗ hookCells GoFunc hooksFunc ∗
     (∃ γI γS : GName, inv fromOutRawN (fromOutRawInv γI γS)) ∗
     globalAddr _root_.Perennial.google_golang_org.grpc.internal.UserSetDefaultScheme ↦□ false ∗
-    globalAddr _root_.Perennial.google_golang_org.grpc.internal.KeepaliveMinServerPingTime ↦□ W64 1000000000)
+    globalAddr _root_.Perennial.google_golang_org.grpc.internal.KeepaliveMinServerPingTime ↦□ W64 1000000000 ∗
+    globalAddr _root_.Perennial.google_golang_org.grpc.internal.KeepaliveMinPingTime ↦□ W64 10000000000)
 
 instance internalInit_persistent : Persistent (internalInit (GF := GF)) := by
   unfold internalInit; infer_instance

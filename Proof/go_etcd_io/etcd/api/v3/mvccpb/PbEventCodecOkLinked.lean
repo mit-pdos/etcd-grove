@@ -77,6 +77,11 @@ theorem Event.wp_PbModelAppend : mvccpb.Event.PbModelAppend.spec (GF := GF) (hG 
     Event.kv_wp_PbModelAppend
 
 open models_lab.pbcodec in
+theorem Event.wp_PbModelAppendExact : mvccpb.Event.PbModelAppend.specExact (GF := GF) (hG := hG) :=
+  mvccpb.Event.PbModelAppend.wp_proofExact AppendTag.wp AppendVarint.wp Event.kv_wp_PbModelSize
+    Event.kv_wp_PbModelAppend
+
+open models_lab.pbcodec in
 theorem Event.wp_PbModelDecode : mvccpb.Event.PbModelDecode.spec (GF := GF) (hG := hG) :=
   mvccpb.Event.PbModelDecode.wp_proof ConsumeFieldTag.wp
     (mvccpb.Event.PbModelDecodeField.wp_proof ConsumeBytes.wp SkipField.wp AppendTag.wp

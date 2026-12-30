@@ -478,6 +478,10 @@ Perennial translates `strings.ContainsRune` and has no spec of it. semver's `con
   reader meets it: `readerOkOut_of_readerOk`, `readerOkOut_mono`, `keepOut_scratchOut`); or add it beside
   the current spec and derive the latter.
 ### `reflect` cannot allocate or assign: `New`, `Zero`, `Value.Set`, slice growth (2026-12-04, #50, B3/T2)
+
+- **Done for the k8s list path (pin `8054856292e`, 2026-12-28, perennial#792).** `New`, `Zero`, `Value.Set`, `MakeSlice`, `Append` and
+  `Copy` have specs over their translated bodies, stated with `Value.holds`; this repository's six axioms are proved from them. Still
+  missing: `Value.Set` at an interface type.
 ### reflect: `Value.Set` of an unnamed slice type; a model of `Value.Addr` (2026-12-04, json-model-lean, json-routes)
 ### A thread token without its top level, and a shared-adder leveled join (2026-12-04, grpc F4, helper f4i)
 

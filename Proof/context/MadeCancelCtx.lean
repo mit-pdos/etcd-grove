@@ -40,7 +40,7 @@ invariant of the cells `done` and `err`) for some errors `X` that `c` stores and
   (`:327`); and its fields (`mu`, `done`, `children`, `err`, `cause`, `Context`) are read and written
   only by `context`'s code, under its own `mu` where `context` takes it; or
 * `c` is a fresh zero `cancelCtx` a program made with `reflect.New` of `cancelCtx`'s type (reached
-  through `reflect.New.spec` and `reflNew_pointsto`), whose state is `context`'s protocol at the start:
+  through `reflect.New.spec`), whose state is `context`'s protocol at the start:
   no `done` channel, no `err`, no `children`, no `cause`; it differs from one `context` made only in
   its embedded `Context` field, which is `nil`.
 
@@ -130,7 +130,7 @@ variable [package_sem : _root_.Perennial.context.Assumptions]
 
 /-- **Every `*cancelCtx` Perennial's model describes is a `madeCancelCtx`**, whatever errors it stores
 (k8s 7f-4, Addendum T-j; at context errors an axiom until 2026-12-28). That includes a `reflect.New` zero
-`cancelCtx` (`reflect.New.spec` with `reflNew_pointsto` gives its points-tos), the second case of
+`cancelCtx` (`reflect.New.spec` gives its points-to), the second case of
 `madeCancelCtx`'s docstring. -/
 theorem context.madeCancelCtx_of_X (c : Loc) (γ : _root_.Perennial.context.ContextNames)
     (P : IProp GF) (X : _root_.Perennial.context.CtxErrs GF) :

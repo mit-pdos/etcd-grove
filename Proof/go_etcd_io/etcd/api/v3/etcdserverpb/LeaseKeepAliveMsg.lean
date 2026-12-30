@@ -105,6 +105,12 @@ def kaRespSend (l : Loc) (m : w64 × w64) : IProp GF :=
 instance kaRespSend_persistent (l : Loc) (m : w64 × w64) : Persistent (kaRespSend (GF := GF) l m) := by
   unfold kaRespSend; infer_instance
 
+open EtcdPb in
+/-- **The encodings of a keep-alive response holding `m`** (heap-free): `leaseKeepAliveRespEnc` of a content
+whose model is `m`, with valid unknown fields. -/
+def kaRespRepEnc : w64 × w64 → List w8 → Prop :=
+  wireEncRel kaRespToM leaseKeepAliveRespUfValid leaseKeepAliveRespEnc
+
 /-- **The keep-alive responses on the wire** (a trusted wire model): a response's `(ID, TTL)`; the sender's
 frozen (`kaRespSend`), the receiver's decoded copy read-only field by field (`keepAliveRespMsg`). Until 2026-12-05
 the sender's was `keepAliveRespMsg` too, which pinned no level's unknown fields, so a reply could carry a record of
@@ -115,6 +121,7 @@ abbrev pbLeaseKeepAliveResponse : StreamMsg GF where
   M := w64 × w64
   cnt := inferInstance
   tree := kaRespTree
+  enc := some kaRespRepEnc
   send := kaRespSend
   recv := keepAliveRespMsg
   own l := iprop(∃ v : etcdserverpb.LeaseKeepAliveResponse, l ↦ v)

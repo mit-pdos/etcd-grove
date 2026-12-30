@@ -44,7 +44,7 @@ theorem kvDecSt_intro (l : Loc) (v : mvccpb.KeyValue) (k vl : List w8) (hu : v.u
   iexists v
   iframe Hl Hk Hv
   isplitr
-  · ipureintro; exact ⟨rfl, rfl, rfl, rfl⟩
+  · ipureintro; exact ⟨rfl, rfl, rfl, rfl, fun _ => hu⟩
   rw [hu]
   isplitr
   · iapply (ownSlice_nil (V := w8) (DFrac.own 1))

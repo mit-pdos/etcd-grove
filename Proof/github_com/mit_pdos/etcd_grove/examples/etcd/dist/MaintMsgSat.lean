@@ -738,45 +738,6 @@ theorem pbStatusResponseT_repSat : (pbStatusResponseT (GF := GF)).RepSat := by
   iexists h, di
   iframe Hh Hid Hlead Hlearn Hdi Hdg
 
-/-! ## Maintenance registrations (#98, 7859090166 and 7859126737)
-
-Each equality fixes the model for a generated Go message type. The store
-laws above and the witnesses in RegistryInterp check these choices. -/
-
-axiom pbDefragmentResponseT_reg :
-    grpcRepModelOf GF etcdserverpb.DefragmentResponse.ty = some (pbDefragmentResponseT (GF := GF))
-
-/-- `pbDefragmentResponseT` may be used (registered). -/
-theorem pbDefragmentResponseT_ok : grpcRepOk (pbDefragmentResponseT (GF := GF)) := .of_reg rfl pbDefragmentResponseT_reg
-
-axiom pbHashKVResponseT_reg :
-    grpcRepModelOf GF etcdserverpb.HashKVResponse.ty = some (pbHashKVResponseT (GF := GF))
-
-/-- `pbHashKVResponseT` may be used (registered). -/
-theorem pbHashKVResponseT_ok : grpcRepOk (pbHashKVResponseT (GF := GF)) := .of_reg rfl pbHashKVResponseT_reg
-
-axiom pbAlarmResponseT_reg :
-    grpcRepModelOf GF etcdserverpb.AlarmResponse.ty = some (pbAlarmResponseT (GF := GF))
-
-/-- `pbAlarmResponseT` may be used (registered). -/
-theorem pbAlarmResponseT_ok : grpcRepOk (pbAlarmResponseT (GF := GF)) := .of_reg rfl pbAlarmResponseT_reg
-
-/-! MoveLeader's registrations (#101 item 10), in the same form. -/
-
-axiom pbMoveLeaderResponseT_reg :
-    grpcRepModelOf GF etcdserverpb.MoveLeaderResponse.ty = some (pbMoveLeaderResponseT (GF := GF))
-
-/-- `pbMoveLeaderResponseT` may be used (registered). -/
-theorem pbMoveLeaderResponseT_ok : grpcRepOk (pbMoveLeaderResponseT (GF := GF)) := .of_reg rfl pbMoveLeaderResponseT_reg
-
-/-! Status's registrations (#101 items 4/10), in the same form. -/
-
-axiom pbStatusResponseT_reg :
-    grpcRepModelOf GF etcdserverpb.StatusResponse.ty = some (pbStatusResponseT (GF := GF))
-
-/-- `pbStatusResponseT` may be used (registered). -/
-theorem pbStatusResponseT_ok : grpcRepOk (pbStatusResponseT (GF := GF)) := .of_reg rfl pbStatusResponseT_reg
-
 end etcd_dist
 end EtcdGrove
 end Perennial

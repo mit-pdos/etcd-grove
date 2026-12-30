@@ -10,6 +10,7 @@ module
 
 public import Proof.google_golang_org.protobuf.proto.PbCodecOk
 public import Proof.google_golang_org.protobuf.proto.PbOwned
+public import Proof.google_golang_org.protobuf.proto.PbExactOk
 public import Spec.go_etcd_io.etcd.api.v3.etcdserverpb.StatusResponse__PbModelSize
 public import Spec.go_etcd_io.etcd.api.v3.etcdserverpb.StatusResponse__PbModelAppend
 public import Spec.go_etcd_io.etcd.api.v3.etcdserverpb.StatusResponse__PbModelIsInit
@@ -395,6 +396,109 @@ theorem pbStatusRespC_ownedOk
     wp_apply (wp_Reset l) $$ [$Hany]
     iapply HΦ
     try iframe
+
+set_option maxHeartbeats 2000000 in
+/-- **`etcdserverpb.StatusResponse`'s generated marshal writes the content's encoding at every size** (`PbExactOk`); a nil error only for a
+content that marshals. -/
+theorem pbStatusRespC_exactOk
+    (wp_Size : StatusResponse.PbModelSize.spec (GF := GF) (hG := hG))
+    (wp_SizeOwned : StatusResponse.PbModelSize.specOwned (GF := GF) (hG := hG))
+    (wp_Append : StatusResponse.PbModelAppend.specExact (GF := GF) (hG := hG)) :
+    PbExactOk (pbStatusRespC (GF := GF)) pbStatusRespO
+      (fun c => (pbStatusRespC (GF := GF)).data.marshals ((pbStatusRespC (GF := GF)).data.modelOf c)) := by
+  refine pbExactOk_intro ?_ ?_ ?_ ?_ <;>
+    simp only [pbStatusRespC_ty, pbStatusRespC_roC, pbStatusRespO_ownC]
+  -- PbModelSize(false), frozen
+  · intro l (c : StatusRespC)
+    wp_start_folded as #Hro
+    ihave #Hat : isPkgInit (PROP := IProp GF) pkg_id.sync.atomic $$ []
+    · iPkgInit
+    wp_apply (wp_Size l c false false (fun h => by cases h)) $$ [$Hat $Hro] as %n -
+    · simp only [Bool.false_eq_true, ↓reduceIte]
+      itrivial
+    iapply HΦ
+    itrivial
+  -- PbModelSize(false), owned
+  · intro l (c : StatusRespC)
+    wp_start_folded as Hown
+    ihave #Hat : isPkgInit (PROP := IProp GF) pkg_id.sync.atomic $$ []
+    · iPkgInit
+    iunfold statusRespOwnC at Hown
+    icases Hown with ⟨%sc, %ph, %pd, Hown⟩
+    wp_apply (wp_SizeOwned l c sc ph pd false) $$ [$Hat $Hown] as %n ⟨%sc', Hown, -⟩
+    · simp only [Bool.false_eq_true, ↓reduceIte]; itrivial
+    iapply HΦ
+    unfold statusRespOwnC
+    iexists sc', ph, pd
+    iexact Hown
+  -- PbModelAppend(b, true), frozen
+  · intro l (c : StatusRespC) b bs
+    wp_start_folded as ⟨#Hro, Hb, Hcap⟩
+    ihave #Hat : isPkgInit (PROP := IProp GF) pkg_id.sync.atomic $$ []
+    · iPkgInit
+    iunfold statusRespRoC at Hro
+    icases Hro with ⟨%Hl, #Hsubs, #Hpb, -⟩
+    iunfold statusRespSubs at Hsubs
+    icases Hsubs with ⟨%ph, %pd, %ss, #HF, #HS, #Hh, #Hd⟩
+    iunfold pbMsg at Hpb
+    icases Hpb with ⟨-, ⟨%us, #HU, #HUs⟩, -⟩
+    wp_apply (wp_Append l DFrac.discard DFrac.discard DFrac.discard ph pd ss us c b bs true Hl)
+      $$ [$Hat $HF $HS $Hh $Hd $HU $HUs $Hb $Hcap] as %b' %err ⟨-, -, -, -, Hr⟩
+    iapply HΦ
+    iintro %He
+    ihave ⟨Hb', Hcap', %hq⟩ := Hr $$ %He
+    rw [pbEncC_pbStatusRespC]
+    isplitl [Hb']
+    · iexact Hb'
+    isplitl [Hcap']
+    · iexact Hcap'
+    ipureintro; exact (pbStatusRespC_marshals c).2 hq
+  -- PbModelAppend(b, true), owned: its struct split into its fields
+  · intro l (c : StatusRespC) b bs
+    wp_start_folded as ⟨Hown, Hb, Hcap⟩
+    ihave #Hat : isPkgInit (PROP := IProp GF) pkg_id.sync.atomic $$ []
+    · iPkgInit
+    iunfold statusRespOwnC at Hown
+    icases Hown with ⟨%sc, %ph, %pd, Hown⟩
+    iunfold statusRespOwnP at Hown
+    icases Hown with ⟨%sv, Hl, %Hv, #Hh, #Hd, ⟨%ds, HE⟩, ⟨%du, HUs⟩⟩
+    icases typedPointsto_not_null_dup _ _ _ $$ Hl with ⟨Hl, %Hl0⟩
+    obtain ⟨hph, hpd, hsc, hvals, Huf⟩ := Hv
+    rcases sv with ⟨st, S1, S2, S3, S4, S5, S6, S7, S8, S9, S10, S11, S12, S13, us, S⟩
+    simp only [statusRespVals] at hph hpd hsc hvals
+    obtain ⟨e2, e3, e4, e5, e6, e7, e9, e10, e11, e12⟩ := hvals
+    subst S1 S13 S S2 S3 S4 S5 S6 S7 S9 S10 S11 S12
+    iStructNamed Hl
+    ihave HF : statusRespFields (GF := GF) l (DFrac.own 1) ph pd S8 c $$ [Header Version DbSize Leader RaftIndex RaftTerm RaftAppliedIndex Errors DbSizeInUse IsLearner StorageVersion DbSizeQuota DowngradeInfo]
+    · unfold statusRespFields; iframe
+    wp_apply (wp_Append l (DFrac.own 1) ds du ph pd S8 us c b bs true Hl0)
+      $$ [$Hat $HF $HE $Hh $Hd $unknownFields $HUs $Hb $Hcap]
+      as %b' %err ⟨HF, HE, HU, HUs, Hr⟩
+    iunfold statusRespFields at HF
+    icases HF with ⟨Header, Version, DbSize, Leader, RaftIndex, RaftTerm, RaftAppliedIndex, Errors, DbSizeInUse, IsLearner, StorageVersion, DbSizeQuota, DowngradeInfo⟩
+    iapply HΦ
+    isplitr [Hr]
+    · unfold statusRespOwnC statusRespOwnP
+      iexists _, ph, pd
+      iexists (etcdserverpb.StatusResponse.mk st _ _ _ _ _ _ _ _ _ _ _ _ _ us _)
+      isplitl [state Header Version DbSize Leader RaftIndex RaftTerm RaftAppliedIndex Errors DbSizeInUse IsLearner StorageVersion DbSizeQuota DowngradeInfo HU sizeCache]
+      · iapply typedPointsto_combine _ _ _ Hl0
+        simp only [TypedPointsto.typedPointstoDef]
+        iframe
+      isplitr
+      · ipureintro; exact ⟨rfl, rfl, rfl, ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩, Huf⟩
+      iframe Hh Hd
+      isplitl [HE]
+      · iexists ds; iexact HE
+      iexists du; iexact HUs
+    iintro %He
+    ihave ⟨Hb', Hcap', %hq⟩ := Hr $$ %He
+    rw [pbEncC_pbStatusRespC]
+    isplitl [Hb']
+    · iexact Hb'
+    isplitl [Hcap']
+    · iexact Hcap'
+    ipureintro; exact (pbStatusRespC_marshals c).2 hq
 
 end proof
 

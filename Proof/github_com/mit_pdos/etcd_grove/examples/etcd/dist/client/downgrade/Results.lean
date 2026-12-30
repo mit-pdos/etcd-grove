@@ -1,6 +1,6 @@
 /- Downgrade's client chain and server handler (#102 item 10), linked: the generic
-`maintenance.Downgrade` over the retry client and the stub at the two Downgrade registrations
-(the gRPC message models of the request and the reply), and the generated handler, which uses none. -/
+`maintenance.Downgrade` over the retry client and the stub at the two Downgrade models, proved to be
+protobuf's codec (`MsgCodecLinked.lean`), and the generated handler, which uses none. -/
 module
 
 public import Proof.go_etcd_io.etcd.client.v3.maintenance__Downgrade
@@ -41,7 +41,7 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
-/-- The generated stub at the two Downgrade registrations. -/
+/-- The generated stub at the two Downgrade models. -/
 theorem etcdserverpb.maintenanceClient.wp_Downgrade [HasExt reflectExt] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     maintenanceClient.Downgrade.spec (GF := GF) (hG := hG) :=
   maintenanceClient.Downgrade.wp_proof pbDowngradeRequestT_ok pbDowngradeResponseT_ok

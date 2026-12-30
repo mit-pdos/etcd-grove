@@ -21,7 +21,9 @@ translate = ["!*", "DefaultTransport", "defaultTransportDialContext", "Method*",
   "MaxBytesError.Error", "Serve",
   # (real start-up, 2026-12-25) cmux's matcher `HTTP1` parses the request line's version with it (it calls
   # `strings.HasPrefix` and `strconv.ParseUint`, imported below for it)
-  "ParseHTTPVersion"]
+  "ParseHTTPVersion",
+  # (axioms, 2026-12-28) proved over its body (until then `trusted`, the axiom `WithContext_implOk`)
+  "Request.WithContext"]
 # (etcd-grove#94 pinH, 2026-12-16, coordinator-E 7782600396) `context`, `crypto/tls`, `io` and `mime/multipart`
 # imported, so that `Request`'s struct type is translated (its fields `ctx`, `TLS`, `Body`/`GetBody` and
 # `MultipartForm` name them; until then axiomatized, "needs import ...", its points-to a `sorry`): the witnesses of
@@ -83,7 +85,7 @@ translate_types = true
 # (`notes/axiom-review/pinB-r1.md`). (`noBody.Read` above could now be translated too; not done here.)
 trusted = ["init.0", "init.1", "Error", "NewRequest", "NewServeMux", "Server.Serve",
   "Transport.CloseIdleConnections", "ServeMux.Handle", "ServeMux.HandleFunc", "Request.Context",
-  "Request.WithContext", "Client.Get", "Client.Do", "response.requestTooLarge", "Transport.RoundTrip",
+  "Client.Get", "Client.Do", "response.requestTooLarge", "Transport.RoundTrip",
   "ServeMux.ServeHTTP", "response.Write", "response.WriteHeader", "response.Header", "response.Flush",
   "body.Read", "body.Close", "expectContinueReader.Read", "expectContinueReader.Close", "noBody.Read",
   "bodyEOFSignal.Read", "bodyEOFSignal.Close", "gzipReader.Read", "gzipReader.Close", "cancelTimerBody.Read",

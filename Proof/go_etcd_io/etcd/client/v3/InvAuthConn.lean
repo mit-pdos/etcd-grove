@@ -240,6 +240,12 @@ def pbAuthEnableRequest : ProtoMsg GF where
   own l := iprop(∃ v : etcdserverpb.AuthEnableRequest, l ↦ v)
   blank_own l := by iintro H; iexists _; iexact H
 
+open EtcdPb in
+/-- **The encodings of a `AuthUserAddResponse`** (heap-free; the model holds nothing of it): any content with well-formed
+unknown fields, its own none. -/
+def authUserAddRepEncM : Unit → List w8 → Prop :=
+  wireEncRel (fun _ : AuthUserAddRespC => ()) (fun c => authUserAddRespUfValid c ∧ c.uf = []) authUserAddRespEnc
+
 /-- **A `*pb.AuthUserAddResponse`** on the wire: nothing the client reads. The sender's is the
 frozen reply, without unknown fields: grpc's `Marshal` reads the whole message after the handler returns, so a
 handler that keeps writing it must not meet this `send` (`⌜l ≠ null⌝`, until 2026-12-22, let it: a Go panic,
@@ -248,6 +254,7 @@ def pbAuthUserAddResponse : ProtoMsg GF where
   ty := etcdserverpb.AuthUserAddResponse.ty
   M := Unit
   tree := emptyRepTree etcdserverpb.AuthUserAddResponse.ty
+  enc := some authUserAddRepEncM
   send l _ := iprop(∃ c : EtcdPb.AuthUserAddRespC, EtcdPb.authUserAddRespRoC l c ∗ ⌜c.uf = []⌝)
   recv _ _ := iprop(True)
   recv_persistent _ _ := inferInstance
@@ -255,11 +262,18 @@ def pbAuthUserAddResponse : ProtoMsg GF where
   own l := iprop(∃ v : etcdserverpb.AuthUserAddResponse, l ↦ v)
   blank_own l := by iintro H; iexists _; iexact H
 
+open EtcdPb in
+/-- **The encodings of a `AuthUserGrantRoleResponse`** (heap-free; the model holds nothing of it): any content with well-formed
+unknown fields, its own none. -/
+def authUserGrantRoleRepEncM : Unit → List w8 → Prop :=
+  wireEncRel (fun _ : AuthUserGrantRoleRespC => ()) (fun c => authUserGrantRoleRespUfValid c ∧ c.uf = []) authUserGrantRoleRespEnc
+
 /-- **A `*pb.AuthUserGrantRoleResponse`** on the wire: nothing the client reads. -/
 def pbAuthUserGrantRoleResponse : ProtoMsg GF where
   ty := etcdserverpb.AuthUserGrantRoleResponse.ty
   M := Unit
   tree := emptyRepTree etcdserverpb.AuthUserGrantRoleResponse.ty
+  enc := some authUserGrantRoleRepEncM
   send l _ := iprop(∃ c : EtcdPb.AuthUserGrantRoleRespC, EtcdPb.authUserGrantRoleRespRoC l c ∗ ⌜c.uf = []⌝)
   recv _ _ := iprop(True)
   recv_persistent _ _ := inferInstance
@@ -267,11 +281,18 @@ def pbAuthUserGrantRoleResponse : ProtoMsg GF where
   own l := iprop(∃ v : etcdserverpb.AuthUserGrantRoleResponse, l ↦ v)
   blank_own l := by iintro H; iexists _; iexact H
 
+open EtcdPb in
+/-- **The encodings of a `AuthRoleAddResponse`** (heap-free; the model holds nothing of it): any content with well-formed
+unknown fields, its own none. -/
+def authRoleAddRepEncM : Unit → List w8 → Prop :=
+  wireEncRel (fun _ : AuthRoleAddRespC => ()) (fun c => authRoleAddRespUfValid c ∧ c.uf = []) authRoleAddRespEnc
+
 /-- **A `*pb.AuthRoleAddResponse`** on the wire: nothing the client reads. -/
 def pbAuthRoleAddResponse : ProtoMsg GF where
   ty := etcdserverpb.AuthRoleAddResponse.ty
   M := Unit
   tree := emptyRepTree etcdserverpb.AuthRoleAddResponse.ty
+  enc := some authRoleAddRepEncM
   send l _ := iprop(∃ c : EtcdPb.AuthRoleAddRespC, EtcdPb.authRoleAddRespRoC l c ∗ ⌜c.uf = []⌝)
   recv _ _ := iprop(True)
   recv_persistent _ _ := inferInstance
@@ -279,11 +300,18 @@ def pbAuthRoleAddResponse : ProtoMsg GF where
   own l := iprop(∃ v : etcdserverpb.AuthRoleAddResponse, l ↦ v)
   blank_own l := by iintro H; iexists _; iexact H
 
+open EtcdPb in
+/-- **The encodings of a `AuthRoleGrantPermissionResponse`** (heap-free; the model holds nothing of it): any content with well-formed
+unknown fields, its own none. -/
+def authRoleGrantPermissionRepEncM : Unit → List w8 → Prop :=
+  wireEncRel (fun _ : AuthRoleGrantPermissionRespC => ()) (fun c => authRoleGrantPermissionRespUfValid c ∧ c.uf = []) authRoleGrantPermissionRespEnc
+
 /-- **A `*pb.AuthRoleGrantPermissionResponse`** on the wire: nothing the client reads. -/
 def pbAuthRoleGrantPermissionResponse : ProtoMsg GF where
   ty := etcdserverpb.AuthRoleGrantPermissionResponse.ty
   M := Unit
   tree := emptyRepTree etcdserverpb.AuthRoleGrantPermissionResponse.ty
+  enc := some authRoleGrantPermissionRepEncM
   send l _ := iprop(∃ c : EtcdPb.AuthRoleGrantPermissionRespC, EtcdPb.authRoleGrantPermissionRespRoC l c ∗ ⌜c.uf = []⌝)
   recv _ _ := iprop(True)
   recv_persistent _ _ := inferInstance
@@ -291,11 +319,18 @@ def pbAuthRoleGrantPermissionResponse : ProtoMsg GF where
   own l := iprop(∃ v : etcdserverpb.AuthRoleGrantPermissionResponse, l ↦ v)
   blank_own l := by iintro H; iexists _; iexact H
 
+open EtcdPb in
+/-- **The encodings of a `AuthEnableResponse`** (heap-free; the model holds nothing of it): any content with well-formed
+unknown fields, its own none. -/
+def authEnableRepEncM : Unit → List w8 → Prop :=
+  wireEncRel (fun _ : AuthEnableRespC => ()) (fun c => authEnableRespUfValid c ∧ c.uf = []) authEnableRespEnc
+
 /-- **A `*pb.AuthEnableResponse`** on the wire: nothing the client reads. -/
 def pbAuthEnableResponse : ProtoMsg GF where
   ty := etcdserverpb.AuthEnableResponse.ty
   M := Unit
   tree := emptyRepTree etcdserverpb.AuthEnableResponse.ty
+  enc := some authEnableRepEncM
   send l _ := iprop(∃ c : EtcdPb.AuthEnableRespC, EtcdPb.authEnableRespRoC l c ∗ ⌜c.uf = []⌝)
   recv _ _ := iprop(True)
   recv_persistent _ _ := inferInstance

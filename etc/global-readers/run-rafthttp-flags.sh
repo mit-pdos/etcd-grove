@@ -33,12 +33,13 @@ carriers="*flag.durationValue,flag.Value,flag.boolFlag,go.etcd.io/etcd/pkg/v3/fl
 go build -o "${TMPDIR:-/tmp}/global-readers.$$" . || exit 2
 trap 'rm -f "${TMPDIR:-/tmp}/global-readers.$$"' EXIT
 one() {
-  local dir=../../examples pk="./etcd/... ./k8s/..."
+  local dir=../../examples pk="./etcd/... ./k8s/..." deps
   if [ "$1" = k8s ]; then
     dir=../../examples/k8s/dist; pk="./... github.com/mit-pdos/etcd-grove/examples/etcd/dist/server"
     # k8s's members run examples/etcd/dist/server, which imports etcdmain since the member's choice (2026-12-28): never skipped;
     # if the module stops reaching etcdmain, the run still adds it, as `one` does
-    (cd $dir && go list -deps $pk 2>/dev/null | grep -qx "$S/etcdmain") \
+    deps=$(cd $dir && go list -deps $pk) || { echo "run-rafthttp-flags.sh: go list -deps $pk failed" >&2; return 2; }
+    grep -qx "$S/etcdmain" <<< "$deps" \
       || echo "== program k8s: note: it does not import $S/etcdmain; checked with it added"
   fi
   echo "== program $1"

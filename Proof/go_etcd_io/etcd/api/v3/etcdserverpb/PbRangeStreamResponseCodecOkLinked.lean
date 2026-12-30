@@ -59,6 +59,11 @@ theorem RangeStreamResponse.wp_PbModelAppend : RangeStreamResponse.PbModelAppend
     RangeResponse.wp_PbModelAppend
 
 open models_lab.pbcodec in
+theorem RangeStreamResponse.wp_PbModelAppendExact : RangeStreamResponse.PbModelAppend.specExact (GF := GF) (hG := hG) :=
+  RangeStreamResponse.PbModelAppend.wp_proofExact AppendTag.wp AppendVarint.wp RangeResponse.wp_PbModelSize
+    RangeResponse.wp_PbModelAppendExact
+
+open models_lab.pbcodec in
 theorem RangeStreamResponse.wp_PbModelUnmarshal : RangeStreamResponse.PbModelUnmarshal.spec (GF := GF) (hG := hG) :=
   RangeStreamResponse.PbModelUnmarshal.wp_proof
     (RangeStreamResponse.PbModelDecode.wp_proof ConsumeFieldTag.wp
@@ -93,12 +98,20 @@ theorem pbRangeStreamRespC_marshalFailOk_linked :
   pbMarshalFailOk_of_total _ _ pbRangeStreamRespC_codecOk_linked
     pbRangeStreamRespC_ownedOk_linked (fun _ => trivial)
 
+/-- **`etcdserverpb.RangeStreamResponse`'s generated marshal writes the content's encoding at every size**
+(`PbExactSeqOk`), over the linked proofs. -/
+theorem pbRangeStreamRespC_exactSeqOk_linked :
+    PbExactSeqOk (pbRangeStreamRespC (GF := GF)) pbRangeStreamRespO (fun _ => True) :=
+  pbRangeStreamRespC_exactSeqOk RangeStreamResponse.wp_PbModelSize RangeStreamResponse.wp_PbModelSizeOwned
+    RangeStreamResponse.wp_PbModelAppendExact
+
 end linked
 
 -- the axioms of the checks: Lean's only
 #print axioms pbRangeStreamRespC_codecOk_linked
 #print axioms pbRangeStreamRespC_ownedOk_linked
 #print axioms pbRangeStreamRespC_marshalFailOk_linked
+#print axioms pbRangeStreamRespC_exactSeqOk_linked
 
 end EtcdGrove
 end Perennial

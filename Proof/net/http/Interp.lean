@@ -91,23 +91,15 @@ def readErrOfRaw.interp [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics] (rd er
 
 /-! ### A request being built, a mux -/
 
-/-- `reqRestRaw`: the request at `r`, whole and read-only (persistent), with a URL. Go: `NewRequestWithContext` allocates
-the `*Request` (go1.27.3 `net/http/request.go:917-925`, `req := &Request{...}`) with `URL: u`, the `*url.URL` `url.Parse`
-returned, and etcd writes none of its fields after (it calls `Header.Set`, which writes the header map, not the
-field; `WithContext` copies the struct into a new one, `request.go:373-381`, which reads all of it, hence the whole
-struct here, not only the `URL` field). The method, host, path and body are read only by
-`RoundTrip`, which fails before reading them. (etcd-grove#94 pinH H1v, 2026-12-16: until then the `URL` field only,
-which a faithful `WithContext` copy cannot load the struct from.) -/
-def reqRestRaw.interp [gs : GooseSemantics] [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics] (r : Loc) (meth host path : GoString) (body : List w8) : IProp GF :=
-  iprop(∃ (v : _root_.Perennial.net.http.Request) (u : _root_.Perennial.net.url.URL), r ↦□ v ∗ v.URL' ↦□ u)
+/-- `reqSaysRaw`, consistency-only: the method is one `NewRequest_implOk` is about, nothing else. Only `RoundTrip` reads
+where a request goes and its body, and it returns its dial's error whatever they are. -/
+def reqSaysRaw.interp [gs : GooseSemantics] [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics] (m h : GoString)
+    (u : _root_.Perennial.net.url.URL) (b : GoInterface) (g : GoFunc) (n : w64) (host path : GoString) (body : List w8) :
+    IProp GF := iprop(⌜m = go!"GET" ∨ m = go!"POST"⌝)
 
-/-- `reqCtxRaw`, consistency-only: no fact. Only `RoundTrip` reads a client request's context (`transport.go:613`,
-`ctx := req.Context()`), and it fails before using it. -/
-def reqCtxRaw.interp [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics] (r : Loc) (ctx : GoInterfaceOk) : IProp GF := iprop(True)
-
-/-- In the consistency witness every dial fails before body transfer.
-This interpretation alone says nothing about a successful send. -/
-def reqStreamRaw.interp [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics] (r : Loc) (K : Body) : IProp GF := iprop(True)
+/-- `reqSendRaw`, consistency-only: no fact. Every dial fails before the body is read. -/
+def reqSendRaw.interp [gs : GooseSemantics] [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics] (b : GoInterface)
+    (g : GoFunc) (n : w64) (K : Body) : IProp GF := iprop(True)
 
 /-- `muxOwn`, consistency-only: no fact. Go's `ServeMux` table (`server.go:2647-2652`) is read only by
 `ServeMux.ServeHTTP` on a request the server handed it, and there is none (`srvHandedRaw.interp`); `Handle`'s
