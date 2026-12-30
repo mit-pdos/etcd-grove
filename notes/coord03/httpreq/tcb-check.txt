@@ -1,0 +1,329 @@
+tcb: 42 root theorems in [Vr.Proof.github_com.tangledbytes.go_vsr.Proof.client.Results, Vr.Proof.github_com.tangledbytes.go_vsr.Proof.events.Results, Vr.Proof.github_com.tangledbytes.go_vsr.Proof.ipv4port.Results, Vr.Proof.github_com.tangledbytes.go_vsr.Proof.network.Results, Vr.Proof.github_com.tangledbytes.go_vsr.Proof.replica.Results, Vr.Proof.github_com.tangledbytes.go_vsr.Proof.vsrwire.Results, Vr.Proof.github_com.tangledbytes.go_vsr.examples.vsrnet.Link, Vr.Proof.github_com.tangledbytes.go_vsr.examples.vsrnet.TopLevelRobustness]
+tcb: 605 root theorems in [Proof.container.list.Link, Proof.context.Link, Proof.encoding.hex.Link, Proof.fmt.Link, Proof.github_com.anishathalye.porcupine.Link, Proof.github_com.emirpasic.gods.maps.treemap.Results, Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.enc.Link, Proof.github_com.mit_pdos.etcd_grove.examples.goose.prophkv.Link, Proof.github_com.mit_pdos.etcd_grove.examples.goose.prophkv.Results, Proof.github_com.mit_pdos.etcd_grove.examples.goose.prophkv.TopLevelRobustness, Proof.github_com.mit_pdos.etcd_grove.examples.lib.lintest.Link, Proof.github_com.mit_pdos.etcd_grove.examples.lib.lintest.counter.Link, Proof.github_com.mit_pdos.etcd_grove.examples.lib.lintest.counter.Results, Proof.github_com.mit_pdos.etcd_grove.examples.lib.lintest.logkv.Link, Proof.github_com.mit_pdos.etcd_grove.examples.lib.lintest.logkvappend.Link, Proof.github_com.mit_pdos.etcd_grove.examples.lib.lintest.logkvcompact.Link, Proof.github_com.mit_pdos.etcd_grove.examples.lib.lintest.logkvrw.Link, Proof.github_com.mit_pdos.etcd_grove.examples.lib.lintest.logkvsnap.Link, Proof.github_com.mit_pdos.etcd_grove.examples.lib.lintest.perclient.Link, Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.check.Link, Proof.github_com.mit_pdos.etcd_grove.examples.raft.tracecheck.etcdraft.Link, Proof.go_etcd_io.etcd.pkg.v3.adt.Link, Proof.go_etcd_io.etcd.pkg.v3.adt.Results, Proof.google_golang_org.protobuf.internal.errors.Link, Proof.k8s_io.utils.internal.third_party.forked.golang.golang_lru.Link, Proof.k8s_io.utils.lru.Link, Proof.k8s_io.utils.third_party.forked.golang.btree.Link, Proof.k8s_io.utils.third_party.forked.golang.btree.Results, Proof.sort.Results]
+tcb: 542 root theorems in [Proof.flag.Link, Proof.github_com.mit_pdos.etcd_grove.examples.osfs.bboltfs.Link, Proof.github_com.mit_pdos.etcd_grove.examples.osfs.bboltfs.Results, Proof.github_com.mit_pdos.etcd_grove.examples.osfs.bboltfs.TopLevelRobustness, Proof.github_com.mit_pdos.etcd_grove.examples.osfs.crashlog.Results, Proof.github_com.mit_pdos.etcd_grove.examples.osfs.crashlog.TopLevelRobustness, Proof.github_com.mit_pdos.etcd_grove.examples.osfs.envagree.Results, Proof.github_com.mit_pdos.etcd_grove.examples.osfs.walfs.Results, Proof.github_com.mit_pdos.etcd_grove.examples.osfs.walfs.TopLevelRobustness, Proof.github_com.mit_pdos.etcd_grove.examples.specreq.reflect.Results, Proof.github_com.soheilhy.cmux.Link, Proof.go_etcd_io.bbolt.Crash.Link, Proof.go_etcd_io.bbolt.Link, Proof.go_etcd_io.bbolt.Results, Proof.go_etcd_io.bbolt.internal.common.Results, Proof.go_etcd_io.etcd.client.pkg.v3.transport.Link]
+tcb: 81 root theorems in [SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.client.Results, SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.dlog.Results, SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.examples.swiftnet.Link, SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.examples.swiftnet.TopLevelRobustness, SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.master.Results, SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.replica.Results, SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.replica.defs.Results, SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.state.Results, SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.swift.Results, SwiftPaxos.Proof.github_com.orcaman.concurrent_map.Results]
+tcb: 876 root theorems in [KvRaft.Proof.github_com.mit_pdos.etcd_grove.examples.lib.durable.Link, KvRaft.Proof.github_com.mit_pdos.etcd_grove.examples.raft.kvraft.Link, KvRaft.Proof.github_com.mit_pdos.etcd_grove.examples.raft.kvraft.TopLevelRobustness, KvRaft.Proof.github_com.mit_pdos.etcd_grove.examples.raft.kvraft.cmd.kvraft_udp.Link, KvRaft.Proof.github_com.mit_pdos.etcd_grove.examples.raft.kvraft.cmd.kvraft_udp.TopLevelRobustness, KvRaft.Proof.github_com.mit_pdos.etcd_grove.examples.raft.kvraft.kvsimple.Link, KvRaft.Proof.github_com.mit_pdos.etcd_grove.examples.raft.kvraft.kvsimple.TopLevelRobustness, KvRaft.Proof.go_etcd_io.raft.v3.Link]
+tcb: walked 87208 constants in 1998 ms
+tcb: 11 distinct trust bases, 25 unions
+tcb: closure in 2214 ms
+tcb: opaques of 717 statement constants and axioms in 68 ms
+tcb: deep fingerprints of 4 axioms over 3 constants in 1 ms
+tcb: output in 196 ms
+tcb: Lean run of 16 root modules (Proof.flag.Link, ...): 4s
+tcb: 6336 root theorems in [Net.Proof.github_com.mit_pdos.etcd_grove.examples.lib.remote.Link, Net.Proof.github_com.mit_pdos.etcd_grove.examples.lib.remote.counter.TopLevelRobustness, Net.Proof.github_com.mit_pdos.etcd_grove.examples.net.acceptloop.Results, Net.Proof.github_com.mit_pdos.etcd_grove.examples.net.acceptloop.TopLevelRobustness, Net.Proof.github_com.mit_pdos.etcd_grove.examples.net.duplex.Results, Net.Proof.github_com.mit_pdos.etcd_grove.examples.net.duplex.TopLevelRobustness, Net.Proof.github_com.mit_pdos.etcd_grove.examples.net.echo.Results, Net.Proof.github_com.mit_pdos.etcd_grove.examples.net.echo.TopLevelRobustness, Net.Proof.github_com.mit_pdos.etcd_grove.examples.net.framed.Results, Net.Proof.github_com.mit_pdos.etcd_grove.examples.net.framed.TopLevelRobustness, Net.Proof.github_com.mit_pdos.etcd_grove.examples.net.halfclose.Results, Net.Proof.github_com.mit_pdos.etcd_grove.examples.net.halfclose.TopLevelRobustness, Net.Proof.github_com.mit_pdos.etcd_grove.examples.net.preface.Results, Net.Proof.github_com.mit_pdos.etcd_grove.examples.net.preface.TopLevelRobustness, Net.Proof.github_com.mit_pdos.etcd_grove.examples.net.shutdown.Results, Net.Proof.github_com.mit_pdos.etcd_grove.examples.net.shutdown.TopLevelRobustness, Proof.github_com.grpc_ecosystem.grpc_gateway.v2.runtime.Link, Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.Link, Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.TopLevelRobustness, Proof.github_com.mit_pdos.etcd_grove.examples.etcd.all.MainLinked, Proof.github_com.mit_pdos.etcd_grove.examples.etcd.all.Results, Proof.github_com.mit_pdos.etcd_grove.examples.etcd.all.TopLevelRobustness, Proof.github_com.mit_pdos.etcd_grove.examples.etcd.auth.Link, Proof.github_com.mit_pdos.etcd_grove.examples.etcd.auth.Results, Proof.github_com.mit_pdos.etcd_grove.examples.etcd.auth3.MainLinked, Proof.github_com.mit_pdos.etcd_grove.examples.etcd.auth3.Results, Proof.github_com.mit_pdos.etcd_grove.examples.etcd.authN.MainLinked, Proof.github_com.mit_pdos.etcd_grove.examples.etcd.authN.Results, Proof.github_com.mit_pdos.etcd_grove.examples.etcd.authlease.MainLinked, Proof.github_com.mit_pdos.etcd_grove.examples.etcd.authlease.Results, Proof.github_com.mit_pdos.etcd_grove.examples.etcd.cache.Link, Proof.github_com.mit_pdos.etcd_grove.examples.etcd.cache.Results, Proof.github_com.mit_pdos.etcd_grove.examples.etcd.compacted.MainLinked, Proof.github_com.mit_pdos.etcd_grove.examples.etcd.compacted.Results, Proof.github_com.mit_pdos.etcd_grove.examples.etcd.compactwatch.MainLinked, Proof.github_com.mit_pdos.etcd_grove.examples.etcd.compactwatch.Results, Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.TopLevelRobustness, Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.Results, Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.downgrade.Results, Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.maint.Results, Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.moveleader.Results, Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.status.Results, Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.RestartCaller.Results, Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.Results, Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.etcdmain.Results, Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.Results, Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.Results, Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Link, Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.Link, Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.TopLevelRobustness, Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.putget.TopLevelRobustness, Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.putgetk.TopLevelRobustness, Proof.github_com.mit_pdos.etcd_grove.examples.etcd.lease.MainLinked, Proof.github_com.mit_pdos.etcd_grove.examples.etcd.lease.Results, Proof.github_com.mit_pdos.etcd_grove.examples.etcd.leaseN.MainLinked, Proof.github_com.mit_pdos.etcd_grove.examples.etcd.leaseN.Results, Proof.github_com.mit_pdos.etcd_grove.examples.etcd.leasecatchup.MainLinked, Proof.github_com.mit_pdos.etcd_grove.examples.etcd.leasecatchup.Results, Proof.github_com.mit_pdos.etcd_grove.examples.etcd.leaseexpiry.MainLinked, Proof.github_com.mit_pdos.etcd_grove.examples.etcd.leaseexpiry.Results, Proof.github_com.mit_pdos.etcd_grove.examples.etcd.partition.Link, Proof.github_com.mit_pdos.etcd_grove.examples.etcd.partition.Results, Proof.github_com.mit_pdos.etcd_grove.examples.etcd.putget.MainLinked, Proof.github_com.mit_pdos.etcd_grove.examples.etcd.putget.Results, Proof.github_com.mit_pdos.etcd_grove.examples.etcd.putget3.MainLinked, Proof.github_com.mit_pdos.etcd_grove.examples.etcd.putget3.Results, Proof.github_com.mit_pdos.etcd_grove.examples.etcd.putgetN.MainLinked, Proof.github_com.mit_pdos.etcd_grove.examples.etcd.putgetN.Results, Proof.github_com.mit_pdos.etcd_grove.examples.etcd.restart.MainLinked, Proof.github_com.mit_pdos.etcd_grove.examples.etcd.restart.Results, Proof.github_com.mit_pdos.etcd_grove.examples.etcd.restart1.MainLinked, Proof.github_com.mit_pdos.etcd_grove.examples.etcd.restart1.Results, Proof.github_com.mit_pdos.etcd_grove.examples.etcd.restartN.MainLinked, Proof.github_com.mit_pdos.etcd_grove.examples.etcd.restartN.Results, Proof.github_com.mit_pdos.etcd_grove.examples.etcd.txnlin.Link, Proof.github_com.mit_pdos.etcd_grove.examples.etcd.txnlin.Results, Proof.github_com.mit_pdos.etcd_grove.examples.etcd.txnlinfaultsN.MainLinked, Proof.github_com.mit_pdos.etcd_grove.examples.etcd.txnlinfaultsN.Results, Proof.github_com.mit_pdos.etcd_grove.examples.etcd.watch.Link, Proof.github_com.mit_pdos.etcd_grove.examples.etcd.watch.Results, Proof.github_com.mit_pdos.etcd_grove.examples.k8s.all.MainLinked, Proof.github_com.mit_pdos.etcd_grove.examples.k8s.all.Results, Proof.github_com.mit_pdos.etcd_grove.examples.k8s.all.TopLevelRobustness, Proof.github_com.mit_pdos.etcd_grove.examples.k8s.authz.Link, Proof.github_com.mit_pdos.etcd_grove.examples.k8s.authz.Results, Proof.github_com.mit_pdos.etcd_grove.examples.k8s.authz.TopLevelRobustness, Proof.github_com.mit_pdos.etcd_grove.examples.k8s.compactor.MainLinked, Proof.github_com.mit_pdos.etcd_grove.examples.k8s.compactor.Results, Proof.github_com.mit_pdos.etcd_grove.examples.k8s.daemonset.apimodel.Link, Proof.github_com.mit_pdos.etcd_grove.examples.k8s.daemonset.apimodel.Results, Proof.github_com.mit_pdos.etcd_grove.examples.k8s.dist.TopLevelRobustness, Proof.github_com.mit_pdos.etcd_grove.examples.k8s.dist.crash.Results, Proof.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Link, Proof.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.MainLinked, Proof.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Results, Proof.github_com.mit_pdos.etcd_grove.examples.lib.authwork.Link, Proof.github_com.mit_pdos.etcd_grove.examples.lib.cluster3.Link, Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Link, Proof.github_com.mit_pdos.etcd_grove.examples.lib.grpcdriver.Link, Proof.github_com.mit_pdos.etcd_grove.examples.lib.grpcdriver.TopLevelRobustness, Proof.github_com.mit_pdos.etcd_grove.examples.lib.lintest.counter.TopLevelRobustness, Proof.github_com.mit_pdos.etcd_grove.examples.lib.lintest.logkv.Results, Proof.github_com.mit_pdos.etcd_grove.examples.lib.lintest.logkv.TopLevelRobustness, Proof.github_com.mit_pdos.etcd_grove.examples.lib.lintest.logkvappend.Results, Proof.github_com.mit_pdos.etcd_grove.examples.lib.lintest.logkvappend.TopLevelRobustness, Proof.github_com.mit_pdos.etcd_grove.examples.lib.lintest.logkvcompact.Results, Proof.github_com.mit_pdos.etcd_grove.examples.lib.lintest.logkvcompact.TopLevelRobustness, Proof.github_com.mit_pdos.etcd_grove.examples.lib.lintest.logkvrw.Results, Proof.github_com.mit_pdos.etcd_grove.examples.lib.lintest.logkvrw.TopLevelRobustness, Proof.github_com.mit_pdos.etcd_grove.examples.lib.lintest.logkvsnap.Results, Proof.github_com.mit_pdos.etcd_grove.examples.lib.lintest.logkvsnap.TopLevelRobustness, Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Link, Proof.github_com.mit_pdos.etcd_grove.examples.mvccfull.Link, Proof.github_com.mit_pdos.etcd_grove.examples.mvccfull.Results, Proof.github_com.mit_pdos.etcd_grove.examples.mvccfull.TopLevelRobustness, Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Link, Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Results, Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.TopLevelRobustness, Proof.go_etcd_io.etcd.cache.v3.Link, Proof.go_etcd_io.etcd.cache.v3.Results, Proof.go_etcd_io.etcd.client.pkg.v3.Link, Proof.go_etcd_io.etcd.client.v3.Link, Proof.go_etcd_io.etcd.client.v3.Results, Proof.go_etcd_io.etcd.client.v3.concurrency.Link, Proof.go_etcd_io.etcd.client.v3.concurrency.Results, Proof.go_etcd_io.etcd.client.v3.experimental.recipes.Link, Proof.go_etcd_io.etcd.client.v3.experimental.recipes.Results, Proof.go_etcd_io.etcd.client.v3.kubernetes.Link, Proof.go_etcd_io.etcd.client.v3.leasing.Link, Proof.go_etcd_io.etcd.client.v3.leasing.Results, Proof.go_etcd_io.etcd.client.v3.mirror.Link, Proof.go_etcd_io.etcd.client.v3.namespace.Link, Proof.go_etcd_io.etcd.client.v3.naming.Link, Proof.go_etcd_io.etcd.client.v3.ordering.Link, Proof.go_etcd_io.etcd.etcdutl.v3.snapshot.BackupChecks.Results, Proof.go_etcd_io.etcd.pkg.v3.flags.Link, Proof.go_etcd_io.etcd.server.v3.embed.Link, Proof.go_etcd_io.etcd.server.v3.etcdserver.Link, Proof.go_etcd_io.etcd.server.v3.etcdserver.Results, Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3client.Link, Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3election.Link, Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3election.Results, Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3lock.Link, Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3lock.Results, Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Link, Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Results, Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.Link, Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.Results, Proof.go_etcd_io.etcd.server.v3.etcdserver.read.Link, Proof.go_etcd_io.etcd.server.v3.etcdserver.read.Results, Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.Link, Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.Results, Proof.go_etcd_io.etcd.server.v3.proxy.grpcproxy.Link, Proof.go_etcd_io.etcd.server.v3.proxy.grpcproxy.cache.Link, Proof.go_etcd_io.etcd.server.v3.proxy.grpcproxy.server.Link, Proof.go_etcd_io.etcd.server.v3.storage.backend.Link, Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Api.ImageStart.Results, Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Api.NewTimer.Results, Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Api.RestoreTimer.Results, Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Link, Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Results, Proof.go_etcd_io.etcd.server.v3.storage.wal.Link, Proof.go_etcd_io.raft.v3.Link, Proof.go_etcd_io.raft.v3.Results, Proof.go_opentelemetry_io.otel.Link, Proof.k8s_io.apiserver.pkg.storage.cacher.Link, Proof.k8s_io.apiserver.pkg.storage.etcd3.Link, Proof.k8s_io.apiserver.pkg.storage.etcd3.Results, Proof.k8s_io.client_go.informers.Link, Proof.k8s_io.client_go.informers.Results, Proof.k8s_io.client_go.tools.cache.Link, Proof.k8s_io.client_go.tools.cache.Results, Proof.k8s_io.client_go.util.consistency.Link, Proof.k8s_io.client_go.util.consistency.Results, Proof.k8s_io.client_go.util.workqueue.Link, Proof.k8s_io.client_go.util.workqueue.Results]
+tcb: 142 root theorems in [Net.Proof.github_com.mit_pdos.etcd_grove.examples.net.httpdriver.Link, Net.Proof.github_com.mit_pdos.etcd_grove.examples.net.httpdriver.TopLevelRobustness, Net.Proof.github_com.mit_pdos.etcd_grove.examples.net.rpcdriver.Link, Net.Proof.github_com.mit_pdos.etcd_grove.examples.net.rpcdriver.TopLevelRobustness, Net.Proof.net.http.Results, Net.Proof.net.rpc.Results]
+tcb: walked 55659 constants in 16792 ms
+tcb: 8 distinct trust bases, 19 unions
+tcb: closure in 16925 ms
+tcb: opaques of 730 statement constants and axioms in 35 ms
+tcb: deep fingerprints of 3 axioms over 0 constants in 1 ms
+tcb: output in 174 ms
+tcb: Lean run of 29 root modules (Proof.container.list.Link, ...): 18s
+tcb: 46 root theorems in [Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.epaxos.Results, Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.examples.epaxosnet.Link, Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.examples.epaxosnet.TopLevelRobustness, Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.master.Results, Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.replica.Results]
+tcb: walked 433454 constants in 15833 ms
+tcb: 1112 distinct trust bases, 3203 unions
+tcb: closure in 17193 ms
+tcb: opaques of 7528 statement constants and axioms in 837 ms
+tcb: deep fingerprints of 159 axioms over 45310 constants in 208 ms
+tcb: walked 56855 constants in 19585 ms
+tcb: 55 distinct trust bases, 109 unions
+tcb: closure in 19694 ms
+tcb: opaques of 216 statement constants and axioms in 33 ms
+tcb: deep fingerprints of 15 axioms over 6462 constants in 21 ms
+tcb: output in 54 ms
+tcb: Lean run of 6 root modules (Net.Proof.github_com.mit_pdos.etcd_grove.examples.net.httpdriver.Link, ...): 21s
+tcb: output in 2470 ms
+tcb: 413 root theorems in [Hraft.Proof.github_com.hashicorp.raft.examples.antithesis.Link, Hraft.Proof.github_com.hashicorp.raft.examples.antithesis.Proto.Link, Hraft.Proof.github_com.hashicorp.raft.examples.antithesis.TopLevelRobustness, Hraft.Proof.github_com.hashicorp.raft.examples.hraftnet.Link, Hraft.Proof.github_com.hashicorp.raft.examples.hraftnet.TopLevelRobustness]
+tcb: Lean run of 176 root modules (Net.Proof.github_com.mit_pdos.etcd_grove.examples.lib.remote.Link, ...): 26s
+tcb: 26 root theorems in [QuePaxa.Proof.raxos.Proposer.Results, QuePaxa.Proof.raxos.Proxy.Results, QuePaxa.Proof.raxos.Replica.Results, QuePaxa.Proof.raxos.examples.quepaxanet.Link, QuePaxa.Proof.raxos.examples.quepaxanet.TopLevelRobustness]
+tcb: walked 51286 constants in 30307 ms
+tcb: 8 distinct trust bases, 19 unions
+tcb: closure in 30415 ms
+tcb: opaques of 126 statement constants and axioms in 28 ms
+tcb: deep fingerprints of 3 axioms over 0 constants in 0 ms
+tcb: output in 43 ms
+tcb: Lean run of 8 root modules (Vr.Proof.github_com.tangledbytes.go_vsr.Proof.client.Results, ...): 31s
+tcb: walked 76825 constants in 4642 ms
+tcb: 118 distinct trust bases, 249 unions
+tcb: closure in 4813 ms
+tcb: opaques of 123 statement constants and axioms in 59 ms
+tcb: deep fingerprints of 30 axioms over 12600 constants in 60 ms
+tcb: 432 root theorems in [RaftWitness.Proof.github_com.mit_pdos.etcd_grove.examples.raft.kvwitness.Link, RaftWitness.Proof.github_com.mit_pdos.etcd_grove.examples.raft.kvwitness.Results, RaftWitness.Proof.github_com.mit_pdos.etcd_grove.examples.raft.kvwitness.TopLevelRobustness, RaftWitness.Proof.go_etcd_io.raft.v3.Link, RaftWitness.Proof.go_etcd_io.raft.v3.Results]
+tcb: output in 102 ms
+tcb: Lean run of 5 root modules (QuePaxa.Proof.raxos.Proposer.Results, ...): 7s
+tcb: 69 root theorems in [Gryff.Proof.gryff.H2a.Results, Gryff.Proof.gryff.Replica2.Results, Gryff.Proof.gryff.examples.gryffnet.Link, Gryff.Proof.gryff.examples.gryffnet.TopLevelRobustness]
+tcb: walked 76476 constants in 42135 ms
+tcb: 23 distinct trust bases, 50 unions
+tcb: closure in 42335 ms
+tcb: opaques of 963 statement constants and axioms in 70 ms
+tcb: deep fingerprints of 3 axioms over 0 constants in 1 ms
+tcb: output in 184 ms
+tcb: Lean run of 8 root modules (KvRaft.Proof.github_com.mit_pdos.etcd_grove.examples.lib.durable.Link, ...): 44s
+tcb: 14 root theorems in [Vr.Proof.github_com.tangledbytes.go_vsr.Proof.assert.Results, Vr.Proof.github_com.tangledbytes.go_vsr.Proof.queue.Results, Vr.Proof.github_com.tangledbytes.go_vsr.Proof.time.Results, Vr.Proof.github_com.tangledbytes.go_vsr.Proof.vsrkv.Results]
+tcb: walked 24241 constants in 233 ms
+tcb: 8 distinct trust bases, 19 unions
+tcb: closure in 269 ms
+tcb: opaques of 40 statement constants and axioms in 4 ms
+tcb: deep fingerprints of 3 axioms over 0 constants in 0 ms
+tcb: output in 13 ms
+tcb: Lean run of 4 root modules (Vr.Proof.github_com.tangledbytes.go_vsr.Proof.assert.Results, ...): 1s
+tcb: 38 root theorems in [Paxos.Proof.github_com.xiang90.paxos.Link, Paxos.Proof.github_com.xiang90.paxos.examples.paxosnet.Link, Paxos.Proof.github_com.xiang90.paxos.examples.paxosnet.TopLevelRobustness]
+tcb: walked 76548 constants in 27390 ms
+tcb: 43 distinct trust bases, 85 unions
+tcb: closure in 30781 ms
+tcb: opaques of 106 statement constants and axioms in 55 ms
+tcb: deep fingerprints of 12 axioms over 9 constants in 1 ms
+tcb: output in 66 ms
+tcb: Lean run of 5 root modules (Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.epaxos.Results, ...): 32s
+tcb: walked 40817 constants in 5172 ms
+tcb: 8 distinct trust bases, 19 unions
+tcb: closure in 5246 ms
+tcb: opaques of 73 statement constants and axioms in 19 ms
+tcb: deep fingerprints of 3 axioms over 0 constants in 0 ms
+tcb: output in 29 ms
+tcb: 52 root theorems in [Rabia.Proof.rabia.examples.rabianet.Link, Rabia.Proof.rabia.examples.rabianet.TopLevelRobustness, Rabia.Proof.rabia.roles.server.Link]
+tcb: Lean run of 3 root modules (Paxos.Proof.github_com.xiang90.paxos.Link, ...): 6s
+tcb: 421 root theorems in [RaftTla.Proof.github_com.mit_pdos.etcd_grove.examples.raft.tracecheck.Results, RaftTla.Proof.github_com.mit_pdos.etcd_grove.examples.raft.tracecheck.TopLevelRobustness, RaftTla.Proof.go_etcd_io.raft.v3.Link]
+tcb: walked 59395 constants in 26107 ms
+tcb: 62 distinct trust bases, 136 unions
+tcb: closure in 26248 ms
+tcb: opaques of 584 statement constants and axioms in 41 ms
+tcb: deep fingerprints of 11 axioms over 4551 constants in 15 ms
+tcb: output in 137 ms
+tcb: Lean run of 5 root modules (RaftWitness.Proof.github_com.mit_pdos.etcd_grove.examples.raft.kvwitness.Link, ...): 28s
+tcb: 386 root theorems in [Hraft.Proof.github_com.hashicorp.raft.Link, Hraft.Proof.github_com.hashicorp.raft.examples.antithesis.check.Link, Hraft.Proof.github_com.hashicorp.raft.examples.snapstore.Link]
+tcb: walked 83820 constants in 63873 ms
+tcb: 93 distinct trust bases, 190 unions
+tcb: closure in 64072 ms
+tcb: opaques of 282 statement constants and axioms in 52 ms
+tcb: deep fingerprints of 24 axioms over 2659 constants in 8 ms
+tcb: output in 85 ms
+tcb: Lean run of 10 root modules (SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.client.Results, ...): 65s
+tcb: 46 root theorems in [Net.Proof.github_com.mit_pdos.etcd_grove.examples.lib.scw.Link, Net.Proof.models_lab.Results, Proof.encoding.json.Results]
+tcb: walked 24260 constants in 325 ms
+tcb: 8 distinct trust bases, 19 unions
+tcb: closure in 363 ms
+tcb: opaques of 87 statement constants and axioms in 7 ms
+tcb: deep fingerprints of 3 axioms over 0 constants in 0 ms
+tcb: output in 14 ms
+tcb: Lean run of 3 root modules (Net.Proof.github_com.mit_pdos.etcd_grove.examples.lib.scw.Link, ...): 1s
+tcb: 17 root theorems in [Chord.Proof.github_com.armon.go_chord.examples.chordnet.Link, Chord.Proof.github_com.armon.go_chord.examples.chordnet.TopLevelRobustness]
+tcb: walked 44082 constants in 17718 ms
+tcb: walked 86342 constants in 52382 ms
+tcb: 8 distinct trust bases, 19 unions
+tcb: closure in 18371 ms
+tcb: opaques of 421 statement constants and axioms in 26 ms
+tcb: deep fingerprints of 3 axioms over 0 constants in 0 ms
+tcb: output in 58 ms
+tcb: 43 distinct trust bases, 84 unions
+tcb: closure in 52806 ms
+tcb: opaques of 678 statement constants and axioms in 68 ms
+tcb: deep fingerprints of 12 axioms over 9 constants in 2 ms
+tcb: output in 116 ms
+tcb: Lean run of 3 root modules (Hraft.Proof.github_com.hashicorp.raft.Link, ...): 19s
+tcb: Lean run of 5 root modules (Hraft.Proof.github_com.hashicorp.raft.examples.antithesis.Link, ...): 54s
+tcb: walked 58552 constants in 28237 ms
+tcb: 20 root theorems in [Craq.Proof.github_com.despreston.go_craq.examples.craqnet.Link, Craq.Proof.github_com.despreston.go_craq.examples.craqnet.TopLevelRobustness]
+tcb: walked 44054 constants in 12004 ms
+tcb: 91 distinct trust bases, 190 unions
+tcb: closure in 28352 ms
+tcb: opaques of 120 statement constants and axioms in 35 ms
+tcb: deep fingerprints of 24 axioms over 2646 constants in 6 ms
+tcb: 8 distinct trust bases, 19 unions
+tcb: closure in 12093 ms
+tcb: opaques of 98 statement constants and axioms in 18 ms
+tcb: deep fingerprints of 3 axioms over 0 constants in 1 ms
+tcb: output in 52 ms
+tcb: output in 28 ms
+tcb: Lean run of 2 root modules (Chord.Proof.github_com.armon.go_chord.examples.chordnet.Link, ...): 13s
+tcb: Lean run of 3 root modules (Rabia.Proof.rabia.examples.rabianet.Link, ...): 29s
+tcb: 117 root theorems in [WalTester.Proof.github_com.mit_pdos.etcd_grove.examples.etcd.wal.Link, WalTester.Proof.github_com.mit_pdos.etcd_grove.examples.etcd.wal.TopLevelRobustness]
+tcb: 40 root theorems in [PorcupineDag.Proof.github_com.anishathalye.porcupine.Link, PorcupineDag.Proof.github_com.anishathalye.porcupine.Results]
+tcb: 114 root theorems in [Chord.Proof.github_com.armon.go_chord.Link]
+tcb: walked 41419 constants in 1113 ms
+tcb: 8 distinct trust bases, 19 unions
+tcb: closure in 1196 ms
+tcb: opaques of 140 statement constants and axioms in 18 ms
+tcb: deep fingerprints of 3 axioms over 0 constants in 1 ms
+tcb: output in 27 ms
+tcb: Lean run of 1 root modules (Chord.Proof.github_com.armon.go_chord.Link, ...): 2s
+tcb: 36 root theorems in [Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.wire.Results]
+tcb: walked 31174 constants in 508 ms
+tcb: 8 distinct trust bases, 19 unions
+tcb: closure in 553 ms
+tcb: opaques of 59 statement constants and axioms in 22 ms
+tcb: deep fingerprints of 3 axioms over 0 constants in 0 ms
+tcb: output in 20 ms
+tcb: Lean run of 1 root modules (Epaxos.Proof.github_com.imdea_software.swiftpaxos_epaxos.wire.Results, ...): 1s
+tcb: 36 root theorems in [EpaxosStar.Proof.github_com.imdea_software.swiftpaxos_epaxos.wire.Results]
+tcb: walked 80727 constants in 6324 ms
+tcb: 67 distinct trust bases, 144 unions
+tcb: closure in 6512 ms
+tcb: walked 30185 constants in 6253 ms
+tcb: opaques of 212 statement constants and axioms in 54 ms
+tcb: deep fingerprints of 18 axioms over 1905 constants in 6 ms
+tcb: 8 distinct trust bases, 19 unions
+tcb: closure in 6307 ms
+tcb: opaques of 88 statement constants and axioms in 10 ms
+tcb: deep fingerprints of 3 axioms over 0 constants in 0 ms
+tcb: output in 18 ms
+tcb: output in 83 ms
+tcb: Lean run of 2 root modules (PorcupineDag.Proof.github_com.anishathalye.porcupine.Link, ...): 7s
+tcb: Lean run of 2 root modules (WalTester.Proof.github_com.mit_pdos.etcd_grove.examples.etcd.wal.Link, ...): 8s
+tcb: 16 root theorems in [EpaxosStar.Proof.github_com.imdea_software.swiftpaxos_epaxos.replica.Results]
+tcb: 6 root theorems in [EpaxosStar.Proof.github_com.imdea_software.swiftpaxos_epaxos.master.Results]
+tcb: walked 84054 constants in 54957 ms
+tcb: 47 distinct trust bases, 96 unions
+tcb: closure in 55145 ms
+tcb: opaques of 404 statement constants and axioms in 52 ms
+tcb: deep fingerprints of 13 axioms over 11 constants in 2 ms
+tcb: output in 107 ms
+tcb: Lean run of 4 root modules (Gryff.Proof.gryff.H2a.Results, ...): 56s
+tcb: walked 74977 constants in 37251 ms
+tcb: 22 distinct trust bases, 48 unions
+tcb: closure in 37454 ms
+tcb: opaques of 552 statement constants and axioms in 66 ms
+tcb: deep fingerprints of 3 axioms over 0 constants in 1 ms
+tcb: output in 137 ms
+tcb: 30 root theorems in [Hraft.Proof.github_com.mit_pdos.etcd_grove.examples.lib.durable.Link]
+tcb: Lean run of 3 root modules (RaftTla.Proof.github_com.mit_pdos.etcd_grove.examples.raft.tracecheck.Results, ...): 39s
+tcb: walked 28865 constants in 342 ms
+tcb: 8 distinct trust bases, 19 unions
+tcb: closure in 388 ms
+tcb: opaques of 56 statement constants and axioms in 12 ms
+tcb: deep fingerprints of 3 axioms over 0 constants in 1 ms
+tcb: output in 16 ms
+tcb: Lean run of 1 root modules (Hraft.Proof.github_com.mit_pdos.etcd_grove.examples.lib.durable.Link, ...): 1s
+tcb: 345 root theorems in [RaftNoAx.Proof.go_etcd_io.raft.v3.Link]
+tcb: 30 root theorems in [WalTester.Proof.github_com.mit_pdos.etcd_grove.examples.lib.durable.Link]
+tcb: walked 46342 constants in 3394 ms
+tcb: 8 distinct trust bases, 19 unions
+tcb: closure in 3463 ms
+tcb: opaques of 47 statement constants and axioms in 38 ms
+tcb: deep fingerprints of 3 axioms over 0 constants in 1 ms
+tcb: output in 31 ms
+tcb: walked 28865 constants in 350 ms
+tcb: Lean run of 1 root modules (EpaxosStar.Proof.github_com.imdea_software.swiftpaxos_epaxos.master.Results, ...): 4s
+tcb: 8 distinct trust bases, 19 unions
+tcb: closure in 397 ms
+tcb: opaques of 56 statement constants and axioms in 13 ms
+tcb: deep fingerprints of 3 axioms over 0 constants in 0 ms
+tcb: output in 19 ms
+tcb: walked 31458 constants in 7720 ms
+tcb: 8 distinct trust bases, 19 unions
+tcb: closure in 7767 ms
+tcb: Lean run of 1 root modules (WalTester.Proof.github_com.mit_pdos.etcd_grove.examples.lib.durable.Link, ...): 1s
+tcb: opaques of 59 statement constants and axioms in 23 ms
+tcb: deep fingerprints of 3 axioms over 0 constants in 0 ms
+tcb: output in 21 ms
+tcb: Lean run of 1 root modules (EpaxosStar.Proof.github_com.imdea_software.swiftpaxos_epaxos.wire.Results, ...): 9s
+tcb: 2 root theorems in [EpaxosStar.Proof.github_com.imdea_software.swiftpaxos_epaxos.Model.Results]
+tcb: 23 root theorems in [Proof.net.url.Results]
+tcb: walked 28096 constants in 576 ms
+tcb: 8 distinct trust bases, 19 unions
+tcb: closure in 622 ms
+tcb: opaques of 41 statement constants and axioms in 11 ms
+tcb: deep fingerprints of 3 axioms over 0 constants in 0 ms
+tcb: output in 15 ms
+tcb: Lean run of 1 root modules (Proof.net.url.Results, ...): 1s
+tcb: walked 7563 constants in 2645 ms
+tcb: 8 distinct trust bases, 16 unions
+tcb: closure in 2657 ms
+tcb: opaques of 13 statement constants and axioms in 4 ms
+tcb: deep fingerprints of 3 axioms over 0 constants in 0 ms
+tcb: output in 7 ms
+tcb: Lean run of 1 root modules (EpaxosStar.Proof.github_com.imdea_software.swiftpaxos_epaxos.Model.Results, ...): 3s
+tcb: walked 65102 constants in 16056 ms
+tcb: 55 distinct trust bases, 108 unions
+tcb: closure in 16193 ms
+tcb: opaques of 118 statement constants and axioms in 34 ms
+tcb: deep fingerprints of 15 axioms over 76 constants in 1 ms
+tcb: output in 50 ms
+tcb: walked 37569 constants in 8388 ms
+tcb: 8 distinct trust bases, 19 unions
+tcb: closure in 8451 ms
+tcb: Lean run of 2 root modules (Craq.Proof.github_com.despreston.go_craq.examples.craqnet.Link, ...): 17s
+tcb: opaques of 47 statement constants and axioms in 26 ms
+tcb: deep fingerprints of 3 axioms over 0 constants in 1 ms
+tcb: output in 27 ms
+tcb: Lean run of 1 root modules (EpaxosStar.Proof.github_com.imdea_software.swiftpaxos_epaxos.replica.Results, ...): 9s
+tcb: walked 53892 constants in 13320 ms
+tcb: 21 distinct trust bases, 43 unions
+tcb: closure in 13449 ms
+tcb: opaques of 363 statement constants and axioms in 44 ms
+tcb: deep fingerprints of 3 axioms over 0 constants in 1 ms
+tcb: output in 105 ms
+tcb: Lean run of 1 root modules (RaftNoAx.Proof.go_etcd_io.raft.v3.Link, ...): 15s
+tcb: CHANGED meaning of axiom http.ClientGet_implOk (its statement or a definition it reaches; fingerprint 18444156862348193596 -> 3293600283033508190; if the change is approved, --check --update records it)
+tcb:   no earlier run with the baseline's fingerprint to name the changed definitions (.lake/tcb.prev.json)
+tcb: CHANGED meaning of axiom http.CloseIdleConnections_implOk (its statement or a definition it reaches; fingerprint 2015631135285141055 -> 13106578190927865567; if the change is approved, --check --update records it)
+tcb:   no earlier run with the baseline's fingerprint to name the changed definitions (.lake/tcb.prev.json)
+tcb: CHANGED meaning of axiom http.Error_implOk (its statement or a definition it reaches; fingerprint 11035988458888731230 -> 12143727388716563895; if the change is approved, --check --update records it)
+tcb:   no earlier run with the baseline's fingerprint to name the changed definitions (.lake/tcb.prev.json)
+tcb: CHANGED meaning of axiom http.Flush_implOk (its statement or a definition it reaches; fingerprint 16718592034077652022 -> 14140906722329912857; if the change is approved, --check --update records it)
+tcb:   no earlier run with the baseline's fingerprint to name the changed definitions (.lake/tcb.prev.json)
+tcb: CHANGED meaning of axiom http.HandleFunc_implOk (its statement or a definition it reaches; fingerprint 8518469792051315638 -> 8098119555827537770; if the change is approved, --check --update records it)
+tcb:   no earlier run with the baseline's fingerprint to name the changed definitions (.lake/tcb.prev.json)
+tcb: CHANGED meaning of axiom http.Handle_implOk (its statement or a definition it reaches; fingerprint 1231906873054878051 -> 10259590321610518554; if the change is approved, --check --update records it)
+tcb:   no earlier run with the baseline's fingerprint to name the changed definitions (.lake/tcb.prev.json)
+tcb: CHANGED meaning of axiom http.NewRequest_implOk (its statement or a definition it reaches; fingerprint 13543338042255170324 -> 17088205124665674855; if the change is approved, --check --update records it)
+tcb:   no earlier run with the baseline's fingerprint to name the changed definitions (.lake/tcb.prev.json)
+tcb: CHANGED meaning of axiom http.NewServeMux_implOk (its statement or a definition it reaches; fingerprint 420665043484746872 -> 14038488292316275133; if the change is approved, --check --update records it)
+tcb:   no earlier run with the baseline's fingerprint to name the changed definitions (.lake/tcb.prev.json)
+tcb: CHANGED meaning of axiom http.ReadAll_any_okP (its statement or a definition it reaches; fingerprint 10464019912505275244 -> 16685132284383733251; if the change is approved, --check --update records it)
+tcb:   no earlier run with the baseline's fingerprint to name the changed definitions (.lake/tcb.prev.json)
+tcb: CHANGED meaning of axiom http.ReadAll_resp_okP (its statement or a definition it reaches; fingerprint 4226819858330619769 -> 6575561066957320936; if the change is approved, --check --update records it)
+tcb:   no earlier run with the baseline's fingerprint to name the changed definitions (.lake/tcb.prev.json)
+tcb: CHANGED meaning of axiom http.ReqBodyClose_implOk (its statement or a definition it reaches; fingerprint 17003152256774028224 -> 1081314536663145962; if the change is approved, --check --update records it)
+tcb:   no earlier run with the baseline's fingerprint to name the changed definitions (.lake/tcb.prev.json)
+tcb: CHANGED meaning of axiom http.ReqContext_implOk (its statement or a definition it reaches; fingerprint 18370179343871840774 -> 159310138181908577; if the change is approved, --check --update records it)
+tcb:   no earlier run with the baseline's fingerprint to name the changed definitions (.lake/tcb.prev.json)
+tcb: CHANGED meaning of axiom http.RespCloseAny_implOk (its statement or a definition it reaches; fingerprint 8563919775064103570 -> 16800249121164309938; if the change is approved, --check --update records it)
+tcb:   no earlier run with the baseline's fingerprint to name the changed definitions (.lake/tcb.prev.json)
+tcb: CHANGED meaning of axiom http.RespClose_implOk (its statement or a definition it reaches; fingerprint 8369644766554157186 -> 3523137766996117753; if the change is approved, --check --update records it)
+tcb:   no earlier run with the baseline's fingerprint to name the changed definitions (.lake/tcb.prev.json)
+tcb: CHANGED meaning of axiom http.RespHeader_implOk (its statement or a definition it reaches; fingerprint 14738790921822496634 -> 6515365032424326207; if the change is approved, --check --update records it)
+tcb:   no earlier run with the baseline's fingerprint to name the changed definitions (.lake/tcb.prev.json)
+tcb: CHANGED meaning of axiom http.ServerServe_implOk (its statement or a definition it reaches; fingerprint 15781117601697796773 -> 14052485133351634358; if the change is approved, --check --update records it)
+tcb:   no earlier run with the baseline's fingerprint to name the changed definitions (.lake/tcb.prev.json)
+tcb: CHANGED meaning of axiom http.ServerServe_noConn_implOk (its statement or a definition it reaches; fingerprint 13926655346338314805 -> 13480537335801351009; if the change is approved, --check --update records it)
+tcb:   no earlier run with the baseline's fingerprint to name the changed definitions (.lake/tcb.prev.json)
+tcb: CHANGED meaning of axiom http.bodyRead_implOk (its statement or a definition it reaches; fingerprint 11046699825507568132 -> 9693963426762067847; if the change is approved, --check --update records it)
+tcb:   no earlier run with the baseline's fingerprint to name the changed definitions (.lake/tcb.prev.json)
+tcb: CHANGED meaning of axiom http.bodyStreamRead_implOk (its statement or a definition it reaches; fingerprint 17307669132630274370 -> 10305383838342360566; if the change is approved, --check --update records it)
+tcb:   no earlier run with the baseline's fingerprint to name the changed definitions (.lake/tcb.prev.json)
+tcb: CHANGED meaning of axiom http.mux_handlerOk_okP (its statement or a definition it reaches; fingerprint 6597252028774100143 -> 16526789592800160822; if the change is approved, --check --update records it)
+tcb:   no earlier run with the baseline's fingerprint to name the changed definitions (.lake/tcb.prev.json)
+tcb: CHANGED meaning of axiom http.requestTooLarge_implOk (its statement or a definition it reaches; fingerprint 8434451397743325657 -> 11008832380018992921; if the change is approved, --check --update records it)
+tcb:   no earlier run with the baseline's fingerprint to name the changed definitions (.lake/tcb.prev.json)
+tcb: CHANGED meaning of axiom http.respRead_implOk (its statement or a definition it reaches; fingerprint 15831229284165871716 -> 5726419027692431446; if the change is approved, --check --update records it)
+tcb:   no earlier run with the baseline's fingerprint to name the changed definitions (.lake/tcb.prev.json)
+tcb: CHANGED meaning of axiom http.respWriteHeader_implOk (its statement or a definition it reaches; fingerprint 16632949322563662974 -> 6404958293546681568; if the change is approved, --check --update records it)
+tcb:   no earlier run with the baseline's fingerprint to name the changed definitions (.lake/tcb.prev.json)
+tcb: CHANGED meaning of axiom http.respWrite_implOk (its statement or a definition it reaches; fingerprint 15148722001228037999 -> 1231254318963213029; if the change is approved, --check --update records it)
+tcb:   no earlier run with the baseline's fingerprint to name the changed definitions (.lake/tcb.prev.json)
+tcb: CHANGED meaning of axiom leasehttp.ClientDo.implOk (its statement or a definition it reaches; fingerprint 2410505642189765617 -> 1092365411416833286; if the change is approved, --check --update records it)
+tcb:   no earlier run with the baseline's fingerprint to name the changed definitions (.lake/tcb.prev.json)
+tcb: CHANGED meaning of axiom leasehttp.transportErr_notLeaseNotFoundP (its statement or a definition it reaches; fingerprint 3861070483560639187 -> 17824828845693270317; if the change is approved, --check --update records it)
+tcb:   no earlier run with the baseline's fingerprint to name the changed definitions (.lake/tcb.prev.json)
+tcb: CHANGED meaning of axiom probing.NewHandler.implOk (its statement or a definition it reaches; fingerprint 11296721131882998370 -> 5678241980530654641; if the change is approved, --check --update records it)
+tcb:   no earlier run with the baseline's fingerprint to name the changed definitions (.lake/tcb.prev.json)
+tcb: CHANGED meaning of axiom rafthttp.addPeerToProber.implOk (its statement or a definition it reaches; fingerprint 12320458984598075625 -> 4731486011739470027; if the change is approved, --check --update records it)
+tcb:   no earlier run with the baseline's fingerprint to name the changed definitions (.lake/tcb.prev.json)
+tcb: CHANGED meaning of axiom rafthttp.netErrNotRemoved_okP (its statement or a definition it reaches; fingerprint 16373787686205579233 -> 1563185890282795555; if the change is approved, --check --update records it)
+tcb:   no earlier run with the baseline's fingerprint to name the changed definitions (.lake/tcb.prev.json)
+tcb: CHANGED meaning of axiom storagefeature.defaultFeatureSupportChecker.CheckClient.implOk (its statement or a definition it reaches; fingerprint 11599279088460200480 -> 7840588451336547636; if the change is approved, --check --update records it)
+tcb:   no earlier run with the baseline's fingerprint to name the changed definitions (.lake/tcb.prev.json)
+tcb: CHANGED meaning of axiom transport.NewTimeoutTransport.implOk (its statement or a definition it reaches; fingerprint 775561331814095715 -> 15491106800064934674; if the change is approved, --check --update records it)
+tcb:   no earlier run with the baseline's fingerprint to name the changed definitions (.lake/tcb.prev.json)
+tcb: CHANGED meaning of axiom transportErrEtcdTree_okP (its statement or a definition it reaches; fingerprint 15787214694421019751 -> 4203642898426703400; if the change is approved, --check --update records it)
+tcb:   no earlier run with the baseline's fingerprint to name the changed definitions (.lake/tcb.prev.json)
+tcb: CHANGED meaning of axiom v3rpc.logUnaryRequestStats.implOk (its statement or a definition it reaches; fingerprint 3160014602428126826 -> 6542080592673026654; if the change is approved, --check --update records it)
+tcb:   no earlier run with the baseline's fingerprint to name the changed definitions (.lake/tcb.prev.json)
+tcb: NEW in the trust base: opaque http.reqSaysRaw
+tcb: NEW in the trust base: opaque http.reqSendRaw
+tcb: gone from the trust base (update etc/tcb-baseline.txt): axiom http.WithContext_implOk
+tcb: gone from the trust base (update etc/tcb-baseline.txt): opaque Perennial.net.http.Request.WithContext.impl
+tcb: gone from the trust base (update etc/tcb-baseline.txt): opaque http.reqCtxRaw
+tcb: gone from the trust base (update etc/tcb-baseline.txt): opaque http.reqRestRaw
+tcb: gone from the trust base (update etc/tcb-baseline.txt): opaque http.reqStreamRaw
