@@ -101,8 +101,12 @@ theorem loggableValueCompare.PbModelCompactText.wp_proof
   -- `result`
   wp_join iprop(∃ o, m_ptr ↦ l ∗ b_ptr ↦ o ∗ compactBuf o (29)) with [m b Hb] as ⟨%o, m, b, Hb⟩
   all_goals try (compact_done (29))
+  -- The loop runs on the join's branches only (`fail_if_success iclear HΦ`): run on the
+  -- continuation, the goal holding `HΦ`, it stepped through the rest of the function and then
+  -- failed, which took 190 of this module's 205 seconds.
   all_goals try
-    (iunfold compactBuf at Hb
+    (fail_if_success iclear HΦ
+     iunfold compactBuf at Hb
      icases Hb with ⟨%bs, Hbs, Hcap, %Hn⟩
      repeat any_goals first
         | (compact_close (29))
@@ -114,7 +118,8 @@ theorem loggableValueCompare.PbModelCompactText.wp_proof
   wp_join iprop(∃ o, m_ptr ↦ l ∗ b_ptr ↦ o ∗ compactBuf o (58)) with [m b Hb] as ⟨%o, m, b, Hb⟩
   all_goals try (compact_done (58))
   all_goals try
-    (iunfold compactBuf at Hb
+    (fail_if_success iclear HΦ
+     iunfold compactBuf at Hb
      icases Hb with ⟨%bs, Hbs, Hcap, %Hn⟩
      repeat any_goals first
         | (compact_close (58))
@@ -127,38 +132,35 @@ theorem loggableValueCompare.PbModelCompactText.wp_proof
   wp_join iprop(∃ o, m_ptr ↦ l ∗ b_ptr ↦ o ∗ compactBuf o (65 + 4 * b.length)) with [m b Hb] as ⟨%o, m, b, Hb⟩
   all_goals try (compact_done (65 + 4 * b.length))
   all_goals try
-    (iunfold compactBuf at Hb
+    (fail_if_success iclear HΦ
+     iunfold compactBuf at Hb
      icases Hb with ⟨%bs, Hbs, Hcap, %Hn⟩
      repeat any_goals first
         | (compact_close (65 + 4 * b.length))
         | compact_step
-        | wp_auto
-        | wp_if_destruct
      done)
   -- `value_size`
   wp_join iprop(∃ o, m_ptr ↦ l ∗ b_ptr ↦ o ∗ compactBuf o (98 + 4 * b.length)) with [m b Hb] as ⟨%o, m, b, Hb⟩
   all_goals try (compact_done (98 + 4 * b.length))
   all_goals try
-    (iunfold compactBuf at Hb
+    (fail_if_success iclear HΦ
+     iunfold compactBuf at Hb
      icases Hb with ⟨%bs, Hbs, Hcap, %Hn⟩
      repeat any_goals first
         | (compact_close (98 + 4 * b.length))
         | compact_step
-        | wp_auto
-        | wp_if_destruct
      done)
   try simp only [Hle]
   -- `range_end`
   wp_join iprop(∃ o, m_ptr ↦ l ∗ b_ptr ↦ o ∗ compactBuf o (111 + 4 * b.length + 4 * e.length)) with [m b Hb] as ⟨%o, m, b, Hb⟩
   all_goals try (compact_done (111 + 4 * b.length + 4 * e.length))
   all_goals try
-    (iunfold compactBuf at Hb
+    (fail_if_success iclear HΦ
+     iunfold compactBuf at Hb
      icases Hb with ⟨%bs, Hbs, Hcap, %Hn⟩
      repeat any_goals first
         | (compact_close (111 + 4 * b.length + 4 * e.length))
         | compact_step
-        | wp_auto
-        | wp_if_destruct
      done)
   iunfold compactBuf at Hb
   icases Hb with ⟨%bs, Hbs, Hcap, %Hn⟩
