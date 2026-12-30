@@ -10,7 +10,7 @@ response's body predicates `respReaderOpq`, `respCloserRaw` and `respReadAnyRaw`
 response body (`respRead`, `RespClose`, `RespCloseAny`, `ReadAll_any`) hold vacuously, whatever the
 bodies do; the models are still go1.27.3 behaviours of the methods they stand for (each docstring).
 
-`NewRequest_implOk` and `WithContext_implOk` allocate an `*http.Request` (a translated struct type since 2026-12-16,
+`NewRequest_implOk` and `Request.WithContext.wp_proof` allocate an `*http.Request` (a translated struct type since 2026-12-16,
 `Code/net/http.toml`), `CloseIdleConnections_implOk` (restated 2026-12-16 over `transportOk`, coordinator-E 7782600396;
 its old statement proved `False`, `/shared/tmp/ps2/pinH/cli/ScratchCICFalse.lean`) returns.
 -/

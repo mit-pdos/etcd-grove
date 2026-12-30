@@ -741,7 +741,7 @@ theorem typedPointsto_persist' {V : Type} [TypedPointsto (GF := GF) V] (l : Loc)
 
 /-- `Request.WithContext` (`WithContext_spec`): a shallow copy with the context, its `Cancel` field lent. Proved over Go's
 body (go1.27.3 `net/http/request.go:373-381`); until 2026-12-28 an axiom over an opaque one. -/
-theorem WithContext_implOk [_root_.Perennial.net.http.Assumptions] :
+theorem Request.WithContext.wp_proof [_root_.Perennial.net.http.Assumptions] :
     WithContext_implSpecP _root_.Perennial.net.http.Request.WithContext.impl (httpPredsLit : HttpPreds GF) := by
   intro r R K ctx
   iintro %Φ !> ⟨Hown, Hstr⟩ HΦ
@@ -1928,11 +1928,11 @@ theorem Error_implOk_lit (H : HttpNet GF) : Error_implSpec (GF := GF) _root_.Per
   Error_implOk H
 
 /-- Recover the ordinary post by sealing the copy without changing Cancel. -/
-theorem WithContext_implOk_lit : WithContext_implSpec (GF := GF) _root_.Perennial.net.http.Request.WithContext.impl := by
+theorem Request.WithContext.wp_proofLit : WithContext_implSpec (GF := GF) _root_.Perennial.net.http.Request.WithContext.impl := by
   intro r R K ctx
   iintro %Φ !> Hpre HΦ
   iapply wp_fupd
-  wp_apply (WithContext_implOk r R K ctx) $$ [Hpre] as %r' ⟨Hs, Hctx, %hm, %old, #Hf, Hhdr, %hc, Hcan, Hclose⟩
+  wp_apply (Request.WithContext.wp_proof r R K ctx) $$ [Hpre] as %r' ⟨Hs, Hctx, %hm, %old, #Hf, Hhdr, %hc, Hcan, Hclose⟩
   · rw [reqOwnP_lit, reqStreamP_lit]; iexact Hpre
   imod Hclose $$ %old Hcan [] with Hrest
   · ileft; ipureintro; rfl
@@ -2030,12 +2030,12 @@ theorem NewServeMux_ok : NewServeMux_spec (GF := GF) := by
   simp only [func_unfold]
   exact NewServeMux_implOk_lit 
 
-/-- `WithContext_spec` from `WithContext_implOk`, on the body the `Assumptions` pin the method to. -/
-theorem WithContext_ok : WithContext_spec (GF := GF) := by
+/-- `WithContext_spec` from `Request.WithContext.wp_proof`, on the body the `Assumptions` pin the method to. -/
+theorem Request.WithContext.wp_proofMethod : WithContext_spec (GF := GF) := by
   intro r R K ctx
   iintro %Φ !> Hpre HΦ
   wp_method_call
-  wp_apply (WithContext_implOk_lit r R K ctx) $$ [$Hpre]
+  wp_apply (Request.WithContext.wp_proofLit r R K ctx) $$ [$Hpre]
   iexact HΦ
 
 /-- `ClientGet_spec` from the axiom on the body the `Assumptions` pin the method to. -/

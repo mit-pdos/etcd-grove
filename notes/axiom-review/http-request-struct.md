@@ -1,8 +1,8 @@
 # The HTTP client request as its struct (axiom review, 2026-12-28)
 
 **Changed definitions** (`Proof/net/http/Boundary.lean`): `reqRestRaw`, `reqCtx` and `reqStream`, opaque facts of a request's
-location until now, are definitions over the `http.Request` struct. **Axiom retired:** `http.WithContext_implOk`, now a
-theorem over Go's body. **Axioms whose meaning changes:** `http.NewRequest_implOk` claims more;
+location until now, are definitions over the `http.Request` struct. **Axiom retired:** `http.WithContext_implOk`, now the
+theorem `http.Request.WithContext.wp_proof` over Go's body. **Axioms whose meaning changes:** `http.NewRequest_implOk` claims more;
 `transport.NewTimeoutTransport.implOk` and `leasehttp.ClientDo.implOk` ask more of the request they are given (the first also gives the
 request back). `http.ClientGet_implOk` and `leasehttp.ClientDo.implOk` also claim more: they take the round tripper's triple as a premise,
 so the request Go hands it must meet the new definition (attack 8). Their texts are unchanged but for the record `httpPredsLit`; every other
