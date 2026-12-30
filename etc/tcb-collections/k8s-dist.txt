@@ -40,7 +40,7 @@ axiom Perennial.runtime.init_6_implOk 7419784596393097265
 axiom Perennial.runtime.init_7_implOk 14927420686281418481
 axiom Perennial.runtime.init_8_implOk 11835041363635384168
 axiom apimeta.GetItemsPtr.implOk 3596603519440872661
-axiom auth.authStore.AuthInfoFromTLS.implOk 13091491785417684088
+axiom auth.authStore.AuthInfoFromTLS.implOk 4034811326309541904
 axiom auth.tokenSimple.genTokenPrefix.implOk 13785360651275242253
 axiom bcrypt.CompareHashAndPassword.implOk 1290256866603610096
 axiom bcrypt.GenerateFromPassword.implOk 5432595893155064016
@@ -118,7 +118,7 @@ axiom reflect.rtype.String.implOk 8719541242982391520
 axiom semver.NewVersion.implOk 2158197406869011024
 axiom snap.Snapshotter.ReleaseSnapDBs.implOk 8257600475987099287
 axiom snap.Snapshotter.SaveDBFrom.implOk 10278878446989077580
-axiom storagefeature.defaultFeatureSupportChecker.CheckClient.implOk 7840588451336547636
+axiom storagefeature.defaultFeatureSupportChecker.CheckClient.implOk 10868441943888065708
 axiom traceutil.Tracer.Start.implOk 11191671843057153175
 axiom tracing.Span.AddEvent.implOk 5335967823829226015
 axiom tracing.Span.End.implOk 8298176701941336550
@@ -126,7 +126,7 @@ axiom tracing.Start.implOk 9384687473910671770
 axiom transport.NewTimeoutTransport.implOk 15491106800064934674
 axiom transportErrEtcdTree_okP 4203642898426703400
 axiom v3rpc.codec_proto 131079199783827209
-axiom v3rpc.logUnaryRequestStats.implOk 6542080592673026654
+axiom v3rpc.logUnaryRequestStats.implOk 10547451557394078464
 axiom zap.Stack.implOk 2905345365510728914
 opaque Perennial.compress.gzip.Reader.Close.impl
 opaque Perennial.compress.gzip.Reader.Reset.impl
