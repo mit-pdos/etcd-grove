@@ -1,0 +1,21 @@
+land03-logstats closures: merge b3dea28af86 vs lean 9afbd0f1dea.
+Before: /shared/tmp/land03/klogerr/roots-<thm>.md (made on the klogerr merge; lean 9afbd0f1dea = that + the perf branch, proof-only, + baselines).
+After:  /shared/tmp/land03/logstats/roots-<thm>.md (etc/tcb-report.py --reuse --roots '(^|\.)<thm>$'). Compared with /shared/tmp/land03/httpreq/cmp.py.
+Hand-written definitions: /shared/tmp/land03/strval/defs2.py logstats-before-tcbfull.json .lake/tcb.json (diff: git diff -U0 9afbd0f1dea HEAD).
+
+statement (root)                                  axioms     opaques    sorries  axioms -/+                          opaques -/+
+etcd_robust (etcd_safe)                           98 -> 97   145 -> 144  0        - v3rpc.logUnaryRequestStats.implOk  - ...v3rpc.logUnaryRequestStats.impl
+etcd_robust_nocrash (etcd_safe_nocrash)           98 -> 97   145 -> 144  0        same                                 same
+k8s_robust (k8s_robust)                           116 -> 115 176 -> 175  0        same                                 same
+k8s_robust_nocrash (k8s_safe_nocrash)             116 -> 115 176 -> 175  0        same                                 same
+k8s_robust_single_process                         117 -> 116 172 -> 171  0        same                                 same
+etcd_wal_safe                                     15 -> 15   37 -> 37    0        none                                 none
+Nothing added to any of the six.
+
+Statement definitions (defs2.py): entered 0, left 0 for all six (etcd_safe 337, etcd_safe_nocrash 337, k8s_robust 344,
+k8s_safe_nocrash 342, k8s_robust_single_process 320, etcd_wal_safe 113 definitions, all hand-written as the script counts).
+"Changed": the same 8 in each, Spec.hash.crc32.Model's castagnoliPoly, crc32c, crcBit, crcBits, crcTableEntry, crcTableOf,
+crcUpdByte, crcUpdate. This is an artifact, not a change: Spec/hash/crc32/Model.lean is not in the diff. Before the merge these
+constants had deep-fingerprint ("dh") hashes only because the deleted axiom v3rpc.logUnaryRequestStats.implOk's fingerprint reached
+them (it is the only top-level axiom reaching crcBit in the before-graph; 32 constants). After the merge no axiom reaches them, so
+tcb.json records no hash and defs2.py compares a hash with none.

@@ -1,0 +1,45 @@
+== Perennial.EtcdGrove.auth.authStore.AuthInfoFromTLS.implOk: changed 5, now reached 5, no longer reached 0
+  changed: Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.DeleteRangeRequest.TypeAssumptions, Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.DeleteRangeResponse.TypeAssumptions, Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.RangeResponse.TypeAssumptions, Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.TxnResponse.TypeAssumptions, Perennial.google_golang_org.grpc.peer.Assumptions
+  gone: 
+  now reached, by prefix: Perennial.go_etcd_io.etcd.api.v3 4, Perennial.google_golang_org.grpc.peer.FromContext 1
+  now reached (full): Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.DeleteRangeRequest.String.impl Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.DeleteRangeResponse.GetDeleted.impl Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.RangeResponse.GetCount.impl Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.TxnResponse.GetSucceeded.impl Perennial.google_golang_org.grpc.peer.FromContext.impl
+== Perennial.EtcdGrove.grpc.ClientConn.Invoke.wp_proof: changed 1, now reached 1, no longer reached 0
+  changed: Perennial.google_golang_org.grpc.peer.Assumptions
+  gone: 
+  now reached, by prefix: Perennial.google_golang_org.grpc.peer.FromContext 1
+  now reached (full): Perennial.google_golang_org.grpc.peer.FromContext.impl
+== Perennial.EtcdGrove.grpc.ClientConn.NewStream.wp_proof: changed 1, now reached 1, no longer reached 0
+  changed: Perennial.google_golang_org.grpc.peer.Assumptions
+  gone: 
+  now reached, by prefix: Perennial.google_golang_org.grpc.peer.FromContext 1
+  now reached (full): Perennial.google_golang_org.grpc.peer.FromContext.impl
+== Perennial.EtcdGrove.grpc.Server.Serve.wp_proof: changed 1, now reached 1, no longer reached 0
+  changed: Perennial.google_golang_org.grpc.peer.Assumptions
+  gone: 
+  now reached, by prefix: Perennial.google_golang_org.grpc.peer.FromContext 1
+  now reached (full): Perennial.google_golang_org.grpc.peer.FromContext.impl
+== Perennial.EtcdGrove.grpc_prometheus.NewServerMetrics.implOk: changed 1, now reached 1, no longer reached 0
+  changed: Perennial.google_golang_org.grpc.peer.Assumptions
+  gone: 
+  now reached, by prefix: Perennial.google_golang_org.grpc.peer.FromContext 1
+  now reached (full): Perennial.google_golang_org.grpc.peer.FromContext.impl
+== Perennial.EtcdGrove.grpc_prometheus.ServerMetrics.InitializeMetrics.implOk: changed 1, now reached 1, no longer reached 0
+  changed: Perennial.google_golang_org.grpc.peer.Assumptions
+  gone: 
+  now reached, by prefix: Perennial.google_golang_org.grpc.peer.FromContext 1
+  now reached (full): Perennial.google_golang_org.grpc.peer.FromContext.impl
+== Perennial.EtcdGrove.grpc_prometheus.ServerMetrics.StreamServerInterceptor.implOk: changed 1, now reached 1, no longer reached 0
+  changed: Perennial.google_golang_org.grpc.peer.Assumptions
+  gone: 
+  now reached, by prefix: Perennial.google_golang_org.grpc.peer.FromContext 1
+  now reached (full): Perennial.google_golang_org.grpc.peer.FromContext.impl
+== Perennial.EtcdGrove.grpc_prometheus.ServerMetrics.UnaryServerInterceptor.implOk: changed 1, now reached 1, no longer reached 0
+  changed: Perennial.google_golang_org.grpc.peer.Assumptions
+  gone: 
+  now reached, by prefix: Perennial.google_golang_org.grpc.peer.FromContext 1
+  now reached (full): Perennial.google_golang_org.grpc.peer.FromContext.impl
+== Perennial.EtcdGrove.storagefeature.defaultFeatureSupportChecker.CheckClient.implOk: changed 5, now reached 5, no longer reached 0
+  changed: Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.DeleteRangeRequest.TypeAssumptions, Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.DeleteRangeResponse.TypeAssumptions, Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.RangeResponse.TypeAssumptions, Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.TxnResponse.TypeAssumptions, Perennial.google_golang_org.grpc.peer.Assumptions
+  gone: 
+  now reached, by prefix: Perennial.go_etcd_io.etcd.api.v3 4, Perennial.google_golang_org.grpc.peer.FromContext 1
+  now reached (full): Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.DeleteRangeRequest.String.impl Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.DeleteRangeResponse.GetDeleted.impl Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.RangeResponse.GetCount.impl Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.TxnResponse.GetSucceeded.impl Perennial.google_golang_org.grpc.peer.FromContext.impl
