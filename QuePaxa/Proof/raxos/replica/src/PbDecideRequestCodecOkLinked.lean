@@ -90,11 +90,19 @@ theorem pbQpDecReqC_marshalFailOk_linked : PbMarshalFailOk (pbQpDecReqC (GF := G
   pbQpDecReqC_marshalFailOk QpxDecideRequest.wp_PbModelSize QpxDecideRequest.wp_PbModelAppendFail
     QpxDecideRequest.PbModelIsInit.wp_proof
 
+/-- **`raxos.replica.src.DecideRequest`'s generated marshal writes the content's encoding at every size** (`PbExactOk`), over
+its methods' linked proofs. -/
+theorem pbQpDecReqC_exactOk_linked : PbExactOk (pbQpDecReqC (GF := GF)) pbQpDecReqO
+    (fun c => (pbQpDecReqC (GF := GF)).data.marshals ((pbQpDecReqC (GF := GF)).data.modelOf c)) :=
+  pbQpDecReqC_exactOk QpxDecideRequest.wp_PbModelSize QpxDecideRequest.wp_PbModelSizeOwned QpxDecideRequest.wp_PbModelAppend
+    QpxDecideRequest.wp_PbModelAppendFail
+
 end linked
 
 -- the axioms of the checks: Lean's only
 #print axioms pbQpDecReqC_codecOk_linked
 #print axioms pbQpDecReqC_ownedOk_linked
+#print axioms pbQpDecReqC_exactOk_linked
 #print axioms pbQpDecReqC_marshalFailOk_linked
 
 end EtcdGrove

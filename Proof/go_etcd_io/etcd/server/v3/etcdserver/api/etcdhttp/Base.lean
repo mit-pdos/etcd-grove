@@ -54,7 +54,7 @@ abbrev etcdhttpInit : IProp GF :=
     (∃ gv : Loc, globalAddr healthCheckGauge ↦□ gv ∗
       ⌜EtcdGrove.prometheus.gaugeVecOk (GF := GF) gv [go!"type", go!"name"]⌝) ∗
     (∃ cv : Loc, globalAddr healthCheckCounter ↦□ cv ∗
-      ⌜EtcdGrove.prometheus.vecLabels cv [go!"type", go!"name", go!"status"]⌝))
+      ⌜EtcdGrove.prometheus.vecLabels .counter cv [go!"type", go!"name", go!"status"]⌝))
 
 instance isPkgInit_inst :
     IsPkgInit (IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp :=

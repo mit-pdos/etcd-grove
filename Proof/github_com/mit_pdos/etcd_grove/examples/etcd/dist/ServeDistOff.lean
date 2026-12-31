@@ -88,11 +88,11 @@ theorem Serve_dist.wp_proofOffNP
     · iexists etcdSvcW (GF := GF) Γ wl mid
       iapply grpcServeTok_at
       iunfold grpcServeTokAt
-      iexists c, svcs
+      iexists c, svcs, false
       isplitl [Hnew]; · iexact Hnew
       isplitl [Hlis]; · iexact Hlis
       isplitr; · ipureintro; exact Hnd
-      isplitr; · ileft; ipureintro; exact Hfit
+      isplitr; · ipureintro; exact Or.inl Hfit
       isplitr
       · iexists inferInstance, π, σ
         iexact Hga
@@ -174,11 +174,11 @@ theorem Serve_dist.wp_proofOffNone
     · iexists etcdSvcW (GF := GF) Γ none mid
       iapply grpcServeTok_at
       iunfold grpcServeTokAt
-      iexists c, svcs
+      iexists c, svcs, false
       isplitl [Hnew]; · iexact Hnew
       isplitl [Hlis]; · iexact Hlis
       isplitr; · ipureintro; exact Hnd
-      isplitr; · ileft; ipureintro; exact Hfit
+      isplitr; · ipureintro; exact Or.inl Hfit
       isplitr
       · iexists inferInstance, π, σ
         iexact Hga

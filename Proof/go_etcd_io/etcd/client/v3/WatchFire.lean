@@ -330,11 +330,11 @@ theorem fireCap_of_member (V : client.WEnv GF) : client.srvKVFacts V ⊢ client.
 
 /-- A registration at every address of a list holds of a weaker specification at each (`isGrpcStreamMd_mono`). -/
 theorem isGrpcStreamsMd_spec_mono (name : GoString) (Up : GoString → Nat → v3rpc.WatchReqM → IProp GF)
-    (Spec Spec' : GoString → GrpcMd → StreamSpec (GF := GF) v3rpc.pbWatchResponse) (Pa : GoString → Prop) :
+    (Spec Spec' : GoString → GrpcMd → StreamSpec (GF := GF) v3rpc.pbWatchResponseU) (Pa : GoString → Prop) :
     ∀ l : List GoString, (∀ a ∈ l, Pa a) →
     (□ ∀ a : GoString, ⌜Pa a⌝ -∗ ∀ md γ Dn, Spec a md γ Dn -∗ Spec' a md γ Dn) ∗
-      isGrpcStreamsMd (Req := v3rpc.pbWatchRequest) (Rep := v3rpc.pbWatchResponse) l name Up Spec ⊢
-      isGrpcStreamsMd (Req := v3rpc.pbWatchRequest) (Rep := v3rpc.pbWatchResponse) l name Up Spec'
+      isGrpcStreamsMd (Req := v3rpc.pbWatchRequestU) (Rep := v3rpc.pbWatchResponseU) l name Up Spec ⊢
+      isGrpcStreamsMd (Req := v3rpc.pbWatchRequestU) (Rep := v3rpc.pbWatchResponseU) l name Up Spec'
   | [], _ => by
     iintro -
     simp only [isGrpcStreamsMd]
@@ -342,7 +342,7 @@ theorem isGrpcStreamsMd_spec_mono (name : GoString) (Up : GoString → Nat → v
   | [a], h => by
     iintro ⟨#Hw, #H⟩
     simp only [isGrpcStreamsMd] at *
-    iapply (isGrpcStreamMd_mono (Req := v3rpc.pbWatchRequest) (Rep := v3rpc.pbWatchResponse) a _
+    iapply (isGrpcStreamMd_mono (Req := v3rpc.pbWatchRequestU) (Rep := v3rpc.pbWatchResponseU) a _
       (Up a) (Up a) (Spec a) (Spec' a))
     isplitr
     · iintro !> %i %m HU; imodintro; iexact HU
@@ -354,7 +354,7 @@ theorem isGrpcStreamsMd_spec_mono (name : GoString) (Up : GoString → Nat → v
     simp only [isGrpcStreamsMd] at *
     icases H with ⟨#H1, #H2⟩
     isplitl []
-    · iapply (isGrpcStreamMd_mono (Req := v3rpc.pbWatchRequest) (Rep := v3rpc.pbWatchResponse) a _
+    · iapply (isGrpcStreamMd_mono (Req := v3rpc.pbWatchRequestU) (Rep := v3rpc.pbWatchResponseU) a _
         (Up a) (Up a) (Spec a) (Spec' a))
       isplitr
       · iintro !> %i %m HU; imodintro; iexact HU

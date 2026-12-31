@@ -42,10 +42,6 @@ variable [raxos.replica.src.Assumptions] [raxos.proto.client.Assumptions]
 
 set_option goose.wp.extras true
 
-theorem rrIn_of_rrOk (rr : RR) (h : rrOk rr) : rrIn rr :=
-  ⟨h.1, fun p hp => ⟨(h.2.1 p hp).1, (h.2.1 p hp).2.1, (h.2.1 p hp).2.2.1⟩,
-    fun p hp => ⟨(h.2.2 p hp).1, (h.2.2 p hp).2.1, (h.2.2 p hp).2.2.1⟩⟩
-
 /-- **`GRPCConnection.ESP` meets `/Consensus/ESP`'s spec at recorder `k`** (any resource `S`). -/
 theorem esp_handlerOkG (γ : QNames) (k : Nat) (gc re : Loc) (S : IProp GF) :
     isPkgInit (PROP := IProp GF) pkg_id.raxos.replica.src ∗
@@ -113,7 +109,7 @@ theorem fetch_handlerOkG (γ : QNames) (k : Nat) (gc re : Loc) (S : IProp GF) :
   iintro %resp %err ⟨%Herr, %x, %qs, %bs, Hx, %Hlit, #Hqs, #Hbs, %Hfit, %Hbl, #Hregs⟩
   subst Herr
   ihave %Hsz := fetchReply_wire γ bs (by omega) $$ Hregs
-  imod pbDecideResponseT_send_intro resp x qs bs Hlit Hsz $$ [$Hpkg $Hx $Hqs $Hbs] with #Hsend
+  imod pbDecideResponseT_send_intro resp x qs bs Hlit Hsz (fun b hb => (Hfit b hb).1) $$ [$Hpkg $Hx $Hqs $Hbs] with #Hsend
   imodintro
   iapply HΨ
   iframe HS
@@ -165,45 +161,27 @@ theorem inform_handlerOkG (γ : QNames) (k : Nat) (gc re : Loc) (S : IProp GF) :
   · iapply (srvOutOk_other (pbEmptyT (GF := GF)).toProtoMsg.ty (by not_logged raxos.replica.src.Empty.ty) _ _)
     iapply go_etcd_io.etcd.cache.v3.srvErrOk_nil
 
-/-- **Every reply `Consensus`' table lets a handler send fits** (`grpcRepliesBounded`, what `Serve`'s
-token asks: plan §8 F8): the registered reply models' `send` carry the size (the interface laws
-`pbRecorderResponseT_send_wire`, `pbDecideResponseT_send_wire`; `Empty` encodes to nothing). -/
-theorem consensusSvc_repliesBounded (γ : QNames) (r : Int) :
-    ⊢ grpcRepliesBounded (consensusSvc (G := hG.goose_globalGS) γ r) := by
-  unfold grpcRepliesBounded
-  iintro !> %name %ent %he
-  by_cases h1 : name = espName
-  · subst h1; rw [consensusSvc_esp] at he; cases he
-    iintro %Rep %hRt
-    obtain ⟨hR, hty⟩ := hRt
-    rw [hty] at hR
-    obtain rfl : Rep = pbRecorderResponseT (GF := GF) :=
-      (Option.some.inj ((pbRecorderResponseT_repReg (GF := GF)).symm.trans hR)).symm
-    iintro !> %l %m Hs
-    ihave %h := pbRecorderResponseT_send_wire l m $$ Hs
-    ipureintro; simpa [pbRecorderResponseT, grpcMsgMax] using h
-  by_cases h2 : name = fetchName
-  · subst h2; rw [consensusSvc_fetch] at he; cases he
-    iintro %Rep %hRt
-    obtain ⟨hR, hty⟩ := hRt
-    rw [hty] at hR
-    obtain rfl : Rep = pbDecideResponseT (GF := GF) :=
-      (Option.some.inj ((pbDecideResponseT_repReg (GF := GF)).symm.trans hR)).symm
-    iintro !> %l %m Hs
-    ihave %h := pbDecideResponseT_send_wire l m $$ Hs
-    ipureintro; simpa [pbDecideResponseT, grpcMsgMax] using h
-  by_cases h3 : name = informName
-  · subst h3; rw [consensusSvc_inform] at he; cases he
-    iintro %Rep %hRt
-    obtain ⟨hR, hty⟩ := hRt
-    rw [hty] at hR
-    obtain rfl : Rep = pbEmptyT (GF := GF) :=
-      (Option.some.inj ((pbEmptyT_repReg (GF := GF)).symm.trans hR)).symm
-    iintro !> %l %m -
-    ipureintro; simp [pbEmptyT, encEmpty, grpcMsgMax]
-  exfalso
-  unfold consensusSvc at he
-  simp [h1, h2, h3] at he
+/-! ### Every reply the handlers send fits (`SendBounded`, what `Serve`'s token asks: plan §8 F8)
+
+The reply models' `send` carry the size (the interface laws `pbRecorderResponseT_send_wire`,
+`pbDecideResponseT_send_wire`; `Empty` encodes to nothing). -/
+
+theorem pbRecorderResponseT_bounded : (pbRecorderResponseT (GF := GF)).SendBounded := by
+  intro l m
+  iintro Hs
+  ihave %h := pbRecorderResponseT_send_wire l m $$ Hs
+  ipureintro; simpa [pbRecorderResponseT, grpcMsgMax] using h
+
+theorem pbDecideResponseT_bounded : (pbDecideResponseT (GF := GF)).SendBounded := by
+  intro l m
+  iintro Hs
+  ihave %h := pbDecideResponseT_send_wire l m $$ Hs
+  ipureintro; simpa [pbDecideResponseT, grpcMsgMax] using h
+
+theorem pbEmptyT_bounded : (pbEmptyT (GF := GF)).SendBounded := by
+  intro l m
+  iintro -
+  ipureintro; simp [pbEmptyT, encEmpty, grpcMsgMax]
 
 /-- `*GRPCConnection` implements `ConsensusServer` (a method-set fact). -/
 theorem conn_isConsensusServer :

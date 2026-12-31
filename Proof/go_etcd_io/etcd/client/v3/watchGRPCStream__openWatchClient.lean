@@ -9,6 +9,7 @@ public import Spec.go_etcd_io.etcd.client.v3.watchGRPCStream__backoffIfUnavailab
 public import Spec.go_etcd_io.etcd.client.v3.isHaltErr
 public import Spec.go_etcd_io.etcd.api.v3.v3rpc.rpctypes.Error
 public import Spec.go_etcd_io.etcd.api.v3.etcdserverpb.watchClient__Watch
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.WatchStreamU
 
 @[expose] public section
 
@@ -72,8 +73,8 @@ theorem watchGRPCStream.openWatchClient.wp_proof
           (Dn : GoString → GrpcMd → Nat → v3rpc.WatchRespM → IProp GF)
           (cd' : context.ContextDesc (IProp GF)),
           v3rpc.cliWatchStreamIs ws γs (watchUpW V) (watchMdW V om) Dn cd' ∗
-          cliSendTok (Req := v3rpc.pbWatchRequest) γs [] ∗
-          cliRecvTok (Rep := v3rpc.pbWatchResponse) γs [] ∗
+          cliSendTok (Req := v3rpc.pbWatchRequestU) γs [] ∗
+          cliRecvTok (Rep := v3rpc.pbWatchResponseU) γs [] ∗
           □ (∀ a md, watchMdW V om a md -∗
             watchSpecW V a md γs (Dn a md))) ∨
         (⌜ws = GoInterface.nil ∧ err ≠ GoInterface.nil⌝ ∗ closeErrOk err))) -∗ Φ (PairV #ws #err)) ∗

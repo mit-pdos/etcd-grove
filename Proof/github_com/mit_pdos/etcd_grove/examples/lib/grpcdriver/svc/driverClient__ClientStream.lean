@@ -43,7 +43,8 @@ theorem driverClient.ClientStream.wp_proof
     (wp_Send : grpc.GenericClientStream.Send.spec (GF := GF) (hG := hG))
     (wp_Recv : grpc.GenericClientStream.Recv.spec (GF := GF) (hG := hG))
     (wp_CloseSend : grpc.GenericClientStream.CloseSend.spec (GF := GF) (hG := hG))
-    (wp_Context : grpc.GenericClientStream.Context.spec (GF := GF) (hG := hG)) :
+    (wp_Context : grpc.GenericClientStream.Context.spec (GF := GF) (hG := hG))
+    (hsok : pbStringValueStreamOk (GF := GF)) :
     driverClient.ClientStream.spec (GF := GF) (hG := hG) := by
   intro dc conn addrs d Up Spec ctx cd om
   wp_start as ⟨#Hcc, #Hconn, #Hopts, %hnone, #Hstr, #Hctx, #Hom⟩
@@ -101,8 +102,8 @@ theorem driverClient.ClientStream.wp_proof
     ileft
     iexact Hsm
   have hNS := grpc.ClientConn.NewStreamNoIc_of wp_NewStream conn addrs [] anyRes d
-    go!"/grpcdriver.Driver/ClientStream" strmTT strmTT strmTT_reqReg
-    strmTT_repReg Up Spec ctx cd om
+    go!"/grpcdriver.Driver/ClientStream" strmTT strmTT hsok.1
+    hsok.2 Up Spec ctx cd om
   iapply (hNS _ copts ([sm] ++ []) iprop(True))
   · isplitr
     · iframe #

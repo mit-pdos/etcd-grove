@@ -57,20 +57,21 @@ type Sizes struct {
 	STMRounds          int // and rounds per loop
 	LeasingLoops       int // the leasing workload's concurrent loops
 	LeasingRounds      int // and rounds per loop
+	DowngradeRounds    int // the downgrade workload's rounds
 }
 
 // ShortSizes and FullSizes are the short mode's and the full test's.
 var (
 	ShortSizes = Sizes{KVClients: 3, KVOps: 25, Writers: 3, WriterOps: 15, CacheOps: 15, DurablePuts: 40,
 		MaintLoops: 2, MaintRounds: 30, MoveLoops: 1, MoveRounds: 20, HealthLoops: 2, HealthRounds: 60, STMLoops: 3, STMRounds: 20,
-		LeasingLoops: 3, LeasingRounds: 20}
+		LeasingLoops: 3, LeasingRounds: 20, DowngradeRounds: 20}
 	// 50 operations per client for kv and cache (200 and 100 until 2026-12-23): their linearizability
 	// checks grow fast with the calls a fault leaves without an outcome. At the old sizes about half of
 	// the fault rounds ran out of time or memory in porcupine; at 50, all 8 kv rounds and 7 of 8 cache
 	// rounds finished, the slowest in 4 s (#102 item 10).
 	FullSizes = Sizes{KVClients: 4, KVOps: 50, Writers: 4, WriterOps: 200, CacheOps: 50, DurablePuts: 256,
 		MaintLoops: 3, MaintRounds: 200, MoveLoops: 2, MoveRounds: 100, HealthLoops: 3, HealthRounds: 400, STMLoops: 4, STMRounds: 200,
-		LeasingLoops: 4, LeasingRounds: 40}
+		LeasingLoops: 4, LeasingRounds: 40, DowngradeRounds: 100}
 )
 
 // pick is a random element of xs.
@@ -80,7 +81,7 @@ func pick[T any](xs ...T) T { return xs[rand.IntN(len(xs))] }
 // watch or cache), a locks or recipes workload, or some of compact, putget, durable, naming, mirror, stm and kube, each perhaps with leaseRead; or auth,
 // authLease or authAdmin alone; or quota, perhaps with leaseRead; or any nonempty subset of leaseRead, leaseCatchup and leaseExpiry; or leasing, perhaps
 // with leaseRead.
-// Any mix except auth, authLease or authAdmin may also run maint, moveLeader and health.
+// Any mix except auth, authLease or authAdmin may also run maint, moveLeader, health and downgrade.
 func RandomWorkloads(sz Sizes) []Workload {
 	var ws []Workload
 	switch rand.IntN(14) {
@@ -148,7 +149,7 @@ func RandomWorkloads(sz Sizes) []Workload {
 	return withMaint(ws, sz)
 }
 
-// withMaint is ws, perhaps with the maint, the moveLeader and the health workload (of the sizes sz) added:
+// withMaint is ws, perhaps with the maint, the moveLeader, the health and the downgrade workload (of the sizes sz) added:
 // they write no key, so they run beside every workload but the ones that run alone.
 func withMaint(ws []Workload, sz Sizes) []Workload {
 	if rand.IntN(2) == 0 {
@@ -159,6 +160,9 @@ func withMaint(ws []Workload, sz Sizes) []Workload {
 	}
 	if rand.IntN(2) == 0 {
 		ws = append(ws, Workload{Kind: deployment.Health, Clients: sz.HealthLoops, Ops: sz.HealthRounds})
+	}
+	if rand.IntN(2) == 0 {
+		ws = append(ws, Workload{Kind: deployment.Downgrade, Ops: sz.DowngradeRounds})
 	}
 	return ws
 }

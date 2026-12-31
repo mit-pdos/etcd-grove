@@ -29,7 +29,6 @@ opaque Perennial.net.http.Error.impl
 opaque Perennial.net.http.NewRequest.impl
 opaque Perennial.net.http.NewServeMux.impl
 opaque Perennial.net.http.Request.Context.impl
-opaque Perennial.net.http.Request.WithContext.impl
 opaque Perennial.net.http.ServeMux.Handle.impl
 opaque Perennial.net.http.ServeMux.HandleFunc.impl
 opaque Perennial.net.http.ServeMux.ServeHTTP.impl

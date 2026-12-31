@@ -60,6 +60,9 @@ class RaftCluster.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext]
   ptr_IsIDRemoved_unfold : MethodUnfold (go.GoType.PointerType RaftCluster.ty) go!"IsIDRemoved" RaftCluster.IsIDRemoved.impl
   ptr_IsLocalMemberLearner_unfold : MethodUnfold (go.GoType.PointerType RaftCluster.ty) go!"IsLocalMemberLearner" RaftCluster.IsLocalMemberLearner.impl
   ptr_IsMemberExist_unfold : MethodUnfold (go.GoType.PointerType RaftCluster.ty) go!"IsMemberExist" RaftCluster.IsMemberExist.impl
+  ptr_IsReadyToAddVotingMember_unfold : MethodUnfold (go.GoType.PointerType RaftCluster.ty) go!"IsReadyToAddVotingMember" RaftCluster.IsReadyToAddVotingMember.impl
+  ptr_IsReadyToPromoteMember_unfold : MethodUnfold (go.GoType.PointerType RaftCluster.ty) go!"IsReadyToPromoteMember" RaftCluster.IsReadyToPromoteMember.impl
+  ptr_IsReadyToRemoveVotingMember_unfold : MethodUnfold (go.GoType.PointerType RaftCluster.ty) go!"IsReadyToRemoveVotingMember" RaftCluster.IsReadyToRemoveVotingMember.impl
   ptr_Lock_unfold : MethodUnfold (go.GoType.PointerType RaftCluster.ty) go!"Lock" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Lock"))) (App (Val (GoInstruction (StructFieldRef RaftCluster.ty go!"Mutex"))) (Var "$r"))))
   ptr_Member_unfold : MethodUnfold (go.GoType.PointerType RaftCluster.ty) go!"Member" RaftCluster.Member.impl
@@ -79,9 +82,11 @@ class RaftCluster.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext]
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Unlock"))) (App (Val (GoInstruction (StructFieldRef RaftCluster.ty go!"Mutex"))) (Var "$r"))))
   ptr_UnsafeLoad_unfold : MethodUnfold (go.GoType.PointerType RaftCluster.ty) go!"UnsafeLoad" RaftCluster.UnsafeLoad.impl
   ptr_UpdateAttributes_unfold : MethodUnfold (go.GoType.PointerType RaftCluster.ty) go!"UpdateAttributes" RaftCluster.UpdateAttributes.impl
+  ptr_UpdateRaftAttributes_unfold : MethodUnfold (go.GoType.PointerType RaftCluster.ty) go!"UpdateRaftAttributes" RaftCluster.UpdateRaftAttributes.impl
   ptr_ValidateConfigurationChange_unfold : MethodUnfold (go.GoType.PointerType RaftCluster.ty) go!"ValidateConfigurationChange" RaftCluster.ValidateConfigurationChange.impl
   ptr_Version_unfold : MethodUnfold (go.GoType.PointerType RaftCluster.ty) go!"Version" RaftCluster.Version.impl
   ptr_VotingMemberIDs_unfold : MethodUnfold (go.GoType.PointerType RaftCluster.ty) go!"VotingMemberIDs" RaftCluster.VotingMemberIDs.impl
+  ptr_VotingMembers_unfold : MethodUnfold (go.GoType.PointerType RaftCluster.ty) go!"VotingMembers" RaftCluster.VotingMembers.impl
   ptr_buildMembershipMetric_unfold : MethodUnfold (go.GoType.PointerType RaftCluster.ty) go!"buildMembershipMetric" RaftCluster.buildMembershipMetric.impl
   ptr_genID_unfold : MethodUnfold (go.GoType.PointerType RaftCluster.ty) go!"genID" RaftCluster.genID.impl
   ptr_updateMembershipMetric_unfold : MethodUnfold (go.GoType.PointerType RaftCluster.ty) go!"updateMembershipMetric" RaftCluster.updateMembershipMetric.impl
@@ -118,6 +123,9 @@ attribute [instance] RaftCluster.TypeAssumptions.type_repr
   RaftCluster.TypeAssumptions.ptr_IsIDRemoved_unfold
   RaftCluster.TypeAssumptions.ptr_IsLocalMemberLearner_unfold
   RaftCluster.TypeAssumptions.ptr_IsMemberExist_unfold
+  RaftCluster.TypeAssumptions.ptr_IsReadyToAddVotingMember_unfold
+  RaftCluster.TypeAssumptions.ptr_IsReadyToPromoteMember_unfold
+  RaftCluster.TypeAssumptions.ptr_IsReadyToRemoveVotingMember_unfold
   RaftCluster.TypeAssumptions.ptr_Lock_unfold
   RaftCluster.TypeAssumptions.ptr_Member_unfold
   RaftCluster.TypeAssumptions.ptr_MemberByName_unfold
@@ -135,9 +143,11 @@ attribute [instance] RaftCluster.TypeAssumptions.type_repr
   RaftCluster.TypeAssumptions.ptr_Unlock_unfold
   RaftCluster.TypeAssumptions.ptr_UnsafeLoad_unfold
   RaftCluster.TypeAssumptions.ptr_UpdateAttributes_unfold
+  RaftCluster.TypeAssumptions.ptr_UpdateRaftAttributes_unfold
   RaftCluster.TypeAssumptions.ptr_ValidateConfigurationChange_unfold
   RaftCluster.TypeAssumptions.ptr_Version_unfold
   RaftCluster.TypeAssumptions.ptr_VotingMemberIDs_unfold
+  RaftCluster.TypeAssumptions.ptr_VotingMembers_unfold
   RaftCluster.TypeAssumptions.ptr_buildMembershipMetric_unfold
   RaftCluster.TypeAssumptions.ptr_genID_unfold
   RaftCluster.TypeAssumptions.ptr_updateMembershipMetric_unfold
@@ -215,6 +225,7 @@ class Member.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoS
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType Member.ty) [(go!"Clone", (some (go.signature.Signature [] false [(go.GoType.PointerType Member.ty)]))), (go!"IsStarted", (some (go.signature.Signature [] false [go.bool]))), (go!"JSONModelMarshal", (some (go.signature.Signature [go.any] false [(go.GoType.SliceType go.byte), go.error]))), (go!"JSONModelMarshalPtr", (some (go.signature.Signature [go.any] false [(go.GoType.SliceType go.byte), go.error]))), (go!"JSONModelScan", (some (go.signature.Signature [(go.GoType.SliceType go.byte), go.bool] false [go.uint64, go.uint64]))), (go!"JSONModelUnmarshal", (some (go.signature.Signature [(go.GoType.SliceType go.byte), go.any] false [go.error])))]
   JSONModelMarshal_unfold : MethodUnfold Member.ty go!"JSONModelMarshal" Member.JSONModelMarshal.impl
   ptr_Clone_unfold : MethodUnfold (go.GoType.PointerType Member.ty) go!"Clone" Member.Clone.impl
+  ptr_IsStarted_unfold : MethodUnfold (go.GoType.PointerType Member.ty) go!"IsStarted" Member.IsStarted.impl
   ptr_JSONModelMarshal_unfold : MethodUnfold (go.GoType.PointerType Member.ty) go!"JSONModelMarshal" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve Member.ty go!"JSONModelMarshal"))) (App (Val (GoInstruction (GoLoad Member.ty))) (Var "$r"))))
   ptr_JSONModelMarshalPtr_unfold : MethodUnfold (go.GoType.PointerType Member.ty) go!"JSONModelMarshalPtr" Member.JSONModelMarshalPtr.impl
@@ -233,6 +244,7 @@ attribute [instance] Member.TypeAssumptions.type_repr
   Member.TypeAssumptions.ptr_method_set
   Member.TypeAssumptions.JSONModelMarshal_unfold
   Member.TypeAssumptions.ptr_Clone_unfold
+  Member.TypeAssumptions.ptr_IsStarted_unfold
   Member.TypeAssumptions.ptr_JSONModelMarshal_unfold
   Member.TypeAssumptions.ptr_JSONModelMarshalPtr_unfold
   Member.TypeAssumptions.ptr_JSONModelScan_unfold
@@ -250,6 +262,8 @@ class ConfigChangeContext.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocal
   JSONModelMarshal_unfold : MethodUnfold ConfigChangeContext.ty go!"JSONModelMarshal" ConfigChangeContext.JSONModelMarshal.impl
   ptr_Clone_unfold : MethodUnfold (go.GoType.PointerType ConfigChangeContext.ty) go!"Clone" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Member.ty) go!"Clone"))) (App (Val (GoInstruction (StructFieldRef ConfigChangeContext.ty go!"Member"))) (Var "$r"))))
+  ptr_IsStarted_unfold : MethodUnfold (go.GoType.PointerType ConfigChangeContext.ty) go!"IsStarted" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Member.ty) go!"IsStarted"))) (App (Val (GoInstruction (StructFieldRef ConfigChangeContext.ty go!"Member"))) (Var "$r"))))
   ptr_JSONModelMarshal_unfold : MethodUnfold (go.GoType.PointerType ConfigChangeContext.ty) go!"JSONModelMarshal" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve ConfigChangeContext.ty go!"JSONModelMarshal"))) (App (Val (GoInstruction (GoLoad ConfigChangeContext.ty))) (Var "$r"))))
   ptr_JSONModelMarshalPtr_unfold : MethodUnfold (go.GoType.PointerType ConfigChangeContext.ty) go!"JSONModelMarshalPtr" ConfigChangeContext.JSONModelMarshalPtr.impl
@@ -266,6 +280,7 @@ attribute [instance] ConfigChangeContext.TypeAssumptions.type_repr
   ConfigChangeContext.TypeAssumptions.ptr_method_set
   ConfigChangeContext.TypeAssumptions.JSONModelMarshal_unfold
   ConfigChangeContext.TypeAssumptions.ptr_Clone_unfold
+  ConfigChangeContext.TypeAssumptions.ptr_IsStarted_unfold
   ConfigChangeContext.TypeAssumptions.ptr_JSONModelMarshal_unfold
   ConfigChangeContext.TypeAssumptions.ptr_JSONModelMarshalPtr_unfold
   ConfigChangeContext.TypeAssumptions.ptr_JSONModelScan_unfold

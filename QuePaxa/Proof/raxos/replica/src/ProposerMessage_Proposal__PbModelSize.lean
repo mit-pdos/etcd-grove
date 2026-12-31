@@ -53,7 +53,7 @@ theorem qpPmPropFresh_split (l : Loc) (c : QpPmPropC) (ss : GoSlice) (ps : List 
     (fr : Bool) :
     (l.[raxos.replica.src.ProposerMessage_Proposal, go!"ClientBatches"] ↦□ ss : IProp GF) -∗ ss ↦*□ ps -∗
       (if fr then qpPmPropFresh l c else True) -∗
-      (if fr then pbFresh raxos.replica.src.ProposerMessage_Proposal l c.uf (qpPmPropSize c) else True) ∗
+      (if fr then guardF (qpPmPropSize c) (pbFresh raxos.replica.src.ProposerMessage_Proposal l c.uf (qpPmPropSize c)) else True) ∗
       (if fr then qpPmPropSubFresh ps c else True) := by
   cases fr
   · simp only [Bool.false_eq_true, ↓reduceIte]
@@ -70,20 +70,20 @@ theorem qpPmPropFresh_split (l : Loc) (c : QpPmPropC) (ss : GoSlice) (ps : List 
 
 theorem qpPmPropSubFresh_kv (ps : List Loc) (c : QpPmPropC) (j : Nat) (p : Loc) (k : QpPmBatchC)
     (hp : ps[j]? = some p) (hk : c.batches[j]? = some k) (fr : Bool) :
-    (if fr then qpPmPropSubFresh (GF := GF) ps c else True) ⊢ (if fr then qpPmBatchFresh p k else True) := by
+    (if fr then qpPmPropSubFresh (GF := GF) ps c else True) ⊢ (if fr then guardF (qpPmBatchSize k) (qpPmBatchFresh p k) else True) := by
   cases fr
   · simp only [Bool.false_eq_true, ↓reduceIte]; iintro -; itrivial
   · simp only [↓reduceIte]; unfold qpPmPropSubFresh
     iintro #H
-    iapply (BigSepL2.bigSepL2_lookup (Φ := fun _ a b => qpPmBatchFresh (GF := GF) a b) hp hk)
+    iapply (BigSepL2.bigSepL2_lookup (Φ := fun _ a b => guardF (qpPmBatchSize b) (qpPmBatchFresh (GF := GF) a b)) hp hk)
     iexact H
 
 /-- The collected witnesses, one element more. -/
 theorem qpPmBatchFresh_acc_step (ps : List Loc) (ks : List QpPmBatchC) (j : Nat) (p : Loc) (k : QpPmBatchC) (P : Prop)
-    (hp : ps[j]? = some p) (hk : ks[j]? = some k) (hP : P → qpPmBatchSize k < 2 ^ 63) :
-    (⌜P⌝ -∗ [∗list] q;e ∈ ps.take j;ks.take j, qpPmBatchFresh (GF := GF) q e) -∗
-      (⌜P⌝ -∗ qpPmBatchFresh p k) -∗
-      (⌜P⌝ -∗ [∗list] q;e ∈ ps.take (j + 1);ks.take (j + 1), qpPmBatchFresh q e) := by
+    (hp : ps[j]? = some p) (hk : ks[j]? = some k) :
+    (⌜P⌝ -∗ [∗list] q;e ∈ ps.take j;ks.take j, guardF (qpPmBatchSize e) (qpPmBatchFresh (GF := GF) q e)) -∗
+      (⌜P⌝ -∗ guardF (qpPmBatchSize k) (qpPmBatchFresh p k)) -∗
+      (⌜P⌝ -∗ [∗list] q;e ∈ ps.take (j + 1);ks.take (j + 1), guardF (qpPmBatchSize e) (qpPmBatchFresh q e)) := by
   iintro Hacc Hel %h
   ihave A := Hacc $$ %h
   ihave B := Hel $$ %h
@@ -208,7 +208,9 @@ theorem QpxProposerMessage_Proposal.PbModelSize.wp_proof
   iunfold qpPmPropFields at Hf
   icases Hf with ⟨#HF1, #HF2, #HF3, #HF4⟩
   ihave ⟨Hpf, #Hsf⟩ := qpPmPropFresh_split l c ss ps fr $$ HP HS Hfr
-  ihave ⟨%γ, #Hinv, Hset⟩ := pbFresh_opt raxos.replica.src.ProposerMessage_Proposal l c.uf (qpPmPropSize c) fr $$ Hpb Hpf
+  ihave Hpf := guardF_ite fr (qpPmPropSize c) (pbFresh raxos.replica.src.ProposerMessage_Proposal l c.uf (qpPmPropSize c)) $$ Hpf
+  ihave ⟨%γ, #Hinv, Hset⟩ := pbFresh_opt raxos.replica.src.ProposerMessage_Proposal l c.uf (qpPmPropSize c)
+    (fr && decide (qpPmPropSize c < 2 ^ 63)) $$ Hpb Hpf
   iunfold pbMsg at Hpb
   icases Hpb with ⟨-, ⟨%us, #HU, #HUs⟩, -⟩
   iunfold pbCacheInv at Hinv
@@ -223,7 +225,8 @@ theorem QpxProposerMessage_Proposal.PbModelSize.wp_proof
   wp_apply (wp_LoadInt32 _ (DFrac.own 1))
   iinv Hinv with >Hi Hclose
   icases Hi with ⟨%st, %sc, %o, Hst, Hsc, Ho⟩
-  ihave ⟨Ho, %Hfsc⟩ := pbCacheSt_opt raxos.replica.src.ProposerMessage_Proposal l c.uf γ sc o (qpPmPropSize c) fr $$ Ho Hset
+  ihave ⟨Ho, %Hfsc⟩ := pbCacheSt_opt raxos.replica.src.ProposerMessage_Proposal l c.uf γ sc o (qpPmPropSize c)
+    (fr && decide (qpPmPropSize c < 2 ^ 63)) $$ Ho Hset
   iapply fupd_mask_intro (show (∅ : CoPset) ⊆ ⊤ \ ↑pbN from Std.LawfulSet.empty_subset)
   iintro Hclose2
   inext
@@ -240,7 +243,7 @@ theorem QpxProposerMessage_Proposal.PbModelSize.wp_proof
     isplitr
     · ipureintro
       intro hsz
-      obtain ⟨hsc, -⟩ := Hfsc (hcf rfl)
+      obtain ⟨hsc, -⟩ := Hfsc (guardFr (hcf rfl) hsz)
       subst hsc
       unfold cacheStore at Hif ⊢
       split
@@ -250,7 +253,7 @@ theorem QpxProposerMessage_Proposal.PbModelSize.wp_proof
       · rename_i hle
         simp only [hle, ↓reduceIte] at Hif
         word
-    · iintro %h; cases h.1
+    · iintro %h; cases h
   -- the size: the scalars, the strings and the elements, then the unknown fields
   all_goals obtain ⟨rc, hrc⟩ : ∃ rc, rc = c := ⟨c, rfl⟩
   all_goals rcases c with ⟨x, y, z, kl, ks, u⟩
@@ -445,8 +448,8 @@ theorem QpxProposerMessage_Proposal.PbModelSize.wp_proof
   all_goals
     ihave HI : (∃ (j : Nat) (nv : w64) (ev : Loc), "i" ∷ i_ptr ↦ W64 j ∗ "n" ∷ n_ptr ↦ nv ∗
         "e" ∷ e_ptr ↦ ev ∗
-        "Hacc" ∷ (⌜rc.batches = ks ∧ qpPmPropSize rc < 2 ^ 63⌝ -∗
-          [∗list] q;e ∈ ps.take j;ks.take j, qpPmBatchFresh q e) ∗
+        "Hacc" ∷ (⌜rc.batches = ks⌝ -∗
+          [∗list] q;e ∈ ps.take j;ks.take j, guardF (qpPmBatchSize e) (qpPmBatchFresh q e)) ∗
         "%Hj" ∷ ⌜j ≤ ks.length⌝ ∗
         "%Hn" ∷ ⌜qpPmPropSize rc < 2 ^ 63 →
           sint.Z nv = (qpPmPropPre rc + qpPmBatchRepSize (rc.batches.take j) : Nat)⌝ : IProp GF) $$ [i n e]
@@ -468,13 +471,14 @@ theorem QpxProposerMessage_Proposal.PbModelSize.wp_proof
       obtain ⟨p, hp⟩ : ∃ p, ps[j]? = some p := ⟨_, List.getElem?_eq_getElem (by omega)⟩
       obtain ⟨en, hen⟩ : ∃ en, ks[j]? = some en := ⟨_, List.getElem?_eq_getElem hj⟩
       ihave #Hx := BigSepL2.bigSepL2_lookup (Φ := fun _ a b => qpPmBatchRoC (GF := GF) a b) hp hen $$ Hks
-      ihave #Hxf := qpPmPropSubFresh_kv ps _ j p en hp hen fr $$ Hsf
+      ihave #Hxg := qpPmPropSubFresh_kv ps _ j p en hp hen fr $$ Hsf
+      ihave #Hxf := guardF_ite fr (qpPmBatchSize en) (qpPmBatchFresh p en) $$ Hxg
       wp_apply (wp_load_slice_index (V := Loc) ss (sint.Z (W64 (j : Int))) ps DFrac.discard p h0) as Hs
       · isplitr
         · iexact HS
         ipureintro; rw [hsj]; exact hp
       try wp_auto
-      wp_apply (wp_SlotSize p en _ fr hcf) $$ [$Hpkg $Hx $Hxf] as %kw ⟨%Hkw, Hkwf⟩
+      wp_apply (wp_SlotSize p en _ (fr && decide (qpPmBatchSize en < 2 ^ 63)) (fun h h' => guardFr (hcf h) h')) $$ [$Hpkg $Hx $Hxf] as %kw ⟨%Hkw, Hkwf⟩
       try wp_auto
       wp_apply wp_SizeVarint
       try wp_auto
@@ -490,15 +494,15 @@ theorem QpxProposerMessage_Proposal.PbModelSize.wp_proof
         rw [qpPmPropSize_eq] at hb
         unfold qpPmBatchRecSize at this; omega
       isplitl [Hacc Hkwf]
-      · iapply (qpPmBatchFresh_acc_step ps ks j p en _ hp hen (fun h => hkb h.2)) $$ Hacc
+      · iapply (qpPmBatchFresh_acc_step ps ks j p en _ hp hen) $$ Hacc
         iintro %h
         first
-          | (iapply Hkwf; ipureintro; first | exact ⟨rfl, hkb h.2⟩ | exact ⟨trivial, hkb h.2⟩ | exact hkb h.2)
-          | (have hfr := hcf rfl; subst hfr; simp only [↓reduceIte]; iexact Hxf)
+          | (have hfr := hcf rfl; subst hfr; simp only [↓reduceIte]; iexact Hxg)
+          | (iapply guardF_intro; iintro %h1; iapply Hkwf; ipureintro; first | exact h1 | exact ⟨rfl, h1⟩)
       ipureintro
       refine ⟨hj, ?_⟩
       exact qpPmProp_loopStep rc j en hen' nv kw Hn
-        (fun hb => by first | exact Hkw (Or.inl rfl) hb | exact Hkw (Or.inr (hcf rfl)) hb | exact Hkw trivial hb | exact Hkw hb)
+        (fun hb => by first | exact Hkw (Or.inl rfl) hb | exact Hkw (Or.inr (guardFr (hcf rfl) hb)) hb | exact Hkw trivial hb | exact Hkw hb)
     · have hc := rangeIdx_end j ss.len Hsl.2 (by omega) (by omega)
       simp only [decide_eq_false hc, Bool.false_eq_true, ↓reduceIte]
       have hft : (#false : val) ≠ #true := fun h => absurd (GoGlobalContext.intoVal_inj_bool h) (by decide)
@@ -551,22 +555,24 @@ theorem QpxProposerMessage_Proposal.PbModelSize.wp_proof
             | (exfalso; revert Hc; simp; done)
             | (unfold qpPmPropFresh
                isplitl [Hrf]
-               · unfold pbFresh pbCacheInv
+               · iapply guardF_intro
+                 iintro %h1
+                 unfold pbFresh pbCacheInv
                  iexists γ
                  iframe Hinv
                  iapply Hrf
-                 ipureintro; exact Hc.2
+                 ipureintro; exact h1
                iexists _, _
                iframe HP HS
                unfold qpPmPropSubFresh
                iapply Hacc
-               ipureintro; first | exact ⟨rfl, Hc.2⟩ | exact ⟨trivial, Hc.2⟩ | exact Hc.2)
+               ipureintro; first | rfl | trivial)
 
 /-- The owned call's freshness premise split: the cache's value and the sub-messages' witnesses. -/
 theorem qpPmPropOwnPre_split (sc : w32) (ps : List Loc) (c : QpPmPropC) (cached : Bool) :
-    (if cached then ⌜sc = cacheStore (qpPmPropSize c)⌝ ∗ qpPmPropSubFresh (GF := GF) ps c
+    (if cached then ⌜qpPmPropSize c < 2 ^ 63 → sc = cacheStore (qpPmPropSize c)⌝ ∗ qpPmPropSubFresh (GF := GF) ps c
       else True) ⊢
-      ⌜cached = true → sc = cacheStore (qpPmPropSize c)⌝ ∗
+      ⌜cached = true → qpPmPropSize c < 2 ^ 63 → sc = cacheStore (qpPmPropSize c)⌝ ∗
         (if cached then qpPmPropSubFresh ps c else True) := by
   cases cached
   · simp only [Bool.false_eq_true, ↓reduceIte]
@@ -639,6 +645,7 @@ theorem QpxProposerMessage_Proposal.PbModelSize.wp_proofOwned
     isplitr
     · ipureintro
       intro hsz
+      have hsc := hsc hsz
       refine ⟨?_, hsc⟩
       subst hsc
       unfold cacheStore at Hif ⊢
@@ -649,7 +656,7 @@ theorem QpxProposerMessage_Proposal.PbModelSize.wp_proofOwned
       · rename_i hle
         simp only [hle, ↓reduceIte] at Hif
         word
-    · iintro %_; iexact Hsf
+    · iexact Hsf
   -- the size: the scalars, the strings and the elements, then the unknown fields
   all_goals obtain ⟨rc, hrc⟩ : ∃ rc, rc = c := ⟨c, rfl⟩
   all_goals rcases c with ⟨x, y, z, kl, ks, u⟩
@@ -845,8 +852,8 @@ theorem QpxProposerMessage_Proposal.PbModelSize.wp_proofOwned
   all_goals
     ihave HI : (∃ (j : Nat) (nv : w64) (ev : Loc), "i" ∷ i_ptr ↦ W64 j ∗ "n" ∷ n_ptr ↦ nv ∗
         "e" ∷ e_ptr ↦ ev ∗ "HS" ∷ ss ↦*{ds} ps ∗
-        "Hacc" ∷ (⌜rc.batches = ks ∧ qpPmPropSize rc < 2 ^ 63⌝ -∗
-          [∗list] q;e ∈ ps.take j;ks.take j, qpPmBatchFresh q e) ∗
+        "Hacc" ∷ (⌜rc.batches = ks⌝ -∗
+          [∗list] q;e ∈ ps.take j;ks.take j, guardF (qpPmBatchSize e) (qpPmBatchFresh q e)) ∗
         "%Hj" ∷ ⌜j ≤ ks.length⌝ ∗
         "%Hn" ∷ ⌜qpPmPropSize rc < 2 ^ 63 →
           sint.Z nv = (qpPmPropPre rc + qpPmBatchRepSize (rc.batches.take j) : Nat)⌝ : IProp GF) $$ [i n e HS]
@@ -872,15 +879,17 @@ theorem QpxProposerMessage_Proposal.PbModelSize.wp_proofOwned
       · iframe; ipureintro; rw [hsj]; exact hp
       try wp_auto
       first
-        | ihave #Hxf := qpPmPropSubFresh_kv ps _ j p en hp hen _ $$ Hsf
+        | (ihave #Hxg := qpPmPropSubFresh_kv ps _ j p en hp hen _ $$ Hsf
+           ihave #Hxf := guardF_ite _ (qpPmBatchSize en) (qpPmBatchFresh p en) $$ Hxg)
         | (ihave #Hsf' := Hsf
            iunfold qpPmPropSubFresh at Hsf'
            icases Hsf' with #H
-           ihave #H' := (BigSepL2.bigSepL2_lookup (Φ := fun _ a b => qpPmBatchFresh (GF := GF) a b) hp hen) $$ H
-           ihave #Hxf := qpPmProp_iteT _ $$ H')
+           ihave #Hxg := (BigSepL2.bigSepL2_lookup (Φ := fun _ a b => guardF (qpPmBatchSize b) (qpPmBatchFresh (GF := GF) a b)) hp hen) $$ H
+           ihave #Hxt := qpPmProp_iteT _ $$ Hxg
+           ihave #Hxf := guardF_ite true (qpPmBatchSize en) (qpPmBatchFresh p en) $$ Hxt)
         | ihave #Hxf := qpPmProp_iteF (qpPmBatchFresh (GF := GF) p en)
       first
-        | wp_apply (wp_SlotSize p en true true (fun _ => rfl)) $$ [$Hpkg $Hx $Hxf] as %kw ⟨%Hkw, Hkwf⟩
+        | wp_apply (wp_SlotSize p en true (true && decide (qpPmBatchSize en < 2 ^ 63)) (fun h h' => guardFr h h')) $$ [$Hpkg $Hx $Hxf] as %kw ⟨%Hkw, Hkwf⟩
         | wp_apply (wp_SlotSize p en false false (fun h => by cases h)) $$ [$Hpkg $Hx $Hxf] as %kw ⟨%Hkw, Hkwf⟩
       try wp_auto
       wp_apply wp_SizeVarint
@@ -897,15 +906,15 @@ theorem QpxProposerMessage_Proposal.PbModelSize.wp_proofOwned
         rw [qpPmPropSize_eq] at hb
         unfold qpPmBatchRecSize at this; omega
       isplitl [Hacc Hkwf]
-      · iapply (qpPmBatchFresh_acc_step ps ks j p en _ hp hen (fun h => hkb h.2)) $$ Hacc
+      · iapply (qpPmBatchFresh_acc_step ps ks j p en _ hp hen) $$ Hacc
         iintro %h
         first
-          | (iapply Hkwf; ipureintro; first | exact ⟨rfl, hkb h.2⟩ | exact ⟨trivial, hkb h.2⟩ | exact hkb h.2)
-          | (simp only [↓reduceIte]; iexact Hxf)
+          | (iapply guardF_intro; iintro %h1; iapply Hkwf; ipureintro; first | exact h1 | exact ⟨rfl, h1⟩)
+          | iexact Hxg
       ipureintro
       refine ⟨hj, ?_⟩
       exact qpPmProp_loopStep rc j en hen' nv kw Hn
-        (fun hb => by first | exact Hkw (Or.inl rfl) hb | exact Hkw (Or.inr rfl) hb | exact Hkw trivial hb | exact Hkw hb)
+        (fun hb => by first | exact Hkw (Or.inl rfl) hb | exact Hkw (Or.inr (guardFr rfl hb)) hb | exact Hkw trivial hb | exact Hkw hb)
     · have hc := rangeIdx_end j ss.len Hsl.2 (by omega) (by omega)
       simp only [decide_eq_false hc, Bool.false_eq_true, ↓reduceIte]
       have hft : (#false : val) ≠ #true := fun h => absurd (GoGlobalContext.intoVal_inj_bool h) (by decide)
@@ -966,12 +975,11 @@ theorem QpxProposerMessage_Proposal.PbModelSize.wp_proofOwned
           intro hsz
           exact ⟨key hsz, cacheStore_of_sum M _ _
             (by first | exact Or.inl ⟨rfl, Hif⟩ | exact Or.inr ⟨rfl, Hif⟩) (key hsz)⟩
-        · iintro %Hc
-          first
+        · first
             | iexact Hsf
             | (unfold qpPmPropSubFresh
                iapply Hacc
-               ipureintro; first | exact ⟨rfl, Hc⟩ | exact ⟨trivial, Hc⟩ | exact Hc)
+               ipureintro; first | rfl | trivial)
 
 end proof
 

@@ -101,12 +101,26 @@ theorem pbQpPmC_marshalFailOk_linked : PbMarshalFailOk (pbQpPmC (GF := GF)) pbQp
   pbQpPmC_marshalFailOk QpxProposerMessage.wp_PbModelSize QpxProposerMessage.wp_PbModelAppendFail
     QpxProposerMessage.PbModelIsInit.wp_proof
 
+open models_lab.pbcodec in
+theorem QpxProposerMessage.wp_PbModelAppendExact : QpxProposerMessage.PbModelAppend.specExact (GF := GF) (hG := hG) :=
+  QpxProposerMessage.PbModelAppend.wp_proofExact AppendTag.wp AppendVarint.wp
+    QpxProposerMessage_Proposal.wp_PbModelSize QpxProposerMessage_Proposal.wp_PbModelAppendExact
+    QpxProposerMessage_DecidedSlot.wp_PbModelSize QpxProposerMessage_DecidedSlot.wp_PbModelAppend
+    QpxProposerMessage_DecidedSlot.wp_PbModelAppendFail
+
+/-- **`raxos.replica.src.ProposerMessage`'s generated marshal writes the content's encoding at every size**
+(`PbExactSeqOk`), over its methods' linked proofs. -/
+theorem pbQpPmC_exactSeqOk_linked : PbExactSeqOk (pbQpPmC (GF := GF)) pbQpPmO (fun _ => True) :=
+  pbQpPmC_exactSeqOk QpxProposerMessage.wp_PbModelSize QpxProposerMessage.wp_PbModelSizeOwned
+    QpxProposerMessage.wp_PbModelAppendExact
+
 end linked
 
 -- the axioms of the checks: Lean's only
 #print axioms pbQpPmC_codecOk_linked
 #print axioms pbQpPmC_ownedOk_linked
 #print axioms pbQpPmC_marshalFailOk_linked
+#print axioms pbQpPmC_exactSeqOk_linked
 
 end EtcdGrove
 end Perennial

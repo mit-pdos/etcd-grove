@@ -286,9 +286,10 @@ not klog in general.** What breaks it, so that nothing proved from it holds of a
 * `klog.InitFlags` with the program run with `-v` or `-vmodule`, or the verbosity set in any other way (`Level.Set`);
 * `SetLogger`, `SetLoggerWithOptions` and `SetSlogLogger`: they set `logger`, and with `ContextualLogger(true)` (the last always)
   `contextualLogger`;
-* `State.Restore` of a state captured with other settings.
-`ClearLogger` writes `logger` and `loggerOptions` too, but the values stated here. `EnableContextualLogging` writes only
-`contextualLoggingEnabled`, which this does not speak of.
+* `State.Restore` of a state captured with other settings;
+* `ClearLogger`: it also writes `logger` and `loggerOptions`; even though it writes the values stated here, it breaks
+  the read-only claim.
+`EnableContextualLogging` writes only `contextualLoggingEnabled`, which this does not speak of.
 
 `loggerOptions.contextualLogger` and `klogLogger` are what `Background` reads (`contextual.go:177`; 2026-12-28): `loggerOptions.contextualLogger` is
 `false`, the zero value, and `klogLogger` holds some fixed logger (`logr.New(&klogger{})`, whose translated initializer runs).

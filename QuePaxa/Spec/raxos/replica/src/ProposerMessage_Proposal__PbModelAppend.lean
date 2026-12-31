@@ -73,6 +73,30 @@ abbrev QpxProposerMessage_Proposal.PbModelAppend.specFail : Prop :=
       (∃ (bs' : List w8), b' ↦* bs' ∗ ownSliceCap w8 b' (DFrac.own 1)) ∗ sliceKeep w8 b b' ∗
       ⌜err = GoInterface.nil → qpPmPropMarshals c⌝ }}
 
+/-- `specExact`: at every size and content: if the method returns `nil`, `b'` is `b` with exactly `qpPmPropEnc c` appended (its
+size check compares what a sub-message appended with the size it wrote) and `c` marshals. The sub-messages' witnesses,
+each guarded by its own size, are asked only so that a cached size call of one stores no stale size. -/
+abbrev QpxProposerMessage_Proposal.PbModelAppend.specExact : Prop :=
+  ∀ (l : Loc) (dq d1 ds du : DFrac) (s1 ss : GoSlice) (ps : List Loc) (us : GoSlice) (c : QpPmPropC)
+    (b : GoSlice) (bs : List w8) (cached : Bool),
+  l ≠ null →
+  {{ isPkgInit (PROP := IProp GF) pkg_id.sync.atomic ∗
+      qpPmPropFields l dq s1 c ∗ s1 ↦*{d1} c.ids ∗
+      l.[raxos.replica.src.ProposerMessage_Proposal, go!"ClientBatches"] ↦{dq} ss ∗ ss ↦*{ds} ps ∗
+      ([∗list] p;k ∈ ps;c.batches, qpPmBatchRoC p k) ∗
+      (if cached then qpPmPropSubFresh ps c else True) ∗
+      l.[raxos.replica.src.ProposerMessage_Proposal, go!"unknownFields"] ↦{dq} us ∗ us ↦*{du} c.uf ∗
+      b ↦* bs ∗ ownSliceCap w8 b (DFrac.own 1) }}
+    (App (App (Val (l @!! go.GoType.PointerType raxos.replica.src.ProposerMessage_Proposal.ty @!! go!"PbModelAppend"))
+      (Val #b)) (Val #cached))
+  {{ (b' : GoSlice) (err : GoInterface), RET (PairV #b' #err);
+      qpPmPropFields l dq s1 c ∗ s1 ↦*{d1} c.ids ∗
+      l.[raxos.replica.src.ProposerMessage_Proposal, go!"ClientBatches"] ↦{dq} ss ∗ ss ↦*{ds} ps ∗
+      l.[raxos.replica.src.ProposerMessage_Proposal, go!"unknownFields"] ↦{dq} us ∗ us ↦*{du} c.uf ∗
+      (⌜err = GoInterface.nil⌝ -∗
+        b' ↦* (bs ++ qpPmPropEnc c) ∗ ownSliceCap w8 b' (DFrac.own 1) ∗
+        ⌜qpPmPropMarshals c⌝) }}
+
 end spec
 
 end EtcdGrove

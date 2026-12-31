@@ -62,14 +62,15 @@ theorem RangeResponse.PbModelClone.wp_proof
   wp_apply +noauto (wp_MergeFrom «$r0_ptr» rangeRespEmpty l c) $$ [Hst] as Hst
   · iframe; iright; iexact Hro
   rw [ite_eq_right_of_eq_false _ _ (eq_false Hif), rangeRespMergeC_empty]
-  imod (rangeRespDecSt_dec _ c Huf ⊤) $$ Hst with Hst
   wp_auto
   iapply HΦ
   rw [ite_eq_right_of_eq_false _ _ (eq_false Hif)]
   iexists «$r0_ptr»
   isplitr
   · ipureintro; rfl
-  iexact Hst
+  unfold rangeRespDecW
+  iframe Hst
+  ipureintro; exact Huf
 
 end proof
 

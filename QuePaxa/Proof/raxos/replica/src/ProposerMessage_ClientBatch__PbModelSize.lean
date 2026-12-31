@@ -224,7 +224,7 @@ theorem QpxProposerMessage_ClientBatch.PbModelSize.wp_proof
     isplitr
     · ipureintro
       intro hsz
-      obtain ⟨hsc, -⟩ := Hfsc (hcf rfl)
+      obtain ⟨hsc, -⟩ := Hfsc (hcf rfl hsz)
       subst hsc
       unfold cacheStore at Hif ⊢
       split
@@ -348,11 +348,11 @@ theorem QpxProposerMessage_ClientBatch.PbModelSize.wp_proof
         iintro %h
         first
           | (iapply Hkwf; ipureintro; first | exact ⟨rfl, hkb h.2⟩ | exact ⟨trivial, hkb h.2⟩ | exact hkb h.2)
-          | (have hfr := hcf rfl; subst hfr; simp only [↓reduceIte]; iexact Hxf)
+          | (have hfr := hcf rfl (by subst hrc; exact h.2); subst hfr; simp only [↓reduceIte]; iexact Hxf)
       ipureintro
       refine ⟨hj, ?_⟩
-      exact qpPmBatch_loopStep rc j en hen' nv kw Hn
-        (fun hb => by first | exact Hkw (Or.inl rfl) hb | exact Hkw (Or.inr (hcf rfl)) hb | exact Hkw trivial hb | exact Hkw hb)
+      exact fun hbt => qpPmBatch_loopStep rc j en hen' nv kw Hn
+        (fun hb => by first | exact Hkw (Or.inl rfl) hb | exact Hkw (Or.inr (hcf rfl (by subst hrc; exact hbt))) hb | exact Hkw trivial hb | exact Hkw hb) hbt
     · have hc := rangeIdx_end j ss.len Hsl.2 (by omega) (by omega)
       simp only [decide_eq_false hc, Bool.false_eq_true, ↓reduceIte]
       have hft : (#false : val) ≠ #true := fun h => absurd (GoGlobalContext.intoVal_inj_bool h) (by decide)

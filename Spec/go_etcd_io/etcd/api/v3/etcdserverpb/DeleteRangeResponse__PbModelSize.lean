@@ -33,7 +33,7 @@ variable [sem : go.Semantics]
 
 /-- See the file header. -/
 abbrev DeleteRangeResponse.PbModelSize.spec : Prop :=
-  ∀ (l : Loc) (c : DelRangeRespC) (cached fr : Bool), (cached = true → fr = true) →
+  ∀ (l : Loc) (c : DelRangeRespC) (cached fr : Bool), (cached = true → delRangeRespSize c < 2 ^ 63 → fr = true) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.sync.atomic ∗ delRangeRespRoC (GF := GF) l c ∗
       (if fr then delRangeRespFresh l c else True) }}
     (App (Val (l @!! go.GoType.PointerType etcdserverpb.DeleteRangeResponse.ty @!! go!"PbModelSize"))

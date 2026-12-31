@@ -30,7 +30,7 @@ namespace http
 Every opaque has the same interpretation as in `httpPredsInterp`. -/
 scoped notation "httpTransportErrInterp" => HttpPreds.mk respWriterOpq.interp respHdrsOpq.interp bodyReaderOpq.interp
   bodyFailedOpq.interp bodyStreamOpq.interp respReaderOpq.interp respCloserRaw.interp netErrRaw.interp
-  readErrOfRaw.interp respReadAnyRaw.interp reqRestRaw.interp reqCtxRaw.interp reqStreamRaw.interp srvHandedRaw.interp
+  readErrOfRaw.interp respReadAnyRaw.interp reqSaysRaw.interp reqSendRaw.interp srvHandedRaw.interp
   srvReqCtxRaw.interp muxOwn.interp transportErrRaw.interp httpCliP httpSrvP transportOkRaw.interp
 
 end http

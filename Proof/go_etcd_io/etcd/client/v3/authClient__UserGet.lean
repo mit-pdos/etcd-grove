@@ -36,7 +36,7 @@ theorem authClient.UserGet.wp_proof
   wp_auto
   imod pbAuthUserGetRequest_send_intro (GF := GF) «$a1_ptr» _ name $$ [«$a1»] with Hsend
   · iframe «$a1»
-    ipureintro; exact ⟨rfl, rfl⟩
+    ipureintro; exact ⟨rfl, rfl, pbAuthUserGetRequest_wireLen_lt (GF := GF) name Hsz⟩
   iunfold callOptsAt at Hsl
   icases Hsl with ⟨%vs, #Hvs, %Hcap, #Hvok, -⟩
   wp_apply wp_retry rac conn addr Spec Q ci om cd «$a1_ptr» ⟨name, []⟩ sl vs $$ [Hlt Hsend]

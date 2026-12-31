@@ -42,7 +42,12 @@ policy (`grpcResolverAt`); an error can return while the run is still pending or
 Reviewed in `notes/axiom-review/s2-interface.md` (until S2's interface: the deposit was the
 registration `isGrpcRpcAt` at the address's server, paired with the model `Serve`'s `acceptRun`).
 (2026-12-23, #91) It takes the reflection and clock extensions: the translated body's operations on them have
-no step without them (`notes/specs-only/ledger.md`). -/
+no step without them (`notes/specs-only/ledger.md`).
+(2026-12-28, K-a2) Its message premises let a model's bytes be tied to one marshal's calls in their order, not to each call alone
+(`ProtoMsg.CodecOk`, its third alternative). So this axiom also assumes that grpc marshals the request, on every attempt, by
+`PbModelSize(false)`, `PbModelSize(true)`, `PbModelAppend(b, true)`, on one goroutine, on a message nobody changes in between: `codecV2.Marshal`
+(grpc v1.84.0 `encoding/proto/proto.go:43-83`) over `modelMarshal` (`models/protobuf-go/proto/model.go:106-124`), and binary
+logging's own `proto.Marshal` (`internal/binarylog/method_logger.go:243,283`), which starts with its own size pass. -/
 axiom grpc.ClientConn.Invoke.wp_proof [HasExt reflectExt] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
     [_root_.Perennial.errors.Assumptions] [_root_.Perennial.google_golang_org.grpc.Assumptions] : grpc.ClientConn.Invoke.spec (GF := GF) (hG := hG)
 

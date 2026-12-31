@@ -1,33 +1,23 @@
 /-
-**`RecorderResponse`'s grpc reply model as protobuf's codec** (#81 K-a2, step S6 preparation, 2026-12-04;
-survey row 42, blockers E, B): `pbRecorderResponseT` (`PerTypeConsensus.lean`, `ESP`'s reply) restated over
-its instance `pbQpRrC`/`pbQpRrO` (`PbRecorderResponse.lean`), with the bridge `CodecAtE`, read through
-`qpRrToM` (`ConsensusCodecBase.lean`).
+**`RecorderResponse`'s grpc reply model** (`ESP`'s reply), `pbRecorderResponseT`: protobuf's codec at the instance
+`pbQpRrC`/`pbQpRrO` of its generated `PbModel*` methods (`PbRecorderResponse.lean`), read through `qpRrToM`
+(`ConsensusCodecBase.lean`), `pbRecorderResponseT_codecAt`.
 
-- `send` (a frozen reply, as the old `rrSend`): the instance's frozen message (`roC`) at a content whose value
-  is `r`, with no unknown fields at any level and its encoding below `2 ^ 32` (the old send's bound,
-  `grpcRepliesBounded`) (`rrSendU`). No UTF-8 conjunct (question B (ii)), no `isPkgInit` (`EmptyCodec.lean`).
-- **The decoded reply is the caller's, owned** (`recvOwn`, `rrOwnU`: the instance's `ownC` at a content whose
-  value is `r`, no unknown fields at any level), and `recv` is `True`. The old model split it in two, the
-  program's fields read-only (`rrRecv`) and the top-level runtime fields owned (`rrRtOwn`), because the
-  proposer copies the reply by value (`*r`, `proposer.go:509`), which reads `state` and `sizeCache` too; a
-  frozen `roC` keeps those two in protobuf's `pbMsg` invariant, from which no struct load can read them, so the
-  restated reply is owned whole (the old model's own justification: grpc-go keeps no reference to the reply
-  once `Invoke` returns). The receive clause then needs no freeze law (`decC` is `ownC`).
-- **Compat, the consumer's side** (`rrOwnU_copy`): the owned reply gives the proposer's copy, the whole
-  top-level struct `↦□` (`repRRc`'s first conjuncts), with its `F`/`M` proposals' **fields** (`repRRPropF`,
-  `repRRProp` without its runtime invariant); not `repRRc` itself: its `repOpt repRRProp _ .discard` holds
-  each proposal's `ptRRProp l .discard`, whose `inv pbRtN (rtRRProp l)` (QuePaxa's sealed invariant) no
-  instance predicate gives (blocker E).
-- **Compat, the producer's side** (`rrSendU_of_lit`): a literal with frozen `Proposal`s (the instance's
-  sub-message `roC`, `optQpRrProp`), its unknown fields `nil`, is frozen by #37's `qpRrOwnC_freeze` (landed).
-  A producer that builds its `Proposal`s owned also needs `RecorderResponse_Proposal`'s freeze law (`qpRrPropOwnC
-  l k ⊢ |={E}=> qpRrPropRoC l k`), which #37 has not stated (an ask).
+- `send` (`rrSendU`, a frozen reply): the instance's frozen message (`roC`) at a content whose value is `r`, with no
+  unknown fields at any level and its encoding below `2 ^ 32` (`SendBounded`). No UTF-8 conjunct, no `isPkgInit` (as
+  `DecideRequestCodec.lean`, `EmptyCodec.lean`).
+- **The decoded reply is the caller's, owned** (`recvOwn`, `rrOwnU`: the instance's `ownC`), and `recv` is `True`:
+  the proposer copies the reply by value (`*r`, `proposer.go:509`), which reads protobuf's `state` and `sizeCache`
+  too, and a frozen message keeps those two in protobuf's invariant, from which no struct load can read them. grpc-go
+  keeps no reference to the reply once `Invoke` returns.
+- `rrOwnU_copy`: the owned reply gives the proposer's copy, the whole top-level struct `↦□`, with its `F`/`M`
+  proposals' fields (`repRRPropF`); `rrSendU_of_lit`: a literal with frozen `Proposal`s (`optQpRrProp`) is a message
+  to send (frozen by `qpRrOwnC_freeze`).
 -/
 module
 
 public import Proof.google_golang_org.grpc.InvGrpcCodec
-public import QuePaxa.Proof.raxos.replica.src.PerTypeConsensus
+public import QuePaxa.Proof.raxos.replica.src.PerTypeConsensusDefs
 public import QuePaxa.Proof.raxos.replica.src.PbOwnFreeze
 public import QuePaxa.Proof.raxos.replica.src.ConsensusCodecBase
 public import QuePaxa.Proof.raxos.replica.src.ConsensusCodecRep
@@ -61,26 +51,35 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 
-/-- **A sender's `*RecorderResponse` holding `r`** (S6's restated `send`, a frozen reply): the instance's
+/-- **A sender's `*RecorderResponse` holding `r`** (`send`, a frozen reply): the instance's
 frozen message at a content whose value is `r`, with no unknown fields at any level, its encoding below
 `2 ^ 32`. -/
 def rrSendU (l : Loc) (r : RR) : IProp GF :=
   iprop(∃ c : QpRrC, (pbQpRrC (GF := GF)).data.roC l c ∗
     ⌜qpRrToM c = r ∧ qpRrNoUf c ∧ (encRR r).length < 2 ^ 32⌝)
 
-/-- **A decoded `*RecorderResponse` holding `r`, the caller's** (S6's restated `recvOwn`): the instance's
+/-- **A decoded `*RecorderResponse` holding `r`, the caller's** (`recvOwn`): the instance's
 owned message at a content whose value is `r`, with no unknown fields at any level. -/
 def rrOwnU (l : Loc) (r : RR) : IProp GF :=
   iprop(∃ c : QpRrC, (pbQpRrO (GF := GF)).ownC l c ∗ ⌜qpRrToM c = r ∧ qpRrNoUf c⌝)
 
-/-- **`pbRecorderResponseT` restated over the instance** (`send` frozen; the decoded reply owned, `recvOwn`;
-`recv` nothing). -/
-def pbRecorderResponseTU : ProtoMsg GF :=
-  { (pbRecorderResponseT (GF := GF)).toProtoMsg with
-    send := rrSendU, recv := fun _ _ => iprop(True), recv_persistent := fun _ _ => inferInstance,
-    recvOwn := rrOwnU }
+/-- **The message model of `*RecorderResponse`, `ESP`'s reply, over its instance**: protobuf's codec (`pbRecorderResponseT_codecAt`),
+`enc` the encodings of its values. -/
+def pbRecorderResponseT : ProtoMsgT GF where
+  ty := raxos.replica.src.RecorderResponse.ty
+  M := RR
+  tree := rrTree
+  enc := some rrRepEnc
+  send := rrSendU
+  wireLen := fun r => (encRR r).length
+  recv := fun _ _ => iprop(True)
+  recv_persistent := fun _ _ => inferInstance
+  recvOwn := rrOwnU
+  blank l := iprop(l ↦ (zero_val raxos.replica.src.RecorderResponse))
+  own l := iprop(∃ v : raxos.replica.src.RecorderResponse, l ↦ v)
+  blank_own l := by iintro H; iexists _; iexact H
 
-theorem pbRecorderResponseTU_send : (pbRecorderResponseTU (GF := GF)).send = rrSendU := rfl
+theorem pbRecorderResponseT_send : (pbRecorderResponseT (GF := GF)).send = rrSendU := rfl
 
 theorem pbQpRrO_ownC_eq : (pbQpRrO (GF := GF)).ownC = qpRrOwnC := rfl
 
@@ -161,9 +160,9 @@ theorem rrOwnU_copy (l : Loc) (r : RR) :
   · iexact Hm'
 
 open Iris.ProofMode in
-/-- **The producer's route to the restated `send`**: a struct literal (its unknown fields `nil`, `↦* []` by
+/-- **The producer's route to `send`**: a struct literal (its unknown fields `nil`, `↦* []` by
 `ownSlice_nil`) with frozen `Proposal`s without unknown fields is an owned `RecorderResponse` (the instance's
-intro law), frozen by #37's `qpRrOwnC_freeze`. -/
+intro law), frozen by `qpRrOwnC_freeze`. -/
 theorem rrSendU_of_lit (l : Loc) (v : raxos.replica.src.RecorderResponse) (ok op : Option QpRrPropC)
     (du : DFrac) (hk : ∀ k, ok = some k → k.uf = []) (hp : ∀ k, op = some k → k.uf = [])
     (hb : (encRR (qpRrToM ⟨v.S', ok, op, v.ClientBatchesNotFound', []⟩)).length < 2 ^ 32) :
@@ -182,17 +181,17 @@ theorem rrSendU_of_lit (l : Loc) (v : raxos.replica.src.RecorderResponse) (ok op
   ipureintro; exact ⟨rfl, ⟨rfl, hk, hp⟩, hb⟩
 
 open Iris.ProofMode in
-/-- **The restated `pbRecorderResponseT` is protobuf's codec at `pbQpRrC`** (closed: no freeze law is
+/-- **`pbRecorderResponseT` is protobuf's codec at `pbQpRrC`** (closed: no freeze law is
 used, the decoded reply is owned). -/
-theorem pbRecorderResponseTU_codecAt :
-    (pbRecorderResponseTU (GF := GF)).CodecAtE rrRepEnc pbQpRrC pbQpRrO qpRrToM := by
+theorem pbRecorderResponseT_codecAt :
+    (pbRecorderResponseT (GF := GF)).toProtoMsg.CodecAtE rrRepEnc pbQpRrC pbQpRrO qpRrToM := by
   refine ⟨rfl, ?_, ?_, ?_, ?_, ?_⟩
   · -- soundness
     rintro m bs ⟨c, rfl, ⟨hm, hn⟩, rfl⟩
     exact ⟨c, rfl, hm, (pbQpRrC_ufValid c).2 (qpRrUfValid_of_noUf c hn), rfl⟩
   · -- the sender's message: frozen, comes back
     intro l m
-    rw [pbRecorderResponseTU_send]
+    rw [pbRecorderResponseT_send]
     unfold rrSendU
     rw [pbQpRrC_roC]
     iintro ⟨%c, #Hc, %Hm⟩

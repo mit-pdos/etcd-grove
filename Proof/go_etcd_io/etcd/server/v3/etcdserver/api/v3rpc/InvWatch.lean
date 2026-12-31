@@ -73,6 +73,8 @@ public import Perennial.IrisLib.BI
 public import Perennial.Ghost.MonoList
 public import Perennial.Ghost.DGhostVar
 public import Perennial.ProgramLogic.Bounds
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.WatchReqCodec
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.WatchRespCodec
 
 @[expose] public section
 
@@ -770,12 +772,12 @@ theorem watchStreamSpec_eq (γs : StreamNames) (R : WSrv GF) (W : SrvW GF) (tok 
 /-! ## One run's `serverWatchStream` (the draft's §6) -/
 
 /-- **A control response** `l` on the control stream: a response holding a model `m` (the reply model's
-message, `pbWatchResponse.send`: #81 S-B for Watch, L4) with the server's header ids, no ghost source, answering a request of the stream (`ctrlOk`, at the run's
+message, `pbWatchResponseU.send`: #81 S-B for Watch, L4) with the server's header ids, no ghost source, answering a request of the stream (`ctrlOk`, at the run's
 context's token `tok`; with the request's answer token: not persistent). (#81, the Watch reply bound's W6,
 2026-12-06) Its cancel reason has at most `EtcdPb.cancelReasonMax` bytes (`recvLoop` writes only short error texts,
 `v3rpc.watchReasons`). -/
 def ctrlP (r : WRun GF) (tok : Option GoString) (_k : Int) (l : Loc) : IProp GF :=
-  iprop(∃ m : WatchRespM, (pbWatchResponse (GF := GF)).send l m ∗
+  iprop(∃ m : WatchRespM, (pbWatchResponseU (GF := GF)).send l m ∗
     ⌜m.hdr.clusterId = r.srv.cid ∧ m.hdr.memberId = r.srv.mid ∧ m.src = none⌝ ∗
       ⌜m.cancelReason.length ≤ EtcdPb.cancelReasonMax⌝ ∗
       ctrlOk r tok m)
@@ -803,7 +805,7 @@ def swsIs (sws : Loc) (r : WRun GF) (Up : Nat → WatchReqM → IProp GF)
     swsF sws go!"fragment" ↦□ r.fm ∗
     swsF sws go!"closec" ↦□ r.cc ∗
     watchSrvOk r.srv.s r.srv.E r.srv.tag ∗
-    srvStreamIs st r.γs pbWatchRequest pbWatchResponse Up Dn ci cd ∗
+    srvStreamIs st r.γs pbWatchRequestU pbWatchResponseU Up Dn ci cd ∗
     □ (∀ i : Nat, auth.enabledVerdictFrom r.srv.E.authMode i true ={⊤}=∗
       auth.ctxToken (GoInterface.ok ci) tok) ∗
     watchStreamSpec r.γs r.srv r.W tok Dn ∗
@@ -830,7 +832,7 @@ theorem swsIs_persistent (hP : mvcc.api.persistent.law (GF := GF)) (sws : Loc) (
 stream's token `tok` its watchers' authorizations name (`watchAuthed`); the registration is at
 `tok := auth.mdTokenOf md` for the stream's metadata `md`. -/
 abbrev watchSpec (R : WSrv GF) (W : SrvW GF) (tok : Option GoString) :
-    StreamSpec (GF := GF) pbWatchResponse :=
+    StreamSpec (GF := GF) pbWatchResponseU :=
   fun γs Dn => watchStreamSpec γs R W tok Dn
 
 /-- The watch method's stream specification is satisfiable per stream (`streamSpecOk`): its

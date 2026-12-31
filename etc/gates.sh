@@ -340,6 +340,10 @@ if python3 etc/pbtree-check.py --check > "$tmp/pbtree.log" 2>&1; then
 else
   echo "pbtree-check: FAILED"; tail -30 "$tmp/pbtree.log"; fail=1
 fi
+# a message model accepted as protobuf's codec (`CodecOk`) is of a Go type whose methods pbgen generates (goose.py --check
+# above regenerates them): the statement's list of them (`pbgenTys`) is the projects' roots, and no such method is hand-written
+python3 etc/gen-pbgen-tys.py --selftest > "$tmp/pbgentys.log" || { echo "gen-pbgen-tys selftest: FAILED"; fail=1; }
+python3 etc/gen-pbgen-tys.py --check || fail=1
 # every axiom returning holding an RWMutex reader slot charges a token (begin-tok; reads the sources,
 # and the Go sources in .lake/goose that goose.py above clones: so after it, in this section)
 python3 etc/reader-slot-check.py || fail=1
@@ -426,8 +430,10 @@ fi
 # (models/internal/{pbgenrand,jsongenrand}), and pbgen's and jsongen's codecs of etcd's types
 # (examples/models/{pbetcd,jsonetcd})
 nm=0
-# each models sub-check that fails records which one, so a failure names its step (flakes on 2026-12-04 named none)
-nmfail() { echo "models: FAILED step: $1" >> "$tmp/nmsteps.log"; nm=1; }
+# each models sub-check that fails records which one, so a failure names its step (flakes on 2026-12-04 named none),
+# with the end of its output, unfiltered: nm.log's last 60 lines at that moment (the summary below greps nm.log, and
+# $tmp is deleted; a jsonmodel_forks.py failure's text was lost that way, 2026-12-28)
+nmfail() { { echo "models: FAILED step: $1; the log's last 60 lines, the step's own at the end:"; tail -60 "$tmp/nm.log" | sed 's/^/  | /'; } >> "$tmp/nmsteps.log"; nm=1; }
 : > "$tmp/nmsteps.log"
 : > "$tmp/nm.log"
 # (a third field --pbmodel or --pbtext: the same-package methods, written into the packages under the
@@ -455,8 +461,8 @@ if git grep -n -E '\bPbModel\w*|\bpbmodel(codec|atomic)\b' -- '*.go' ':!*pbmodel
      ':!models/golang-protobuf/proto/model.go' ':!models/golang-protobuf/proto/text_encode.go' \
      ':!models/pbdesc/pbdesc.go' ':!models/internal/pbgenrand/orders_test.go' \
      ':!models/internal/pbgenrand/pbgenrand_test.go' ':!examples/models/pbetcd/embedcheck/main.go' \
-     ':!examples/pbschema/d1post_test.go' ':!old/' >> "$tmp/nm.log" 2>&1; then
-  echo "models: Go code outside the generated files names the PbModel prefix (above)" >> "$tmp/nm.log"; nm=1
+     ':!examples/pbschema/d1post_test.go' ':!examples/axiomcx/grpccodecok/grpccodecok_test.go' ':!old/' >> "$tmp/nm.log" 2>&1; then
+  echo "models: Go code outside the generated files names the PbModel prefix (above)" >> "$tmp/nm.log"; nmfail 'git grep: Go code outside the generated files names the PbModel prefix'
 fi
 # not modelled is stuck (models/README.md, "Not modelled: stuck"; #37, the S3 review's item 1, and
 # the 2026-11-23 decision): no model, generated codec or generator panics with a not-modelled value
@@ -465,7 +471,7 @@ fi
 # (a stuck `Panic`), never a bare `select {}` (whose WP proves anything after it)
 if git grep -n -E '\b[Nn]otModelled\b' -- 'models/*.go' 'models/*.py' 'examples/*.go' ':!*_test.go' \
      >> "$tmp/nm.log" 2>&1; then
-  echo "models: a not-modelled point is a NotModelled panic, not stuck (above)" >> "$tmp/nm.log"; nm=1
+  echo "models: a not-modelled point is a NotModelled panic, not stuck (above)" >> "$tmp/nm.log"; nmfail 'git grep: a not-modelled point is a NotModelled panic, not stuck'
 fi
 python3 etc/models-stuck-check.py >> "$tmp/nm.log" 2>&1 || nmfail 'python3 etc/models-stuck-check.py'
 # pbtext's `Choose` (protobuf-go's second space) is a free boolean in every translation, never its Go body
@@ -492,7 +498,7 @@ done
 # names in the forks at the pins)
 if git grep -nE '\bJSONModel[A-Za-z]*' -- '*.go' ':!old/' ':!**/json_model_gen.go' ':!**/json_model_gen_test.go' \
      ':!models/encoding/json/' >> "$tmp/nm.log" 2>&1; then
-  echo "models: Go code other than the generated methods names JSONModel* (above)" >> "$tmp/nm.log"; nm=1
+  echo "models: Go code other than the generated methods names JSONModel* (above)" >> "$tmp/nm.log"; nmfail 'git grep: Go code other than the generated methods names JSONModel*'
 fi
 (cd models && GOWORK=off gotest -tags netmodel -run '^TestJSON' ./internal/jsonpkgtest/) >> "$tmp/nm.log" 2>&1 || nmfail 'cd models  GOWORK=off gotest -tags netmodel -run TestJSON ./internal/j'
 # (jsongen_core.py, READS) the generated methods read only the encoded fields, through the value's
@@ -769,7 +775,10 @@ fail=0
 # 9. the Go tests behind the closed theorems' premise fixes (examples/premisefix: Go's behavior a
 # premise or trust-boundary axiom was restated to; seconds once the packages are compiled)
 # (premise fixes 3: skipped while the examples module holds none, `go test` failing on no packages)
-if [ -z "$(cd examples && GOWORK=off go list ./premisefix/... 2>/dev/null)" ]; then
+# (no package: `go list` succeeds and prints none; a `go list` that fails is a failure, not "none")
+if ! pfl=$(cd examples && GOWORK=off go list ./premisefix/... 2> "$tmp/pfl.log"); then
+  echo "premisefix: FAILED (go list)"; tail -20 "$tmp/pfl.log"; fail=1
+elif [ -z "$pfl" ]; then
   echo "premisefix: none in the examples module"
 elif (cd examples && GOWORK=off gotest ./premisefix/... > "$tmp/pf.log" 2>&1); then
   echo "premisefix: ok ($(grep -c '^ok' "$tmp/pf.log") packages)"

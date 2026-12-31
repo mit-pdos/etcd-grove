@@ -65,17 +65,18 @@ theorem etcd_dist.Serve_dist.wp_Serve_snapshot
       srvCfgFieldAddr s go!"ClientCertAuthEnabled" ↦□ false ∗
       etcdstart.memberReadSlots s ρ.rd ∗ etcdstart.srvPeerCtl γn s mid ∗
       srvWatchBuilt s E ∗ srvLgReader s ∗ srvBemuReader s ∗ srvGoRes s ∗
-      srvVerPool s E ∗ □ v3rpc.defragCallee s iprop(mvcc.api.revRd E.γ true ∗ defragCall s E) ∗ client.rangeFloorOk E fl }}
+      srvVerPool s E ∗ □ v3rpc.defragCallee s iprop(mvcc.api.revRd E.γ true ∗ defragCall s E) ∗ client.rangeFloorOk E fl ∗
+      etcdhttp.verSrvOk s }}
     (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Serve))
       (Val #s)) (Val #a))
   {{ (err : GoInterface), RET #err; True }} := by
   iintro %Φ ⟨#Hpkg, Hz, Hcfg, Ha, #Hro, #Hwt, #Hreg, #Hslots, #Hpin, #Hreq, #Hread, #Hlb,
-    #Hpool, #Hrev, #Hsf, #Hlr, #Hcca, Hrr, Hpc, Hwb, Hlg, Hbemu, Hgo, #Hv, #Hdef, #Hfl⟩ HΦ
+    #Hpool, #Hrev, #Hsf, #Hlr, #Hcca, Hrr, Hpc, Hwb, Hlg, Hbemu, Hgo, #Hv, #Hdef, #Hfl, #Hver⟩ HΦ
   let base := etcdSvcMaintW Γ wl mid (hashAnswerOk (GF := GF) γ Γ.kv) fl
   iapply etcd_dist.Serve_dist.wp_Serve_maintenance_with s a ρ E cfg mid Γ wl γn hauth hau hk HL
     Hms Hfit L leaseEntries kaReady γ hm hc fl (withSnapshot base accept digest)
     $$ [Hz Hcfg Ha Hrr Hpc Hwb Hlg Hbemu Hgo] HΦ
-  iframe Hpkg Hz Hcfg Ha Hpin Hreq Hread Hlb Hpool Hrev Hsf Hlr Hcca Hrr Hpc Hwb Hlg Hbemu Hgo Hv Hdef Hfl
+  iframe Hpkg Hz Hcfg Ha Hpin Hreq Hread Hlb Hpool Hrev Hsf Hlr Hcca Hrr Hpc Hwb Hlg Hbemu Hgo Hv Hdef Hfl Hver
   iintro %c Hregistration Hbase
   have HT : 6 ≤ threadBound GF := by
     have := HL

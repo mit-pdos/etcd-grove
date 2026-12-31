@@ -3,15 +3,11 @@
 # or `trunc|closure-trunc AXIOM -`;
 # `interp-reach AXIOM OPAQUE`: an axiom reaching an interpreted opaque only through definitions, without a witness (G-6).
 # It only shrinks: `etc/pin-check.py --check --update` removes the lines whose finding is gone.
-interp-reach grpc.ClientConn.Invoke.wp_proof grpcRepModelOf
-interp-reach grpc.ClientConn.Invoke.wp_proof grpcReqModelOf
 cs grpc.ClientConn.NewStream.wp_proof .Value via context.foreignCtxValue
-cs grpc.Server.Serve.wp_proof .Value via context.foreignCtxValue
-interp-reach grpc.Server.Serve.wp_proof grpcRepModelOf
-interp-reach grpc.Server.Serve.wp_proof grpcReqModelOf
 unpinned grpc.Server.Serve.wp_proof *net.TCPConn.ReadFrom
 unpinned grpc.Server.Serve.wp_proof *net.TCPConn.SyscallConn
 unpinned grpc.Server.Serve.wp_proof *net.TCPConn.WriteTo
+cs grpc.Server.Serve.wp_proof .Value via context.foreignCtxValue
 unpinned http.ServerServe_implOk *net.TCPConn.ReadFrom
 unpinned http.ServerServe_implOk *net.TCPConn.SyscallConn
 unpinned http.ServerServe_implOk *net.TCPConn.WriteTo

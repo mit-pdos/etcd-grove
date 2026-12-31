@@ -154,9 +154,11 @@ theorem mvccpb.Event.PbModelDecodeField.wp_proof
              isplitr
              · iapply ownSlice_nil
              isplitr
-             · ipureintro; exact ⟨rfl, rfl, rfl, rfl⟩
+             · ipureintro; exact ⟨rfl, rfl, rfl, rfl, fun _ => rfl⟩
              isplitr
              · iapply ownSlice_nil
+             isplitr
+             · iapply ownSliceCap_nil
              · iapply ownSliceCap_nil
            try wp_auto
            wp_apply (wp_KvDecode «$r0_ptr» kvEmpty s dq body (depth - W64 1)) $$ [$Hcs $Hbody]
@@ -282,9 +284,11 @@ theorem mvccpb.Event.PbModelDecodeField.wp_proof
              isplitr
              · iapply ownSlice_nil
              isplitr
-             · ipureintro; exact ⟨rfl, rfl, rfl, rfl⟩
+             · ipureintro; exact ⟨rfl, rfl, rfl, rfl, fun _ => rfl⟩
              isplitr
              · iapply ownSlice_nil
+             isplitr
+             · iapply ownSliceCap_nil
              · iapply ownSliceCap_nil
            try wp_auto
            wp_apply (wp_KvDecode «$r0_ptr» kvEmpty s dq body (depth - W64 1)) $$ [$Hcs $Hbody]

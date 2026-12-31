@@ -23,8 +23,8 @@ theorem wp_maintenance_Status_registered [ExtSemantics clockExt] [ClockSemOk] [H
     [∀ ep, Persistent (Member ep)] (P : GoString → StatusRespC → IProp GF)
     (svc : ∀ ep, Member ep ⊢ isGrpcRpcsMd (Req := pbStatusRequest) (Rep := pbStatusResponse)
       [ep] go!"/etcdserverpb.Maintenance/Status" (maintSpecMd (etcdStatusSpecV (P ep))))
-    (hreq : grpcReqModelOf GF etcdserverpb.StatusRequest.ty = some (pbStatusRequestT (GF := GF)))
-    (hrep : grpcRepModelOf GF etcdserverpb.StatusResponse.ty = some (pbStatusResponseT (GF := GF)))
+    (hreq : grpcReqOk (pbStatusRequestT (GF := GF)))
+    (hrep : grpcRepOk (pbStatusResponseT (GF := GF)))
     (wp_Close : grpc.ClientConn.Close.spec (GF := GF) (hG := hG)) :
     maintStatusCall (maintenanceReceiver Member) P :=
   maintenance.Status.wp_proof Member P svc

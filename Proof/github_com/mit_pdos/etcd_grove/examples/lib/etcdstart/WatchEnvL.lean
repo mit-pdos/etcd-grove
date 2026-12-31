@@ -13,6 +13,7 @@ module
 
 public import Proof.go_etcd_io.etcd.client.v3.InvClientNewResult
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.HistoryModel
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.WatchReqCodec
 
 @[expose] public section
 
@@ -104,7 +105,7 @@ theorem watchEnvL_conn [_root_.Perennial.errors.Assumptions] [_root_.Perennial.f
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb ∗
       isPkgInit (PROP := IProp GF) pkg_id.context ∗ client.eofOk ∗
-      (□ [∗list] m ∈ ms, isGrpcStreamMd (Req := v3rpc.pbWatchRequest) (Rep := v3rpc.pbWatchResponse)
+      (□ [∗list] m ∈ ms, isGrpcStreamMd (Req := v3rpc.pbWatchRequestU) (Rep := v3rpc.pbWatchResponseU)
         m.1 go!"/etcdserverpb.Watch/Watch" (v3rpc.watchUp m.2.1)
         (fun md => v3rpc.watchSpec m.2.1 m.2.2 (auth.mdTokenOf md))) ∗
       (□ ∀ i : Nat, ⌜i < ms.length⌝ -∗ client.watchMemberFactsM ((watchEnvL m0 ms γr pfx).atIdx i)) ⊢
@@ -117,7 +118,7 @@ theorem watchEnvL_conn [_root_.Perennial.errors.Assumptions] [_root_.Perennial.f
   rw [watchEnvL_addrs]
   iframe #
   isplitr
-  · iapply (isGrpcStreamsMd_of_big (Req := v3rpc.pbWatchRequest) (Rep := v3rpc.pbWatchResponse)
+  · iapply (isGrpcStreamsMd_of_big (Req := v3rpc.pbWatchRequestU) (Rep := v3rpc.pbWatchResponseU)
       go!"/etcdserverpb.Watch/Watch")
     rw [BigSepL.bigSepL_map]
     iapply (BigSepL.bigSepL_impl (PROP := IProp GF)) $$ Hs

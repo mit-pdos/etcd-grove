@@ -26,9 +26,15 @@ theorem snapshotRegRepSat [etcdserverpb.Assumptions] : (pbSnapshotResponseT (GF 
 axiom pbSnapshotRequestT_reg :
     streamReqModelOf GF etcdserverpb.SnapshotRequest.ty = some (pbSnapshotRequestT (GF := GF))
 
+/-- `pbSnapshotRequestT` may be used (registered). -/
+theorem pbSnapshotRequestT_ok : streamReqOk (pbSnapshotRequestT (GF := GF)) := .of_reg rfl pbSnapshotRequestT_reg
+
 /-- Each Snapshot response carries a chunk or the final checksum. -/
 axiom pbSnapshotResponseT_reg :
     streamRepModelOf GF etcdserverpb.SnapshotResponse.ty = some (pbSnapshotResponseT (GF := GF))
+
+/-- `pbSnapshotResponseT` may be used (registered). -/
+theorem pbSnapshotResponseT_ok : streamRepOk (pbSnapshotResponseT (GF := GF)) := .of_reg rfl pbSnapshotResponseT_reg
 
 end Perennial.EtcdGrove
 end

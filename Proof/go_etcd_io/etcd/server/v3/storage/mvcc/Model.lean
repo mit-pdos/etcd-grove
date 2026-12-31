@@ -23,14 +23,15 @@ revision and version), or nothing if the key is absent.
 
 **The key bucket** (the backend's `Key` bucket) maps the bytes of a revision
 (`revBytes`: 8 big-endian bytes of the main, `_`, 8 of the sub, and `t` for a tombstone) to
-the protobuf encoding of the key-value the change wrote (`kvEncode`, an opaque encoding:
-`proto.Marshal`/`Unmarshal` are the trust boundary; a tombstone's value is the key alone,
-`zeroKv`): `bucketOf log`.
+the protobuf encoding of the key-value the change wrote (`kvEncode`, what `proto.Marshal` writes and
+`proto.Unmarshal` reads back, both proved over `mvccpb.KeyValue`'s generated codec; a tombstone's value is the key
+alone, `zeroKv`): `bucketOf log`.
 -/
 module
 
 public import Proof.go_etcd_io.etcd.cache.v3.InvEtcdTxn
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvCindex
+public import Proof.go_etcd_io.etcd.api.v3.mvccpb.PbKeyValueWire
 
 @[expose] public section
 
@@ -437,9 +438,43 @@ def indexOf (evs : List Ev) : IndexM := evs.foldl idxApply []
 
 /-! ## The key bucket -/
 
-/-- The protobuf encoding of a `mvccpb.KeyValue` (`proto.Marshal`): opaque; its only
-properties are the trusted specs of `Marshal` and `Unmarshal`. -/
-opaque kvEncode : EtcdKv → GoString
+/-- A key-value as a `mvccpb.KeyValue`'s wire content, with no unknown fields. -/
+def kvWireC (kv : EtcdKv) : EtcdPb.KvC :=
+  ⟨kv.key, kv.createRev, kv.modRev, kv.version, kv.value, kv.lease, []⟩
+
+/-- **The protobuf encoding of a `mvccpb.KeyValue` with no unknown fields**: the bytes its generated marshal writes
+(`EtcdPb.kvEnc`, `mvccpb/PbKeyValueWire.lean`; opaque until 2026-12-28). -/
+def kvEncode (kv : EtcdKv) : GoString := EtcdPb.kvEnc (kvWireC kv)
+
+/-- The encoding's length: the key's and the value's bytes and at most 66 of framing (six one-byte tags, six varints
+of at most 10 bytes). -/
+theorem kvEncode_length_le (kv : EtcdKv) (hk : kv.key.length < 2 ^ 64) (hv : kv.value.length < 2 ^ 64) :
+    (kvEncode kv).length ≤ kv.key.length + kv.value.length + 128 := by
+  have hvs : ∀ n < 2 ^ 64, varintSize n ≤ 10 := fun n h =>
+    varintSize_le_of_lt128 9 n (Nat.lt_of_lt_of_le h (by decide))
+  have hvar : ∀ x : w64, EtcdPb.varSize x ≤ 11 := by
+    intro x
+    unfold EtcdPb.varSize
+    split
+    · omega
+    · have := hvs (uint.nat x) (by word); omega
+  have hlen : ∀ bs : List w8, bs.length < 2 ^ 64 → EtcdPb.lenSize bs ≤ bs.length + 11 := by
+    intro bs h
+    unfold EtcdPb.lenSize
+    split
+    · omega
+    · have := hvs _ h; omega
+  unfold kvEncode
+  rw [EtcdPb.kvEnc_length]
+  have h1 := hlen _ hk
+  have h2 := hlen _ hv
+  have h3 := hvar kv.createRev
+  have h4 := hvar kv.modRev
+  have h5 := hvar kv.version
+  have h6 := hvar kv.lease
+  unfold EtcdPb.kvSize kvWireC
+  simp only [List.length_nil]
+  omega
 
 /-- The bytes of a revision as a key of the backend's `Key` bucket (`BucketKeyToBytes`): the
 main and the sub in big-endian, separated by `_`, and `t` appended for a tombstone. -/

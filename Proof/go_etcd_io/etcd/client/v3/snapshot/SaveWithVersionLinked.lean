@@ -400,8 +400,8 @@ theorem SaveWithVersion.wp_proof (lg : Loc) (cfg : Config) (ep : GoString)
     (hclean : FsNoErr) (hpath : PathFits (child d b))
     (hfits : PathFits (child d (b ++ go!".part")))
     (cd : context.ContextDesc (IProp GF)) (accept : Data → Nat → Prop) (digest : List w8 → List w8)
-    (hreq : streamReqModelOf GF etcdserverpb.SnapshotRequest.ty = some pbSnapshotRequestT)
-    (hrep : streamRepModelOf GF etcdserverpb.SnapshotResponse.ty = some pbSnapshotResponseT)
+    (hreq : streamReqOk (pbSnapshotRequestT (GF := GF)))
+    (hrep : streamRepOk (pbSnapshotResponseT (GF := GF)))
     (finish : Completion GF := none) :
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3.snapshot ∗
       levelTok 0 ∗ clientCfgOk cfg [ep] ∗ zapLoggerOk lg ∗ lg.[go_uber_org.zap.Logger, go!"name"] ↦□ go!"" ∗

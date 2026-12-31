@@ -749,7 +749,7 @@ theorem members_shares [ρ : RemoteGS] (d : Deployment) (boot : List LogEntry) (
 
 /-- The Maintenance workload uses the same endpoints in each round. -/
 def maintCalls (d : Deployment) : IProp GF :=
-  iprop(□ (⌜∃ w ∈ d.workloads, w.kind = W64 11 ∨ w.kind = W64 14⌝ → maintShare (Gg := Gg) (d.members.map Member.client)))
+  iprop(□ (⌜∃ w ∈ d.workloads, w.kind = W64 11 ∨ w.kind = W64 14 ∨ w.kind = W64 18⌝ → maintShare (Gg := Gg) (d.members.map Member.client)))
 
 instance maintCalls_persistent (d : Deployment) : Persistent (maintCalls (Gg := Gg) d) := by
   unfold maintCalls; infer_instance
@@ -852,11 +852,11 @@ theorem etcd_start_stable_regs (d : Deployment) (Hd : d.WellFormed) (ha : d.cfg.
     [∗list] a ∈ eps, leaseMember (Gg := Gg) c.view a)
   ihave #Hreads : iprop(□ (healthRevUpd c.γk -∗ reads)) $$ []
   · unfold reads; iintro !> #Hru; iframe Hmaint Hhealth Hru Hlm
-  have hmaint : ∀ [ρ : RemoteGS] (j : Nat) (w : Workload), d.workloads[j]? = some w → (w.kind = W64 11 ∨ w.kind = W64 14) →
+  have hmaint : ∀ [ρ : RemoteGS] (j : Nat) (w : Workload), d.workloads[j]? = some w → (w.kind = W64 11 ∨ w.kind = W64 14 ∨ w.kind = W64 18) →
       reads ⊢ startShares (Gg := Gg) d boot (d.members.length + j) := by
     intro ρ j w hj hk
     obtain ⟨ns, -, he⟩ := startShares_orch' (Gg := Gg) Hd (boot := boot) hj
-    rw [he, wlShareH_ne (by rcases hk with h | h <;> rw [h] <;> decide), wlShare_maint hk]
+    rw [he, wlShareH_ne (by rcases hk with h | h | h <;> rw [h] <;> decide), wlShare_maint hk]
     unfold reads maintCalls
     iintro ⟨⟨#Hm, -⟩, -⟩
     iapply Hm
@@ -874,16 +874,17 @@ theorem etcd_start_stable_regs (d : Deployment) (Hd : d.WellFormed) (ha : d.cfg.
     iapply Hh
     ipureintro; exact ⟨w, List.mem_of_getElem? hj, hk⟩
   have hread : ∀ [ρ : RemoteGS] (j : Nat) (w : Workload), d.workloads[j]? = some w →
-      (w.kind = W64 7 ∨ w.kind = W64 11 ∨ w.kind = W64 14 ∨ w.kind = W64 17) →
+      (w.kind = W64 7 ∨ w.kind = W64 11 ∨ w.kind = W64 14 ∨ w.kind = W64 17 ∨ w.kind = W64 18) →
       reads ⊢ startShares (Gg := Gg) d boot (d.members.length + j) := by
     intro ρ j w hj hk
-    rcases hk with hk | hk | hk | hk
+    rcases hk with hk | hk | hk | hk | hk
     · unfold reads
       iintro ⟨-, H⟩
       iapply hlease7 j w hj hk $$ H
     · exact hmaint j w hj (Or.inl hk)
-    · exact hmaint j w hj (Or.inr hk)
+    · exact hmaint j w hj (Or.inr (Or.inl hk))
     · exact hhealth j w hj hk
+    · exact hmaint j w hj (Or.inr (Or.inr hk))
   rcases class_authOff Hd ha with ⟨hw0, hn0⟩ | ⟨-, hls, hn0⟩ |
       ⟨j, s, ns, hj, hns, hsk, hoth, hnoth, hsb, hlmn⟩ | ⟨-, hpk, hn0, hlmn⟩ |
       ⟨writer, hwriter, -, hlocks, hn0, hlmr⟩ | ⟨hq23, hqoth, hn0, hlmq⟩
@@ -911,14 +912,14 @@ theorem etcd_start_stable_regs (d : Deployment) (Hd : d.WellFormed) (ha : d.cfg.
         iprop(reads ∗ kvLeaseRight c.view.kv) ⊢
           startShares (Gg := Gg) (ρ := ρ0) d boot (d.members.length + k) := by
       intro k x hx
-      by_cases hm : x.kind = W64 11 ∨ x.kind = W64 14
+      by_cases hm : x.kind = W64 11 ∨ x.kind = W64 14 ∨ x.kind = W64 18
       · iintro ⟨H, -⟩
         iapply hmaint (ρ := ρ0) k x hx hm $$ H
       by_cases hh : x.kind = W64 17
       · iintro ⟨H, -⟩
         iapply hhealth (ρ := ρ0) k x hx hh $$ H
       have hk := hls x (List.mem_of_getElem? hx)
-      refine .trans ?_ (hlease (ρ := ρ0) k x hx (by rcases hk with h | h | h | h | h | h; exact Or.inl h; exact Or.inr (Or.inl h); exact Or.inr (Or.inr h); exact absurd (Or.inl h) hm; exact absurd (Or.inr h) hm; exact absurd h hh))
+      refine .trans ?_ (hlease (ρ := ρ0) k x hx (by rcases hk with h | h | h | h | h | h | h; exact Or.inl h; exact Or.inr (Or.inl h); exact Or.inr (Or.inr h); exact absurd (Or.inl h) hm; exact absurd (Or.inr (Or.inl h)) hm; exact absurd h hh; exact absurd (Or.inr (Or.inr h)) hm))
       unfold reads
       iintro ⟨⟨-, #H⟩, #HR⟩
       isplitl []
@@ -956,7 +957,7 @@ theorem etcd_start_stable_regs (d : Deployment) (Hd : d.WellFormed) (ha : d.cfg.
         rw [hj] at hx
         exact ⟨rfl, (Option.some.inj hx).symm⟩
       · have h7 := hoth k x hx hkj
-        rcases h7 with h7 | h7 | h7 | h7 <;> rw [h7] at hk <;>
+        rcases h7 with h7 | h7 | h7 | h7 | h7 <;> rw [h7] at hk <;>
           rcases hsk with h | h | h <;> rw [h] at hk <;> exact absurd hk (by decide)
     -- the orchestrators: the sole writer's share to `j`, the lease shares to the others
     have hS1 : ∀ [ρ : RemoteGS] (k : Nat) (x : Workload), d.workloads[k]? = some x → x.kind ∈ [s.kind] →
@@ -1144,7 +1145,7 @@ theorem etcd_start_stable_regs (d : Deployment) (Hd : d.WellFormed) (ha : d.cfg.
         reads ⊢
           startShares (Gg := Gg) (ρ := ρ0) d boot (d.members.length + k) := by
       intro k x hx hk
-      rcases hpk x (List.mem_of_getElem? hx) with h | h | h | h | h | h | h | h | h | h | h
+      rcases hpk x (List.mem_of_getElem? hx) with h | h | h | h | h | h | h | h | h | h | h | h
       · exact absurd (by rw [h]; decide) hk
       · exact absurd (by rw [h]; decide) hk
       · exact hread (ρ := ρ0) k x hx (Or.inl h)
@@ -1153,9 +1154,10 @@ theorem etcd_start_stable_regs (d : Deployment) (Hd : d.WellFormed) (ha : d.cfg.
       · exact absurd (by rw [h]; decide) hk
       · exact absurd (by rw [h]; decide) hk
       · exact hmaint (ρ := ρ0) k x hx (Or.inl h)
-      · exact hmaint (ρ := ρ0) k x hx (Or.inr h)
+      · exact hmaint (ρ := ρ0) k x hx (Or.inr (Or.inl h))
       · exact hhealth (ρ := ρ0) k x hx h
       · exact absurd (by rw [h]; decide) hk
+      · exact hmaint (ρ := ρ0) k x hx (Or.inr (Or.inr h))
     imodintro
     iexists ρ0
     isplitl []
@@ -1251,7 +1253,7 @@ theorem etcd_start_stable_regs (d : Deployment) (Hd : d.WellFormed) (ha : d.cfg.
       · ipureintro
         refine ⟨rfl, hcret.trans (cretOf_quota (fun w hw h3 => ?_) hq23), ⟨hnm.1, hnm.2.1, by rw [hrev]; exact Nat.le_refl 1⟩, hkvs, hch,
           bootSt_kmOk c.γk hlog (distPs d) _ hbl⟩
-        rcases hqoth w hw with h | h | h | h | h <;> (rw [h] at h3; exact absurd h3 (by decide))
+        rcases hqoth w hw with h | h | h | h | h | h <;> (rw [h] at h3; exact absurd h3 (by decide))
       iframe Hmem Hregs Hstep Hdar
       isplitl []
       · iExactEq Hkvi; rfl
@@ -1283,10 +1285,10 @@ theorem etcd_start_stable (d : Deployment) (Hd : d.WellFormed) (ha : d.cfg.auth 
 
 /-- The original service table suffices when no orchestrator invokes Maintenance (nor moves the leader: #101
 item 10's `moveLeader` calls the Maintenance table's `Status` and `MoveLeader`), nor asks the members' health endpoints
-(#102 item 9: kind 17 needs every member's `Range` at its floor, the Maintenance start's), nor lists the alarms
-(#102 item 16: kind 23). -/
+(#102 item 9: kind 17 needs every member's `Range` at its floor, the Maintenance start's), nor uses the downgrade API (#102 item 10:
+`Status` and `Downgrade`), nor lists the alarms (#102 item 16: kind 23). -/
 def Deployment.NoMaint (d : Deployment) : Prop :=
-  ¬ ∃ w ∈ d.workloads, w.kind = W64 11 ∨ w.kind = W64 14 ∨ w.kind = W64 17 ∨ w.kind = W64 23
+  ¬ ∃ w ∈ d.workloads, w.kind = W64 11 ∨ w.kind = W64 14 ∨ w.kind = W64 17 ∨ w.kind = W64 18 ∨ w.kind = W64 23
 
 theorem etcd_start_stable_legacy (d : Deployment) (hlegacy : d.NoMaint) (Hd : d.WellFormed) (ha : d.cfg.auth = false) (boot : List LogEntry)
     (Hbf : BootFacts d boot) (Hrb : receiptBound GF ≤ 2 ^ 60) (hV : Nonempty (client.WEnv GF))
@@ -1314,7 +1316,7 @@ theorem etcd_start_stable_legacy (d : Deployment) (hlegacy : d.NoMaint) (Hd : d.
   · iunfold maintCalls
     iintro !> %hw
     obtain ⟨w, hm, hk⟩ := hw
-    exact absurd ⟨w, hm, hk.imp_right Or.inl⟩ hlegacy
+    exact absurd ⟨w, hm, by rcases hk with h | h | h <;> rw [h] <;> decide⟩ hlegacy
   ihave #Hh0 : healthCalls (Gg := Gg) d c.γk $$ []
   · iunfold healthCalls
     iintro !> %hw
@@ -1324,7 +1326,7 @@ theorem etcd_start_stable_legacy (d : Deployment) (hlegacy : d.NoMaint) (Hd : d.
   · iunfold quotaCalls
     iintro %hw
     obtain ⟨w, hm, hk⟩ := hw
-    exact absurd ⟨w, hm, Or.inr (Or.inr (Or.inr hk))⟩ hlegacy
+    exact absurd ⟨w, hm, Or.inr (Or.inr (Or.inr (Or.inr hk)))⟩ hlegacy
   iapply (etcd_start_stable d Hd ha boot Hbf Hrb hV hAs c Hc) $$ Hreg Hcf Hetcd Hmem Hlm Hm0 Hh0 Hq0 Hn
 
 -- (#90 pg26, S7a) the start allocates the clock tie's mirror (`clusterStartDC_tie`: the lease mode is revocable)

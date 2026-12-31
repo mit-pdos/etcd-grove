@@ -10,7 +10,7 @@ Package `replica`: the recorder's gRPC server over the main tree's gRPC (quepaxa
 * `serve` makes a server (`grpc.NewServer()`, no options), registers the service, listens at its wildcard
   `recLis k` (`Listen`'s atomic update from `grpcLisAt`: `grpc_listen_lis_au`) and serves on the
   listener with `Serve`'s wildcard token (`grpcServeTokOn`: the open listener at the wildcard,
-  `netListenerOpenOn_of_listen`; the replies bounded, `consensusSvc_repliesBounded`; every address the
+  `netListenerOpenOn_of_listen`; the replies bounded, `consensus_serves`; every address the
   wildcard takes serving the table, `recLisG`; the registrations serving it); on a failed `Listen` it
   sleeps and tries again; when `Serve` returns it starts over.
 -/
@@ -84,12 +84,12 @@ theorem consensus_descIs :
   iframe #
   try (iexists sd.Metadata'; iframe #)
 
-/-- **Recorder `k`'s registrations serve its table** (no interceptors, no streams). -/
-theorem consensus_serves (γ : QNames) (k : Nat) (gc re : Loc) :
+/-- **Recorder `k`'s registrations serve its table, every reply bounded** (no interceptors, no streams). -/
+theorem consensus_serves [gsp : hyp.GrpcSpecs GF] (γ : QNames) (k : Nat) (gc re : Loc) :
     isPkgInit (PROP := IProp GF) pkg_id.raxos.replica.src ∗
       gc.[GRPCConnection, go!"Recorder"] ↦□ re ∗ isRecorder γ k re ⊢
     grpcServes (consensusSvc (G := hG.goose_globalGS) γ k) [] []
-      (descRegs go!"Consensus" consensusMds (connIface gc)) [] := by
+      (descRegs go!"Consensus" consensusMds (connIface gc)) [] true := by
   iintro ⟨#Hpkg, #Hgc, #Hre⟩
   rw [consensus_regs]
   unfold grpcServes
@@ -108,7 +108,7 @@ theorem consensus_serves (γ : QNames) (k : Nat) (gc re : Loc) :
     · iexists (pbProposerMessageT (GF := GF)), (pbRecorderResponseT (GF := GF)), espSpecH γ k, false
       isplitr
       · ipureintro
-        exact ⟨pbProposerMessageT_reqReg, pbRecorderResponseT_repReg, rfl⟩
+        exact ⟨gsp.Codecs.ProposerMessage, gsp.Codecs.RecorderResponse, rfl, fun _ => pbRecorderResponseT_bounded⟩
       simp only [Bool.false_eq_true, ↓reduceIte]
       iapply esp_runOkG γ k gc re
       iframe #
@@ -126,7 +126,7 @@ theorem consensus_serves (γ : QNames) (k : Nat) (gc re : Loc) :
     · iexists (pbDecideRequestT (GF := GF)), (pbDecideResponseT (GF := GF)), fetchSpecH γ, false
       isplitr
       · ipureintro
-        exact ⟨pbDecideRequestT_reqReg, pbDecideResponseT_repReg, rfl⟩
+        exact ⟨gsp.Codecs.DecideRequest, gsp.Codecs.DecideResponse, rfl, fun _ => pbDecideResponseT_bounded⟩
       simp only [Bool.false_eq_true, ↓reduceIte]
       iapply fetch_runOkG γ k gc re
       iframe #
@@ -144,7 +144,7 @@ theorem consensus_serves (γ : QNames) (k : Nat) (gc re : Loc) :
     · iexists (pbDecisionsT (GF := GF)), (pbEmptyT (GF := GF)), informSpecH γ, false
       isplitr
       · ipureintro
-        exact ⟨pbDecisionsT_reqReg, pbEmptyT_repReg, rfl⟩
+        exact ⟨gsp.Codecs.Decisions, gsp.Codecs.Empty, rfl, fun _ => pbEmptyT_bounded⟩
       simp only [Bool.false_eq_true, ↓reduceIte]
       iapply inform_runOkG γ k gc re
       iframe #
@@ -252,8 +252,6 @@ theorem wp_serveG [ThreadBoundLe GF (2 ^ 30)] (γ : QNames) (k : Nat) (r gc : Lo
       · iapply netListenerOpenOn_of_listen li l (recLis k) $$ [$Hli $Hlo $Hon]
       isplitr
       · ipureintro; exact consensus_nodup gc _ _
-      isplitr
-      · iapply consensusSvc_repliesBounded
       isplitr
       · iexists _, π, σ
         iexact Hl

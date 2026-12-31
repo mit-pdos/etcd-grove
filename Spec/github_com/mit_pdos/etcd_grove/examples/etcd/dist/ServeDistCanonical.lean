@@ -115,7 +115,7 @@ setting, the lease mode and the workload premises in place of substitutions, so 
 deployment premises from the top level's `EtcdEnv` (`repliesFit`, `leasePeers`):
 * `grpcRepliesFit` unconditionally (E's ruling 2, option (ii); `specCanon` premises it at auth on only): the auth-off
   route builds `grpcServeTokAt` from it;
-  it leaves this precondition once `grpcRepliesBounded` is proved for the auth-off table (#81 W8, FIT steps 5-6);
+  it leaves this precondition once `SendBounded` is proved for the auth-off table (#81 W8, FIT steps 5-6);
 * `leasePeersOk` (#92 7587456267, approved 7587499593; `specCanon` premises it too): the `.none` table keeps
   `LeaseTimeToLive`, and a follower's `leaseTimeToLive`
   forwards to the leader's peer URLs in every lease mode (`server/etcdserver/v3_server.go:637-697` at the fork

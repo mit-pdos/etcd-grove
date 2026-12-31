@@ -9,6 +9,7 @@ round trip `authRoleGrantPermissionReqDecodeC_enc`, the decoded size bound `auth
 -/
 module
 
+public import Proof.google_golang_org.protobuf.proto.PbExactOk
 public import Proof.google_golang_org.protobuf.proto.PbCodecOk
 public import Proof.google_golang_org.protobuf.proto.PbOwned
 public import Spec.go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleGrantPermissionRequest__PbModelSize
@@ -382,6 +383,105 @@ theorem pbAuthRoleGrantPermissionReqC_ownedOk
     wp_apply (wp_Reset l) $$ [$Hany]
     iapply HΦ
     try iframe
+
+set_option synthInstance.maxSize 512 in
+set_option synthInstance.maxHeartbeats 200000 in
+set_option maxHeartbeats 2000000 in
+/-- **`etcdserverpb.AuthRoleGrantPermissionRequest`'s generated marshal writes the content's encoding at every size** (`PbExactOk`); a nil error only for a
+content that marshals. -/
+theorem pbAuthRoleGrantPermissionReqC_exactOk
+    (wp_Size : AuthRoleGrantPermissionRequest.PbModelSize.spec (GF := GF) (hG := hG))
+    (wp_SizeOwned : AuthRoleGrantPermissionRequest.PbModelSize.specOwned (GF := GF) (hG := hG))
+    (wp_Append : AuthRoleGrantPermissionRequest.PbModelAppend.specExact (GF := GF) (hG := hG)) :
+    PbExactOk (pbAuthRoleGrantPermissionReqC (GF := GF)) pbAuthRoleGrantPermissionReqO
+      (fun c => (pbAuthRoleGrantPermissionReqC (GF := GF)).data.marshals ((pbAuthRoleGrantPermissionReqC (GF := GF)).data.modelOf c)) := by
+  refine pbExactOk_intro ?_ ?_ ?_ ?_ <;>
+    simp only [pbAuthRoleGrantPermissionReqC_ty, pbAuthRoleGrantPermissionReqC_roC, pbAuthRoleGrantPermissionReqO_ownC]
+  -- PbModelSize(false), frozen
+  · intro l (c : AuthRoleGrantPermissionReqC)
+    wp_start_folded as #Hro
+    ihave #Hat : isPkgInit (PROP := IProp GF) pkg_id.sync.atomic $$ []
+    · iPkgInit
+    wp_apply (wp_Size l c false false (fun h => by cases h)) $$ [$Hat $Hro] as %n -
+    · simp only [Bool.false_eq_true, ↓reduceIte]
+      itrivial
+    iapply HΦ
+    itrivial
+  -- PbModelSize(false), owned
+  · intro l (c : AuthRoleGrantPermissionReqC)
+    wp_start_folded as Hown
+    ihave #Hat : isPkgInit (PROP := IProp GF) pkg_id.sync.atomic $$ []
+    · iPkgInit
+    iunfold authRoleGrantPermissionReqOwnC at Hown
+    icases Hown with ⟨%sc, %ph, Hown⟩
+    wp_apply (wp_SizeOwned l c sc ph false) $$ [$Hat $Hown] as %n ⟨%sc', Hown, -⟩
+    · simp only [Bool.false_eq_true, ↓reduceIte]; itrivial
+    iapply HΦ
+    unfold authRoleGrantPermissionReqOwnC
+    iexists sc', ph
+    iexact Hown
+  -- PbModelAppend(b, true), frozen
+  · intro l (c : AuthRoleGrantPermissionReqC) b bs
+    wp_start_folded as ⟨#Hro, Hb, Hcap⟩
+    ihave #Hat : isPkgInit (PROP := IProp GF) pkg_id.sync.atomic $$ []
+    · iPkgInit
+    iunfold authRoleGrantPermissionReqRoC at Hro
+    icases Hro with ⟨%Hl, #Hsubs, #Hpb, -⟩
+    iunfold authRoleGrantPermissionReqSubs at Hsubs
+    icases Hsubs with ⟨%ph, #HN, #HH, #Hh⟩
+    iunfold pbMsg at Hpb
+    icases Hpb with ⟨-, ⟨%us, #HU, #HUs⟩, -⟩
+    wp_apply (wp_Append l DFrac.discard DFrac.discard ph us c b bs true Hl)
+      $$ [$Hat $HN $HH $Hh $HU $HUs $Hb $Hcap] as %b' %err ⟨-, -, -, -, Hr⟩
+    iapply HΦ
+    iintro %He
+    ihave ⟨Hb', Hcap', %hq⟩ := Hr $$ %He
+    rw [pbEncC_pbAuthRoleGrantPermissionReqC]
+    isplitl [Hb']
+    · iexact Hb'
+    isplitl [Hcap']
+    · iexact Hcap'
+    ipureintro; exact (pbAuthRoleGrantPermissionReqC_marshals c).2 hq
+  -- PbModelAppend(b, true), owned: its struct split into its fields
+  · intro l (c : AuthRoleGrantPermissionReqC) b bs
+    wp_start_folded as ⟨Hown, Hb, Hcap⟩
+    ihave #Hat : isPkgInit (PROP := IProp GF) pkg_id.sync.atomic $$ []
+    · iPkgInit
+    iunfold authRoleGrantPermissionReqOwnC at Hown
+    icases Hown with ⟨%sc, %ph, Hown⟩
+    iunfold authRoleGrantPermissionReqOwnP at Hown
+    icases Hown with ⟨%sv, Hl, %Hv, #Hh, ⟨%du, HUs⟩⟩
+    icases typedPointsto_not_null_dup _ _ _ $$ Hl with ⟨Hl, %Hl0⟩
+    obtain ⟨hnm, hph, hsc, Huf⟩ := Hv
+    rcases sv with ⟨st, NMv, PH, us, S⟩
+    simp only at hnm hph hsc
+    subst NMv PH S
+    iStructNamed Hl
+    wp_apply (wp_Append l (DFrac.own 1) du ph us c b bs true Hl0)
+      $$ [$Hat $Name $Perm $Hh $unknownFields $HUs $Hb $Hcap]
+      as %b' %err ⟨Name, Perm, HU, HUs, Hr⟩
+    iapply HΦ
+    isplitr [Hr]
+    · unfold authRoleGrantPermissionReqOwnC authRoleGrantPermissionReqOwnP
+      iexists _, ph
+      iexists (etcdserverpb.AuthRoleGrantPermissionRequest.mk st c.name ph us
+        _)
+      isplitl [state Name Perm HU sizeCache]
+      · iapply typedPointsto_combine _ _ _ Hl0
+        simp only [TypedPointsto.typedPointstoDef]
+        iframe
+      isplitr
+      · ipureintro; exact ⟨rfl, rfl, rfl, Huf⟩
+      iframe Hh
+      iexists du; iexact HUs
+    iintro %He
+    ihave ⟨Hb', Hcap', %hq⟩ := Hr $$ %He
+    rw [pbEncC_pbAuthRoleGrantPermissionReqC]
+    isplitl [Hb']
+    · iexact Hb'
+    isplitl [Hcap']
+    · iexact Hcap'
+    ipureintro; exact (pbAuthRoleGrantPermissionReqC_marshals c).2 hq
 
 end proof
 

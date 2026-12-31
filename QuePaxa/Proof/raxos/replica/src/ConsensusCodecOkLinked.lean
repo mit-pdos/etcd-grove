@@ -1,18 +1,12 @@
 /-
-**QuePaxa's six `Consensus` message models, restated over their instances, are protobuf's codec** (#81 K-a2,
-step S6 preparation, 2026-12-04; survey rows 39-44): each `*_codecAt` (`EmptyCodec.lean`, `DecideRequestCodec`,
-`DecisionsCodec`, `RecorderResponseCodec`, `DecideResponseCodec`, `ProposerMessageCodec`) with its instance's
-linked contracts (`Pb*CodecOkLinked.lean`). The three replies are closed (#37's freeze laws, or none needed);
-the three requests use their instance's freeze law (#37's, `PbOwnFreeze.lean`): all six closed. A linking module; nothing imports it.
+**grpc may use QuePaxa's six `Consensus` message models** (`ConsensusCodecs`): each model's `pb*T_codecAt`
+(`*Codec.lean`) with its instance's linked contracts (`Pb*CodecOkLinked.lean`) and freeze law (`PbOwnFreeze.lean`).
+A linking module: `Replica/Results.lean`'s `grpcSpecs_linked` takes it.
 -/
 module
 
-public import QuePaxa.Proof.raxos.replica.src.EmptyCodec
-public import QuePaxa.Proof.raxos.replica.src.DecideRequestCodec
-public import QuePaxa.Proof.raxos.replica.src.DecisionsCodec
-public import QuePaxa.Proof.raxos.replica.src.RecorderResponseCodec
-public import QuePaxa.Proof.raxos.replica.src.DecideResponseCodec
-public import QuePaxa.Proof.raxos.replica.src.ProposerMessageCodec
+public import QuePaxa.Proof.raxos.replica.src.PerTypeConsensus
+public import Proof.google_golang_org.grpc.PbgenTys
 public import QuePaxa.Proof.raxos.replica.src.PbEmptyCodecOkLinked
 public import QuePaxa.Proof.raxos.replica.src.PbDecideRequestCodecOkLinked
 public import QuePaxa.Proof.raxos.replica.src.PbDecisionsCodecOkLinked
@@ -37,41 +31,45 @@ variable [sem : go.Semantics]
 variable [package_sem : raxos.replica.src.Assumptions]
 variable [models_lab.pbcodec.Assumptions]
 
-/-- **`Empty`'s reply model, restated, is protobuf's codec** (closed). -/
-theorem pbEmptyTU_codecOkE : (pbEmptyTU (GF := GF)).CodecOkE emptyRepEnc :=
-  ProtoMsg.codecOkE_of pbQpEmptyC_codecOk_linked pbQpEmptyC_ownedOk_linked pbEmptyTU_codecAt
-
-/-- **`RecorderResponse`'s reply model, restated, is protobuf's codec** (closed). -/
-theorem pbRecorderResponseTU_codecOkE : (pbRecorderResponseTU (GF := GF)).CodecOkE rrRepEnc :=
-  ProtoMsg.codecOkE_of pbQpRrC_codecOk_linked pbQpRrC_ownedOk_linked pbRecorderResponseTU_codecAt
-
-/-- **`DecideResponse`'s reply model, restated, is protobuf's codec** (closed). -/
-theorem pbDecideResponseTU_codecOkE : (pbDecideResponseTU (GF := GF)).CodecOkE dRespRepEnc :=
-  ProtoMsg.codecOkE_of pbQpDecRespC_codecOk_linked pbQpDecRespC_ownedOk_linked pbDecideResponseTU_codecAt
-
-/-- **`DecideRequest`'s request model, restated, is protobuf's codec** (closed). -/
-theorem pbDecideRequestTU_codecOkE :
-    (pbDecideRequestTU (GF := GF)).CodecOkE dReqReqEnc :=
-  ProtoMsg.codecOkE_of pbQpDecReqC_codecOk_linked pbQpDecReqC_ownedOk_linked (pbDecideRequestTU_codecAt (fun l c => qpDecReqOwnC_freeze l c ⊤))
-
-/-- **`Decisions`' request model, restated, is protobuf's codec** (closed). -/
-theorem pbDecisionsTU_codecOkE :
-    (pbDecisionsTU (GF := GF)).CodecOkE decsReqEnc :=
-  ProtoMsg.codecOkE_of pbQpDecsC_codecOk_linked pbQpDecsC_ownedOk_linked (pbDecisionsTU_codecAt (fun l c => qpDecsOwnC_freeze l c ⊤))
-
-/-- **`ProposerMessage`'s request model, restated, is protobuf's codec** (closed). -/
-theorem pbProposerMessageTU_codecOkE :
-    (pbProposerMessageTU (GF := GF)).CodecOkE pmReqEnc :=
-  ProtoMsg.codecOkE_of pbQpPmC_codecOk_linked pbQpPmC_ownedOk_linked (pbProposerMessageTU_codecAt (fun l c => qpPmOwnC_freeze l c ⊤))
+/-- **grpc may use QuePaxa's six message models**: each is protobuf's codec at its instance (`pb*T_codecAt`), whose
+contracts are proved (`Pb*CodecOkLinked.lean`): the marshal writes the content's encoding exactly, and refuses a
+content that does not marshal, or, for the two with sub-messages of sub-messages, every sender's marshals. -/
+theorem consensusCodecs_linked [HasExt Net.netExt] : ConsensusCodecs GF where
+  ProposerMessage := .of_seq pbQpPmC pbQpPmO (pbgen_src_ProposerMessage raxos.replica.src.ProposerMessage.ty.eq_1)
+    ⟨raxos.replica.src.ProposerMessage, inferInstance, inferInstance, (inferInstance :
+      IntoValTyped raxos.replica.src.ProposerMessage raxos.replica.src.ProposerMessage.ty), fun _ => .rfl⟩
+    pbQpPmC_codecOk_linked pbQpPmC_ownedOk_linked pbQpPmC_exactSeqOk_linked pbProposerMessageT_sendMarshals
+    (ProtoMsg.codecAtW_of_codecAtE (pbProposerMessageT_codecAt (fun l c => qpPmOwnC_freeze l c ⊤)))
+  DecideRequest := .of_exact pbQpDecReqC pbQpDecReqO (pbgen_src_DecideRequest raxos.replica.src.DecideRequest.ty.eq_1)
+    ⟨raxos.replica.src.DecideRequest, inferInstance, inferInstance, (inferInstance :
+      IntoValTyped raxos.replica.src.DecideRequest raxos.replica.src.DecideRequest.ty), fun _ => .rfl⟩
+    pbQpDecReqC_codecOk_linked pbQpDecReqC_ownedOk_linked pbQpDecReqC_exactOk_linked
+    (ProtoMsg.codecAtW_of_codecAtE (pbDecideRequestT_codecAt (fun l c => qpDecReqOwnC_freeze l c ⊤)))
+  Decisions := .of_exact pbQpDecsC pbQpDecsO (pbgen_src_Decisions raxos.replica.src.Decisions.ty.eq_1)
+    ⟨raxos.replica.src.Decisions, inferInstance, inferInstance, (inferInstance :
+      IntoValTyped raxos.replica.src.Decisions raxos.replica.src.Decisions.ty), fun _ => .rfl⟩
+    pbQpDecsC_codecOk_linked pbQpDecsC_ownedOk_linked pbQpDecsC_exactOk_linked
+    (ProtoMsg.codecAtW_of_codecAtE (pbDecisionsT_codecAt (fun l c => qpDecsOwnC_freeze l c ⊤)))
+  RecorderResponse := .of_exact pbQpRrC pbQpRrO (pbgen_src_RecorderResponse raxos.replica.src.RecorderResponse.ty.eq_1)
+    ⟨raxos.replica.src.RecorderResponse, inferInstance, inferInstance, (inferInstance :
+      IntoValTyped raxos.replica.src.RecorderResponse raxos.replica.src.RecorderResponse.ty), fun _ => .rfl⟩
+    pbQpRrC_codecOk_linked pbQpRrC_ownedOk_linked pbQpRrC_exactOk_linked
+    (ProtoMsg.codecAtW_of_codecAtE (pbRecorderResponseT_codecAt))
+  DecideResponse := .of_seq pbQpDecRespC pbQpDecRespO
+    (pbgen_src_DecideResponse raxos.replica.src.DecideResponse.ty.eq_1)
+    ⟨raxos.replica.src.DecideResponse, inferInstance, inferInstance, (inferInstance :
+      IntoValTyped raxos.replica.src.DecideResponse raxos.replica.src.DecideResponse.ty), fun _ => .rfl⟩
+    pbQpDecRespC_codecOk_linked pbQpDecRespC_ownedOk_linked pbQpDecRespC_exactSeqOk_linked
+    pbDecideResponseT_sendMarshals (ProtoMsg.codecAtW_of_codecAtE pbDecideResponseT_codecAt)
+  Empty := .of_exact pbQpEmptyC pbQpEmptyO (pbgen_src_Empty raxos.replica.src.Empty.ty.eq_1)
+    ⟨raxos.replica.src.Empty, inferInstance, inferInstance, (inferInstance :
+      IntoValTyped raxos.replica.src.Empty raxos.replica.src.Empty.ty), fun _ => .rfl⟩
+    pbQpEmptyC_codecOk_linked pbQpEmptyC_ownedOk_linked pbQpEmptyC_exactOk_linked
+    (ProtoMsg.codecAtW_of_codecAtE pbEmptyT_codecAt)
 
 end linked
 
--- the axioms of the checks: Lean's only
-#print axioms pbEmptyTU_codecOkE
-#print axioms pbRecorderResponseTU_codecOkE
-#print axioms pbDecideResponseTU_codecOkE
-#print axioms pbDecideRequestTU_codecOkE
-#print axioms pbDecisionsTU_codecOkE
-#print axioms pbProposerMessageTU_codecOkE
+-- the axioms of the check: Lean's only
+#print axioms consensusCodecs_linked
 
 end Perennial.raxos.msg

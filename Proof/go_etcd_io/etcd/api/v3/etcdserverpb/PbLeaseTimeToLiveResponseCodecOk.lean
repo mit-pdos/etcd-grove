@@ -8,6 +8,7 @@ the owned message holds a frozen `Header` and frozen keys (s4-design amendment 1
 -/
 module
 
+public import Proof.google_golang_org.protobuf.proto.PbExactOk
 public import Proof.google_golang_org.protobuf.proto.PbCodecOk
 public import Proof.google_golang_org.protobuf.proto.PbOwned
 public import Spec.go_etcd_io.etcd.api.v3.etcdserverpb.LeaseTimeToLiveResponse__PbModelSize
@@ -381,6 +382,106 @@ theorem pbLeaseTTLRespC_ownedOk
     wp_apply (wp_Reset l) $$ [$Hany]
     iapply HΦ
     try iframe
+
+set_option synthInstance.maxSize 512 in
+set_option synthInstance.maxHeartbeats 200000 in
+set_option maxHeartbeats 2000000 in
+/-- **`etcdserverpb.LeaseTimeToLiveResponse`'s generated marshal writes the content's encoding at every size** (`PbExactOk`); every content marshals. -/
+theorem pbLeaseTTLRespC_exactOk
+    (wp_Size : LeaseTimeToLiveResponse.PbModelSize.spec (GF := GF) (hG := hG))
+    (wp_SizeOwned : LeaseTimeToLiveResponse.PbModelSize.specOwned (GF := GF) (hG := hG))
+    (wp_Append : LeaseTimeToLiveResponse.PbModelAppend.specExact (GF := GF) (hG := hG)) :
+    PbExactOk (pbLeaseTTLRespC (GF := GF)) pbLeaseTTLRespO
+      (fun c => (pbLeaseTTLRespC (GF := GF)).data.marshals ((pbLeaseTTLRespC (GF := GF)).data.modelOf c)) := by
+  refine pbExactOk_intro ?_ ?_ ?_ ?_ <;>
+    simp only [pbLeaseTTLRespC_ty, pbLeaseTTLRespC_roC, pbLeaseTTLRespO_ownC]
+  -- PbModelSize(false), frozen
+  · intro l (c : LeaseTTLRespC)
+    wp_start_folded as #Hro
+    ihave #Hat : isPkgInit (PROP := IProp GF) pkg_id.sync.atomic $$ []
+    · iPkgInit
+    wp_apply (wp_Size l c false false (fun h => by cases h)) $$ [$Hat $Hro] as %n -
+    · simp only [Bool.false_eq_true, ↓reduceIte]
+      itrivial
+    iapply HΦ
+    itrivial
+  -- PbModelSize(false), owned
+  · intro l (c : LeaseTTLRespC)
+    wp_start_folded as Hown
+    ihave #Hat : isPkgInit (PROP := IProp GF) pkg_id.sync.atomic $$ []
+    · iPkgInit
+    iunfold leaseTTLRespOwnC at Hown
+    icases Hown with ⟨%sc, %ph, %ks, %ss, Hown⟩
+    wp_apply (wp_SizeOwned l c sc ph ks ss false) $$ [$Hat $Hown] as %n ⟨%sc', Hown, -⟩
+    · simp only [Bool.false_eq_true, ↓reduceIte]; itrivial
+    iapply HΦ
+    unfold leaseTTLRespOwnC
+    iexists sc', ph, ks, ss
+    iexact Hown
+  -- PbModelAppend(b, true), frozen
+  · intro l (c : LeaseTTLRespC) b bs
+    wp_start_folded as ⟨#Hro, Hb, Hcap⟩
+    ihave #Hat : isPkgInit (PROP := IProp GF) pkg_id.sync.atomic $$ []
+    · iPkgInit
+    iunfold leaseTTLRespRoC at Hro
+    icases Hro with ⟨%Hl, #Hsubs, #Hpb, -⟩
+    iunfold leaseTTLRespSubs at Hsubs
+    icases Hsubs with ⟨%ph, %ks, %ss, #HH, #HI, #HT, #HG, #HK, #HS, #Hk, #Hh⟩
+    iunfold pbMsg at Hpb
+    icases Hpb with ⟨-, ⟨%us, #HU, #HUs⟩, -⟩
+    wp_apply (wp_Append l DFrac.discard DFrac.discard DFrac.discard ph ks ss us c b bs true Hl)
+      $$ [$Hat $HH $HI $HT $HG $HK $HS $Hk $Hh $HU $HUs $Hb $Hcap] as %b' %err ⟨-, -, -, -, -, -, -, -, Hr⟩
+    iapply HΦ
+    iintro %He
+    ihave ⟨Hb', Hcap'⟩ := Hr $$ %He
+    rw [pbEncC_pbLeaseTTLRespC]
+    isplitl [Hb']
+    · iexact Hb'
+    isplitl [Hcap']
+    · iexact Hcap'
+    ipureintro; exact trivial
+  -- PbModelAppend(b, true), owned: its struct split into its fields
+  · intro l (c : LeaseTTLRespC) b bs
+    wp_start_folded as ⟨Hown, Hb, Hcap⟩
+    ihave #Hat : isPkgInit (PROP := IProp GF) pkg_id.sync.atomic $$ []
+    · iPkgInit
+    iunfold leaseTTLRespOwnC at Hown
+    icases Hown with ⟨%sc, %ph, %ks, %ss, Hown⟩
+    iunfold leaseTTLRespOwnP at Hown
+    icases Hown with ⟨%sv, Hl, %Hv, #Hh, ⟨%ds, HS⟩, #Hk, ⟨%du, HUs⟩⟩
+    icases typedPointsto_not_null_dup _ _ _ $$ Hl with ⟨Hl, %Hl0⟩
+    obtain ⟨hph, hid, httl, hgt, hks, hsc, Huf⟩ := Hv
+    rcases sv with ⟨st, PH, IDv, TTLv, GTv, KS, us, S⟩
+    simp only at hph hid httl hgt hks hsc
+    subst PH IDv TTLv GTv KS S
+    iStructNamed Hl
+    wp_apply (wp_Append l (DFrac.own 1) ds du ph ks ss us c b bs true Hl0)
+      $$ [$Hat $Header $ID $TTL $GrantedTTL $Keys $HS $Hk $Hh $unknownFields $HUs $Hb $Hcap]
+      as %b' %err ⟨Header, ID, TTL, GrantedTTL, Keys, HS, HU, HUs, Hr⟩
+    iapply HΦ
+    isplitr [Hr]
+    · unfold leaseTTLRespOwnC leaseTTLRespOwnP
+      iexists _, ph, ks, ss
+      iexists (etcdserverpb.LeaseTimeToLiveResponse.mk st ph c.id c.ttl c.grantedTtl ks us
+        _)
+      isplitl [state Header ID TTL GrantedTTL Keys HU sizeCache]
+      · iapply typedPointsto_combine _ _ _ Hl0
+        simp only [TypedPointsto.typedPointstoDef]
+        iframe
+      isplitr
+      · ipureintro; exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, Huf⟩
+      iframe Hh Hk
+      isplitl [HS]
+      · iexists ds; iexact HS
+      iexists du; iexact HUs
+    iintro %He
+    ihave ⟨Hb', Hcap'⟩ := Hr $$ %He
+    rw [pbEncC_pbLeaseTTLRespC]
+    isplitl [Hb']
+    · iexact Hb'
+    isplitl [Hcap']
+    · iexact Hcap'
+    ipureintro; exact trivial
 
 end proof
 

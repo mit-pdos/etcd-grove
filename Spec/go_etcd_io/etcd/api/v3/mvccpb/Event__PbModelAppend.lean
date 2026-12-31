@@ -43,6 +43,26 @@ abbrev mvccpb.Event.PbModelAppend.spec : Prop :=
       l.[mvccpb.Event, go!"unknownFields"] ↦{dq} us ∗ us ↦*{du} c.uf ∗
       b' ↦* (bs ++ eventEnc c) ∗ ownSliceCap w8 b' (DFrac.own 1) ∗ sliceKeep w8 b b' }}
 
+/-- **What `PbModelAppend` writes when it succeeds, at every size** (for `WatchResponse`'s `specExact`): no witness is
+asked, the size check after each sub-message making its length prefix right. -/
+abbrev mvccpb.Event.PbModelAppend.specExact : Prop :=
+  ∀ (l : Loc) (dq du : DFrac) (pk pp : Loc) (us : GoSlice) (c : EventC) (b : GoSlice) (bs : List w8)
+    (cached : Bool),
+  l ≠ null →
+  {{ isPkgInit (PROP := IProp GF) pkg_id.sync.atomic ∗
+      l.[mvccpb.Event, go!"Type"] ↦{dq} c.type ∗
+      l.[mvccpb.Event, go!"Kv"] ↦{dq} pk ∗ l.[mvccpb.Event, go!"PrevKv"] ↦{dq} pp ∗
+      optKv pk c.kv ∗ optKv pp c.prevKv ∗
+      l.[mvccpb.Event, go!"unknownFields"] ↦{dq} us ∗ us ↦*{du} c.uf ∗
+      b ↦* bs ∗ ownSliceCap w8 b (DFrac.own 1) }}
+    (App (App (Val (l @!! go.GoType.PointerType mvccpb.Event.ty @!! go!"PbModelAppend"))
+      (Val #b)) (Val #cached))
+  {{ (b' : GoSlice) (err : GoInterface), RET (PairV #b' #err);
+      l.[mvccpb.Event, go!"Type"] ↦{dq} c.type ∗
+      l.[mvccpb.Event, go!"Kv"] ↦{dq} pk ∗ l.[mvccpb.Event, go!"PrevKv"] ↦{dq} pp ∗
+      l.[mvccpb.Event, go!"unknownFields"] ↦{dq} us ∗ us ↦*{du} c.uf ∗
+      (⌜err = GoInterface.nil⌝ -∗ b' ↦* (bs ++ eventEnc c) ∗ ownSliceCap w8 b' (DFrac.own 1)) }}
+
 end spec
 
 end EtcdGrove

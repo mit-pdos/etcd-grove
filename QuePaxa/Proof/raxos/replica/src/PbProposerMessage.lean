@@ -419,7 +419,7 @@ instance qpPmRoC_persistent (l : Loc) (c : QpPmC) : Persistent (qpPmRoC (GF := G
 /-- The present `Proposal`'s size caches and the elements' fresh, for good. -/
 def qpPmSubFresh (pk : Loc) (ps : List Loc) (c : QpPmC) : IProp GF :=
   iprop((match c.p with | none => True | some k => qpPmPropFresh pk k) ∗
-    [∗list] p;k ∈ ps;c.slots, qpPmSlotFresh p k)
+    [∗list] p;k ∈ ps;c.slots, guardF (qpPmSlotSize k) (qpPmSlotFresh p k))
 
 instance qpPmSubFresh_persistent (pk : Loc) (ps : List Loc) (c : QpPmC) :
     Persistent (qpPmSubFresh (GF := GF) pk ps c) := by
@@ -429,7 +429,7 @@ instance qpPmSubFresh_persistent (pk : Loc) (ps : List Loc) (c : QpPmC) :
 /-- **The size caches of the frozen message, its `Proposal` and its elements fresh, for good** (`pbQpPmC`'s
 `PbCodecOk` witness). -/
 def qpPmFresh (l : Loc) (c : QpPmC) : IProp GF :=
-  iprop(pbFresh raxos.replica.src.ProposerMessage l c.uf (qpPmSize c) ∗
+  iprop(guardF (qpPmSize c) (pbFresh raxos.replica.src.ProposerMessage l c.uf (qpPmSize c)) ∗
     ∃ (pk : Loc) (ss : GoSlice) (ps : List Loc), l.[raxos.replica.src.ProposerMessage, go!"P"] ↦□ pk ∗
       l.[raxos.replica.src.ProposerMessage, go!"DecidedSlots"] ↦□ ss ∗ ss ↦*□ ps ∗ qpPmSubFresh pk ps c)
 

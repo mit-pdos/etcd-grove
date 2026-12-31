@@ -6,7 +6,7 @@
 empty map and no ids: `isDrvServer`) is registered with `Driver_ServiceDesc` (`svc.drvDescs`);
 `net.Listen` at `drvAddr` gives an open listener (`drv_listen`); `Serve` takes the right to serve the
 table (`grpcServeTok`'s first form): the registrations serve it (`drv_serves`), their names are
-distinct (`drv_nodup`), and every reply is bounded (`drvSvc_repliesBounded`).
+distinct (`drv_nodup`), and every reply is bounded (`drv_unaryBound`, `drv_streamBound`).
 -/
 module
 
@@ -52,7 +52,8 @@ theorem Server.wp_proof
     (wp_HM : svc._Driver_Meta_Handler.spec (GF := GF) (hG := hG))
     (wp_HSS : svc._Driver_ServerStream_Handler.spec (GF := GF) (hG := hG))
     (wp_HCS : svc._Driver_ClientStream_Handler.spec (GF := GF) (hG := hG))
-    (wp_HBi : svc._Driver_Bidi_Handler.spec (GF := GF) (hG := hG)) :
+    (wp_HBi : svc._Driver_Bidi_Handler.spec (GF := GF) (hG := hG))
+    (hsvu : pbStringValueUnaryOk (GF := GF)) (hsvs : pbStringValueStreamOk (GF := GF)) :
     Server.spec (GF := GF) (hG := hG) := by
   intro hTB hX π σ γid
   wp_start as ⟨#Hinv, #Haddr⟩
@@ -132,7 +133,7 @@ theorem Server.wp_proof
     · iapply grpcServeTok_at
       unfold grpcServeTokAt
       iexists ⟨[], [], [] ++ descRegs drvSvcName mds (interface.mkOk (go.GoType.PointerType server.ty) #sptr),
-        [] ++ descSRegs drvSvcName sds (interface.mkOk (go.GoType.PointerType server.ty) #sptr)⟩, [] ++ [drvSvcName]
+        [] ++ descSRegs drvSvcName sds (interface.mkOk (go.GoType.PointerType server.ty) #sptr)⟩, [] ++ [drvSvcName], true
       isplitl [Hgs]
       · iexact Hgs
       isplitl [Hlo]
@@ -142,13 +143,12 @@ theorem Server.wp_proof
         simp only [grpcSrvNodup, List.nil_append]
         exact drv_nodup _ hm hs
       isplitr
-      · iright
-        iapply drvSvc_repliesBounded
+      · ipureintro; exact Or.inr rfl
       isplitr
       · iexists hX, π, σ
         iexact Haddr
       simp only [List.nil_append]
-      iapply (drv_serves wp_Echo wp_Fail wp_Meta wp_SS wp_CS wp_Bi wp_HE wp_HF wp_HM wp_HSS wp_HCS
+      iapply (drv_serves hsvu hsvs wp_Echo wp_Fail wp_Meta wp_SS wp_CS wp_Bi wp_HE wp_HF wp_HM wp_HSS wp_HCS
         wp_HBi γid sptr hm hs)
       iframe #
     try wp_auto

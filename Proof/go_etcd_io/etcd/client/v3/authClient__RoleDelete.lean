@@ -36,7 +36,7 @@ theorem authClient.RoleDelete.wp_proof
   wp_auto
   imod pbAuthRoleDeleteRequest_send_intro (GF := GF) «$a1_ptr» _ role $$ [«$a1»] with Hsend
   · iframe «$a1»
-    ipureintro; exact ⟨rfl, rfl⟩
+    ipureintro; exact ⟨rfl, rfl, pbAuthRoleDeleteRequest_wireLen_lt (GF := GF) role Hsz⟩
   iunfold callOptsAt at Hsl
   icases Hsl with ⟨%vs, #Hvs, -, #Hvok, %Hvsc⟩
   ihave Hpre := adminReqPre_of (GF := GF) vs _ Hvsc $$ Hpre

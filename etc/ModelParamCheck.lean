@@ -49,6 +49,11 @@ user supplies what is negative and receives what is positive; `→`, `-∗`, `�
   the generated type-declaration axioms of `Code/` (checked there by module, file line and shape:
   `[v6a]` 4).
 
+- **The marshal laws** (2026-12-28, the review of `CodecOk`'s third alternative, #102 8155457022): no trusted statement (an
+  axiom, a theorem proved with `sorry`, a `TopLevelRobustness` statement) reaches `PbExactOk`, `PbExactSeqOk` or the proofs'
+  common form `PbExactOkF` through this repository's definitions but inside `ProtoMsg.CodecOk`/`StreamMsg.CodecOk`: what
+  they say of the generated methods is assumed there only, and proved of each type (`{"t":"exact",...}`).
+
 **What `Sat` is.** Rule 7's `Sat` theorems prove that each registered model is *satisfiable* (some
 loop-free store from the zero struct reaches it), not that it is *faithful* to Go's decoder: the
 models' fields (`dec`, `wire`, `send`, `recv`, `wireLen`, ...) are trusted text, listed and argued
@@ -89,6 +94,22 @@ def REGISTRIES : List Name :=
   [`Perennial.EtcdGrove.grpcReqModelOf,
    `Perennial.EtcdGrove.grpcRepModelOf, `Perennial.EtcdGrove.streamReqModelOf,
    `Perennial.EtcdGrove.streamRepModelOf]
+
+/-- **The use predicates** (K-a2, 2026-12-28): `grpcReqOk T` says `T` is registered for its Go type (naming no
+encodings) or is proved to be protobuf's codec at its type's generated methods (`ProtoMsg.CodecOk`, from
+`PbCodecOk`). Either ties the model to its Go type, so an application is a tie on `T` as the registry's atom is
+(value and key `T`), never unfolded (its codec disjunct's instance is a proof's witness, not a chosen model).
+Not looking inside is safe because this gate is not what `CodecOk`'s strength rests on: that is its reviewed text (#102
+8150113452, 8150727281), `etc/pin-check.py` (what pins each generated method), and the trust base's fingerprints: its
+definition is in the vocabulary of grpc's axioms, so a change to it moves their rows and comes back for review. -/
+def USE_PREDS : List (Name × Name) :=
+  [(`Perennial.EtcdGrove.grpcReqOk, `Perennial.EtcdGrove.grpcReqModelOf),
+   (`Perennial.EtcdGrove.grpcRepOk, `Perennial.EtcdGrove.grpcRepModelOf),
+   (`Perennial.EtcdGrove.streamReqOk, `Perennial.EtcdGrove.streamReqModelOf),
+   (`Perennial.EtcdGrove.streamRepOk, `Perennial.EtcdGrove.streamRepModelOf)]
+
+/-- A registry or a use predicate. -/
+def isTie (n : Name) : Bool := REGISTRIES.contains n || (USE_PREDS.lookup n).isSome
 
 def isR0Class (n : Name) : Bool :=
   match n with
@@ -158,7 +179,8 @@ def ctorFields (cv : ConstructorVal) (params : Array Expr) : Array (Name × Expr
     | _ => pure ()
   return out
 
-/-- A registry atom: `@Eq (Option _) (R … k) (Option.some v)` (or with `some` elided). -/
+/-- A registry atom: `@Eq (Option _) (R … k) (Option.some v)` (or with `some` elided), or a use predicate at a
+model (`USE_PREDS`). -/
 def regAtom? (e : Expr) : Option (Name × Expr × Expr) :=
   let e := e.consumeMData
   if e.isAppOfArity ``Eq 3 then
@@ -171,7 +193,12 @@ def regAtom? (e : Expr) : Option (Name × Expr × Expr) :=
         some (r, lhs.appArg!, v)
       else none
     | _ => none
-  else none
+  else match e.getAppFn with
+    | .const p _ =>
+      match USE_PREDS.lookup p with
+      | some r => if e.getAppNumArgs > 0 then some (r, e.appArg!, e.appArg!) else none
+      | none => none
+    | _ => none
 
 /-- The bound variable an expression is a projection chain from (structure projections only). -/
 partial def rootBVar? (e : Expr) : Option Nat :=
@@ -219,7 +246,7 @@ partial def carriesReg (c : Name) : M Bool := do
       let some (.ctorInfo cv) := env.find? k | continue
       for (_, fty) in ctorFields cv #[] do
         if (fty.find? fun x => match x with
-            | .const n _ => REGISTRIES.contains n | _ => false).isSome then b := true
+            | .const n _ => isTie n | _ => false).isSome then b := true
   modify fun s => { s with regCarry := s.regCarry.insert c b }
   return b
 
@@ -406,7 +433,7 @@ partial def walk (e : Expr) (pol : Pol) (pfx : String) (stack : Array Nat) : M U
       return
     -- any other occurrence of a registry constant (`pbModelOf k = pbModelOf k'`, `.isSome`, ...)
     if let .const r _ := e.getAppFn then
-      if REGISTRIES.contains r then noteAtom .both s!"bare registry {r}"
+      if isTie r then noteAtom .both s!"bare registry {r}"
     let f := e.getAppFn
     let args := e.getAppArgs
     match f with
@@ -597,6 +624,7 @@ def gooseModule (parts : List Name) (m : Name) : Bool :=
 def regShape (env : Environment) (t : Expr) : IO (Option String × Option (Name × Name × Name)) := do
   let (bs, body) := stripBinders t
   let some (r, key, v) := regAtom? body | return (some "not a registry atom", none)
+  unless body.consumeMData.isAppOfArity ``Eq 3 do return (some "a use predicate is proved, never asserted", none)
   let lhs := ((body.consumeMData).getArg! 1).consumeMData
   let regArgs := lhs.getAppArgs.pop
   -- the registry's arguments: distinct bound variables
@@ -663,6 +691,35 @@ def allowedAx (parts : List Name) (env : Environment) (a : Name) : Bool :=
       (av.type.consumeMData matches .sort (.succ .zero)))
   | _, _ => false
 
+/-- The laws on what the generated marshal writes: a premise of a model's use (`CODEC_OKS`), never trusted elsewhere. -/
+def EXACTS : List Name :=
+  [`Perennial.EtcdGrove.PbExactOk, `Perennial.EtcdGrove.PbExactSeqOk, `Perennial.EtcdGrove.PbExactOkF]
+
+/-- Where a trusted statement may read them. -/
+def CODEC_OKS : List Name := [`Perennial.EtcdGrove.ProtoMsg.CodecOk, `Perennial.EtcdGrove.StreamMsg.CodecOk]
+
+/-- The first of `EXACTS` the expression `t` reaches through this repository's definitions (types and bodies; a theorem's
+type), not looking inside `CODEC_OKS`; and the constants seen, unchanged if there is one (so the next statement that
+reaches it is reported too). -/
+def exactReach (env : Environment) (parts : List Name) (t : Expr) (seen₀ : NameSet) : Option Name × NameSet := Id.run do
+  let mut seen := seen₀
+  let mut todo := t.getUsedConstants
+  while !todo.isEmpty do
+    let c := todo.back!
+    todo := todo.pop
+    if EXACTS.contains c then return (some c, seen₀)
+    if seen.contains c then continue
+    seen := seen.insert c
+    if CODEC_OKS.contains c || !isProject parts env c then continue
+    match env.find? c with
+    | some (.thmInfo tv) => todo := todo ++ tv.type.getUsedConstants
+    | some (.inductInfo iv) => todo := todo ++ iv.type.getUsedConstants ++ iv.ctors.toArray
+    | some ci =>
+      todo := todo ++ ci.type.getUsedConstants
+      if let some v := ci.value? then todo := todo ++ v.getUsedConstants
+    | none => pure ()
+  return (none, seen)
+
 structure Report where
   lines : Array String := #[]
   bad : Nat := 0
@@ -673,6 +730,8 @@ def check (env : Environment) (parts : List Name) (emit : String → IO Unit) (o
     IO Nat := do
   let mut bad := 0
   let mut st : St := {}
+  let mut exSeen : NameSet := {}
+  let mut nExact := 0
   let mut regs : Array (Name × Name × Name × Name × Name) := #[]  -- axiom, registry, key, value, module
   -- (`map₁` by a fold, the order `toList` gave: Lean v4.37's `map₁` is a trie without `toList`)
   let consts := (env.constants.map₁.fold (fun acc n ci => (n, ci) :: acc) []).reverse ++
@@ -689,6 +748,15 @@ def check (env : Environment) (parts : List Name) (emit : String → IO Unit) (o
     -- registration is still collected, for rule 3
     if onlyNew && (env.getModuleIdxFor? n).isSome && !isAx then continue
     let isThm := ci matches .thmInfo _
+    -- the marshal laws, in a top-level statement's body
+    if let .defnInfo dv := ci then
+      if modOf env n matches .str _ "TopLevelRobustness" then
+        nExact := nExact + 1
+        let (hit, seen') := exactReach env parts dv.value exSeen
+        exSeen := seen'
+        if let some c := hit then
+          bad := bad + 1
+          emit s!"\{\"t\":\"exact\",\"name\":{jstr n.toString},\"bad\":{jstr s!"reaches {c} outside CodecOk"}}"
     if !isAx && !isThm then continue
     -- theorems: every one whose own proof contains `sorryAx` (a theorem resting on another
     -- through it is checked at that one)
@@ -701,6 +769,14 @@ def check (env : Environment) (parts : List Name) (emit : String → IO Unit) (o
         else if (env.getModuleIdxFor? n).isNone then pure ((← collectAx env n).contains ``sorryAx)
         else pure false
       if !sorried then continue
+    -- the marshal laws, in every axiom's and `sorry` theorem's statement
+    if !(onlyNew && (env.getModuleIdxFor? n).isSome) then
+      nExact := nExact + 1
+      let (hit, seen') := exactReach env parts ci.type exSeen
+      exSeen := seen'
+      if let some c := hit then
+        bad := bad + 1
+        emit s!"\{\"t\":\"exact\",\"name\":{jstr n.toString},\"bad\":{jstr s!"reaches {c} outside CodecOk"}}"
     if !(← isPropType env ci.type) then continue
     let (bs, body) := stripBinders ci.type
     let _ := bs
@@ -734,6 +810,7 @@ def check (env : Environment) (parts : List Name) (emit : String → IO Unit) (o
     for w in recv do
       bad := bad + 1
       emit s!"\{\"t\":\"atom\",\"axiom\":{jstr n.toString},\"where\":{jstr w},\"other\":{occs.other}}"
+  emit s!"\{\"t\":\"exactwalk\",\"n\":{nExact}}"
   -- rule 3: one registration per (registry, key)
   let mut seen : Std.HashMap (Name × String) Name := {}
   for (n, r, kc, _, _) in regs do
@@ -846,12 +923,20 @@ variable [go_etcd_io.etcd.client.v3.Assumptions]
 "
 
 /-- (name, declarations, whether the check must refuse them). The scratch declarations are
-elaborated over the imported environment (which holds the registered instances). -/
+elaborated over the imported environment: the registered instances, and the two sample models the tests are
+written over, `pbPutRequestT` and `pbRangeResponseT` (`etc/model-param-check.py`'s `SELFTEST_MODULES` imports
+their modules, registered or not). -/
 def SELFTESTS : List (String × String × Bool) := [
   ("bare model: an axiom over an unregistered ProtoMsgT",
    "axiom st_bare : ∀ (T : ProtoMsgT GF) (l : Loc) (m : T.M), T.recv l m ⊢ False", true),
   ("registered model: the same with the registry premise (must pass)",
    "axiom st_ok : ∀ (T : ProtoMsgT GF), grpcRepModelOf GF T.ty = some T → ∀ (l : Loc) (m : T.M), T.send l m ⊢ T.send l m", false),
+  ("a usable model: the same with the use predicate as premise (must pass)",
+   "axiom st_use : ∀ (T : ProtoMsgT GF), grpcRepOk T → ∀ (l : Loc) (m : T.M), T.send l m ⊢ T.send l m", false),
+  ("an axiom asserting the use predicate",
+   "axiom st_assert : grpcReqOk (pbPutRequestT (GF := GF))", true),
+  ("a post yielding the use predicate",
+   "axiom st_usepost : ∀ (T : ProtoMsgT GF) (P : IProp GF), P ⊢ ⌜grpcReqOk T⌝", true),
   ("a stray positive registry atom",
    "axiom st_stray : ∀ (T : ProtoMsgT GF), grpcReqModelOf GF T.ty = some T", true),
   ("a post yielding a registry atom",
@@ -863,7 +948,8 @@ def SELFTESTS : List (String × String × Bool) := [
   ("a theorem proved with sorry stating a registration",
    "theorem st_sorry : ∀ (T : ProtoMsgT GF), grpcReqModelOf GF T.ty = some T := sorry", true),
   ("a second registration of a type",
-   "axiom st_dup : grpcRepModelOf GF go_etcd_io.etcd.api.v3.etcdserverpb.RangeResponse.ty = some (pbRangeResponseT (GF := GF))", true),
+   "axiom st_dup1 : grpcRepModelOf GF go_etcd_io.etcd.api.v3.etcdserverpb.RangeResponse.ty = some (pbRangeResponseT (GF := GF))
+axiom st_dup2 : grpcRepModelOf GF go_etcd_io.etcd.api.v3.etcdserverpb.RangeResponse.ty = some (pbRangeResponseT (GF := GF))", true),
   ("a registration with an extra binder",
    "noncomputable def stT (n : Nat) : ProtoMsgT GF := { pbRangeResponseT (GF := GF) with wireLen := fun _ => n }
 axiom st_binder (n : Nat) : grpcRepModelOf GF go_etcd_io.etcd.api.v3.etcdserverpb.HashResponse.ty = some (stT (GF := GF) n)", true),
@@ -911,7 +997,12 @@ axiom st_sub : grpcReqModelOf GF go_etcd_io.etcd.api.v3.etcdserverpb.MemberListR
 theorem stW_reqSat : (stW (GF := GF)).ReqSat := by
   refine ⟨(pbPutRequestT_reqSat (GF := GF)).1, (pbPutRequestT_reqSat (GF := GF)).2.1, (pbPutRequestT_reqSat (GF := GF)).2.2.1, ?_⟩
   intro ls l m; iintro ⟨_, %h, _⟩; exact absurd h (by simp [stW])
-axiom st_wl : grpcReqModelOf GF go_etcd_io.etcd.api.v3.etcdserverpb.DefragmentRequest.ty = some (stW (GF := GF))", true)
+axiom st_wl : grpcReqModelOf GF go_etcd_io.etcd.api.v3.etcdserverpb.DefragmentRequest.ty = some (stW (GF := GF))", true),
+  ("a marshal law outside CodecOk: an axiom giving it of an instance",
+   "axiom st_exact : ∀ (I : PbTypeC GF) (O : PbOwned I), PbExactSeqOk I O (fun _ => True)", true),
+  ("a marshal law outside CodecOk: an axiom reading it through a definition",
+   "def stLaw : Prop := ∃ (I : PbTypeC GF) (O : PbOwned I), PbExactOk I O (fun _ => True)
+axiom st_exactdef : stLaw (GF := GF)", true)
 ]
 
 /-- The pair entries' tests (`etc/model-param-check.py`, `PAIR_SELFTESTS`): declarations elaborated

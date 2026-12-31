@@ -1338,7 +1338,7 @@ theorem getIsPkgInit_wf : GetIsPkgInitProp pkg_id.github_com.mit_pdos.etcd_grove
   have h240 : GetIsPkgInitProp pkg_id.go_etcd_io.etcd.server.v3.etcdserver (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl
-    exact ⟨h61, h57, h148, h58, h160, h199, h129, h6, h34, h14, h71, h24, h28, h15, h162, h55, h90, h165, h63, h210, h211, h191, h217, h212, h208, h218, h159, h220, h169, h198, h190, h186, h60, h26, h149, h39, h13, h227, h225, h168, h228, h66, h59, h229, h45, h9, h157, h230, h185, h195, h226, h223, h231, h181, h232, h213, h233, h235, h237, h238, h219, h239, h192, h73, h200, h206, h74, h236, True.intro⟩
+    exact ⟨h61, h57, h148, h145, h58, h160, h199, h129, h6, h34, h14, h71, h24, h28, h15, h162, h55, h90, h165, h63, h210, h211, h191, h217, h212, h208, h218, h159, h220, h169, h198, h190, h186, h60, h26, h149, h39, h13, h227, h225, h168, h228, h66, h59, h229, h45, h9, h157, h230, h185, h195, h226, h223, h231, h181, h232, h213, h233, h235, h237, h238, h219, h239, h192, h73, h200, h206, h74, h236, True.intro⟩
   have h241 : GetIsPkgInitProp pkg_id.go_uber_org.zap.zapgrpc (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl

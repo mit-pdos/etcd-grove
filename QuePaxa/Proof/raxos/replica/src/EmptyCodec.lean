@@ -1,24 +1,16 @@
 /-
-**`Empty`'s grpc reply model as protobuf's codec** (#81 K-a2, step S6 preparation, 2026-12-04; survey row 44,
-blocker E): `pbEmptyT` (`PerTypeConsensus.lean`, `InformDecision`'s reply) restated over its instance
-`pbQpEmptyC`/`pbQpEmptyO` (`PbEmpty.lean`), with the bridge `CodecAtE`.
+**`Empty`'s grpc reply model** (`InformDecision`'s reply), `pbEmptyT`: protobuf's codec at the instance
+`pbQpEmptyC`/`pbQpEmptyO` of its generated `PbModel*` methods (`PbEmpty.lean`), `pbEmptyT_codecAt`.
 
-- `send = recv` (a frozen reply, as the old one, `repEmpty l .discard`): the instance's frozen message
-  (`roC`) with no unknown fields (`emptyMsgU`). No `isPkgInit`: the instance's codec (`PbCodecOk`, the
-  generated `PbModel*` code) does not go through `ProtoReflect`'s message-type table, which is what the old
-  send's `isPkgInit` was for (dsv-fix6, `Msg.lean`'s header).
-- The instance's freeze law has landed (#37's `PbOwnFreeze.lean`, `qpEmptyOwnC_freeze`): the receive clause
-  and the producer's route (`emptyMsgU_of_lit`) are closed.
-- **The old `recv` does not follow from the new one** (blocker E): `repEmpty l .discard` is `ptEmpty l
-  .discard x`, the fields `↦□` and `inv pbRtN (rtEmpty l)`, QuePaxa's own invariant on the runtime fields
-  (`state`, `sizeCache`), sealed (`@[no_expose]`) and allocated only from an owned struct whose `state` is
-  `stateOk`; the instance's `roC` holds those fields in protobuf's `pbMsg` invariant (`pbN`) instead, and an
-  invariant cannot be turned into another. What does follow is the fields part (`emptyMsgU_fields`).
+- `send = recv` (`emptyMsgU`, a frozen reply): the instance's frozen message (`roC`) with no unknown fields. No
+  `isPkgInit`: the generated `PbModel*` code does not go through `ProtoReflect`'s message-type table.
+- `emptyMsgU_fields`: the program's fields of a received reply; `emptyMsgU_of_lit`: a struct literal is a message to
+  send (frozen by `qpEmptyOwnC_freeze`).
 -/
 module
 
 public import Proof.google_golang_org.grpc.InvGrpcCodec
-public import QuePaxa.Proof.raxos.replica.src.PerTypeConsensus
+public import QuePaxa.Proof.raxos.replica.src.PerTypeConsensusDefs
 public import QuePaxa.Proof.raxos.replica.src.PbOwnFreeze
 
 @[expose] public section
@@ -46,7 +38,7 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 
-/-- **A `*Empty`** (S6's restated `send` and `recv`, a frozen reply): the instance's frozen message, with no
+/-- **A `*Empty`** (`send` and `recv`, a frozen reply): the instance's frozen message, with no
 unknown fields. -/
 def emptyMsgU (l : Loc) (_ : Unit) : IProp GF :=
   iprop(∃ c : QpEmptyC, (pbQpEmptyC (GF := GF)).data.roC l c ∗ ⌜c.uf = []⌝)
@@ -54,17 +46,25 @@ def emptyMsgU (l : Loc) (_ : Unit) : IProp GF :=
 instance emptyMsgU_persistent (l : Loc) (u : Unit) : Persistent (emptyMsgU (GF := GF) l u) := by
   unfold emptyMsgU; rw [pbQpEmptyC_roC]; infer_instance
 
-/-- **`pbEmptyT` restated over the instance** (`emptyMsgU` its `send` and `recv`). -/
-def pbEmptyTU : ProtoMsg GF :=
-  { (pbEmptyT (GF := GF)).toProtoMsg with
-    send := emptyMsgU, recv := emptyMsgU, recv_persistent := fun l m => emptyMsgU_persistent l m }
+/-- **The message model of `*Empty`, `InformDecision`'s reply, over its instance**: protobuf's codec (`pbEmptyT_codecAt`),
+`enc` the encodings of its values. -/
+def pbEmptyT : ProtoMsgT GF where
+  ty := raxos.replica.src.Empty.ty
+  M := Unit
+  tree := emptyTree
+  enc := some emptyRepEnc
+  send := emptyMsgU
+  wireLen := fun _ => encEmpty.length
+  recv := emptyMsgU
+  recv_persistent := fun l m => emptyMsgU_persistent l m
+  blank l := iprop(l ↦ (zero_val raxos.replica.src.Empty))
+  own l := iprop(∃ v : raxos.replica.src.Empty, l ↦ v)
+  blank_own l := by iintro H; iexists _; iexact H
 
-theorem pbEmptyTU_send : (pbEmptyTU (GF := GF)).send = emptyMsgU := rfl
+theorem pbEmptyT_send : (pbEmptyT (GF := GF)).send = emptyMsgU := rfl
 
 open Iris.ProofMode in
-/-- **What of the old `recv` the restated one gives** (`repEmpty l .discard` without QuePaxa's runtime
-invariant `inv pbRtN (rtEmpty l)`, which no `roC` gives: see the file header): the unknown-fields cell
-frozen, holding an empty slice. -/
+/-- **The program's fields of a received message.** -/
 theorem emptyMsgU_fields (l : Loc) (u : Unit) :
     emptyMsgU (GF := GF) l u ⊢
       ∃ x : raxos.replica.src.Empty, fieldsEmpty l .discard x ∗ ⌜x.unknownFields'.len = W64 0⌝ := by
@@ -89,8 +89,8 @@ theorem emptyMsgU_fields (l : Loc) (u : Unit) :
     word
 
 open Iris.ProofMode in
-/-- **The producer's route to the restated message**: a struct literal (its unknown fields `nil`, so
-`↦* []` by `ownSlice_nil`) is an owned `Empty` (the instance's intro law), frozen by #37's freeze law. -/
+/-- **The producer's route to a message to send**: a struct literal (its unknown fields `nil`, so
+`↦* []` by `ownSlice_nil`) is an owned `Empty` (the instance's intro law), frozen by its freeze law. -/
 theorem emptyMsgU_of_lit (l : Loc) (v : raxos.replica.src.Empty) (du : DFrac) :
     l ↦ v ∗ v.unknownFields' ↦*{du} ([] : List w8) ⊢ |={⊤}=> emptyMsgU (GF := GF) l () := by
   iintro H
@@ -105,10 +105,9 @@ theorem emptyMsgU_of_lit (l : Loc) (v : raxos.replica.src.Empty) (du : DFrac) :
   ipureintro; rfl
 
 open Iris.ProofMode in
-/-- **The restated `pbEmptyT` is protobuf's codec at `pbQpEmptyC`** (closed: the instance's freeze law is
-#37's). -/
-theorem pbEmptyTU_codecAt :
-    (pbEmptyTU (GF := GF)).CodecAtE emptyRepEnc pbQpEmptyC pbQpEmptyO emptyToM := by
+/-- **`pbEmptyT` is protobuf's codec at `pbQpEmptyC`** (closed). -/
+theorem pbEmptyT_codecAt :
+    (pbEmptyT (GF := GF)).toProtoMsg.CodecAtE emptyRepEnc pbQpEmptyC pbQpEmptyO emptyToM := by
   refine ⟨rfl, ?_, ?_, ?_, ?_, ?_⟩
   · -- soundness
     rintro m bs ⟨c, -, hu, rfl⟩
@@ -116,7 +115,7 @@ theorem pbEmptyTU_codecAt :
     rw [hu]; exact ufWire_nil _
   · -- the sender's message: frozen, comes back
     intro l m
-    rw [pbEmptyTU_send]
+    rw [pbEmptyT_send]
     unfold emptyMsgU
     rw [pbQpEmptyC_roC]
     iintro ⟨%c, #Hc, %Hu⟩

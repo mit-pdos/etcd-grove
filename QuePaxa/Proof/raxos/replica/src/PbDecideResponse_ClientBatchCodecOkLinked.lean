@@ -66,6 +66,12 @@ theorem QpxDecideResponse_ClientBatch.wp_PbModelAppendFail : QpxDecideResponse_C
     AppendString.wp ValidString.wp
 
 open models_lab.pbcodec in
+theorem QpxDecideResponse_ClientBatch.wp_PbModelAppendExact : QpxDecideResponse_ClientBatch.PbModelAppend.specExact (GF := GF) (hG := hG) :=
+  QpxDecideResponse_ClientBatch.PbModelAppend.wp_proofExact AppendTag.wp AppendVarint.wp
+    QpxDecideResponse_ClientBatch_SingleMessage.wp_PbModelSize QpxDecideResponse_ClientBatch_SingleMessage.wp_PbModelAppend QpxDecideResponse_ClientBatch_SingleMessage.wp_PbModelAppendFail
+    AppendString.wp ValidString.wp
+
+open models_lab.pbcodec in
 theorem QpxDecideResponse_ClientBatch.wp_PbModelDecode : QpxDecideResponse_ClientBatch.PbModelDecode.spec (GF := GF) (hG := hG) :=
   QpxDecideResponse_ClientBatch.PbModelDecode.wp_proof ConsumeFieldTag.wp
     (QpxDecideResponse_ClientBatch.PbModelDecodeField.wp_proof ConsumeBytes.wp SkipField.wp AppendTag.wp

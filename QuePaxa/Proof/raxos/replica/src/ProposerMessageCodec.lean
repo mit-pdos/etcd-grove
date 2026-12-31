@@ -1,25 +1,22 @@
 /-
-**`ProposerMessage`'s grpc request model as protobuf's codec** (#81 K-a2, step S6 preparation, 2026-12-04;
-survey row 39, blockers E, B, H): `pbProposerMessageT` (`PerTypeConsensus.lean`, `ESP`'s request) restated over
-its instance `pbQpPmC`/`pbQpPmO` (`PbProposerMessage.lean`), with the bridge `CodecAtE`, read through `qpPmToM`
-(`ConsensusCodecBase.lean`).
+**`ProposerMessage`'s grpc request model** (`ESP`'s request), `pbProposerMessageT`: protobuf's codec at the instance
+`pbQpPmC`/`pbQpPmO` of its generated `PbModel*` methods (`PbProposerMessage.lean`), read through `qpPmToM`
+(`ConsensusCodecBase.lean`), `pbProposerMessageT_codecAt`.
 
-- `send = recv` (a frozen request, as the old `repPM l .discard m`): the instance's frozen message at a
-  content whose value is `m`, with no unknown fields at any level (`pmMsgU`). The old send's `pmIn m` follows
-  from the content (`sint.Z` of words); no UTF-8 conjunct (question B (ii)), no `isPkgInit`
-  (`EmptyCodec.lean`).
-- The instance's freeze law is #37's, to come: a hypothesis (`qpPmFreezeLaw`).
-- **Compat**: the restated message gives the old one's fields at every level (`pmMsgU_fields`, through
-  `ConsensusCodecRep.lean`'s `repPropF`, `repPMBatchF`, `repPMSingleF`, `repPMSlotF`), not the old `repPM`
-  (blocker E). The producer's route (`pmMsgU_of_lit`) takes the proposal and the slots frozen as the
-  instance's sub-messages (`optQpPmProp`, `qpPmSlotRoC`); building them owned needs the freeze laws of
-  `ProposerMessage_Proposal`, `_ClientBatch`, `_ClientBatch_SingleMessage` and `_DecidedSlot`, which #37 has
-  not stated (an ask).
+- `recv` (`pmMsgU`, a frozen request): the instance's frozen message at a content whose value is `m`, with no unknown
+  fields at any level; `send` (`pmSendU`) also says that its strings are valid UTF-8, so that it marshals
+  (`pbProposerMessageT_sendMarshals`: its generated marshal is exact in the order of its calls, `PbExactSeqOk`, which
+  asks it of the sender).
+- The freeze law `qpPmFreezeLaw` (`qpPmOwnC_freeze`, `PbOwnFreeze.lean`) is a hypothesis of the receive clause and of
+  `pmSendU_of_lit` (a literal whose proposal and slots are frozen as the instance's sub-messages, `optQpPmProp`,
+  `qpPmSlotRoC`, and whose value is well formed, `pmOk`, is a message to send); `pmMsgU_fields`: the program's fields
+  of a received request, at every level (`repPropF`, `repPMBatchF`, `repPMSingleF`, `repPMSlotF`).
 -/
 module
 
 public import Proof.google_golang_org.grpc.InvGrpcCodec
-public import QuePaxa.Proof.raxos.replica.src.PerTypeConsensus
+public import QuePaxa.Proof.raxos.replica.src.PerTypeConsensusDefs
+public import QuePaxa.Proof.raxos.proto.client.PbClientBatchWire
 public import QuePaxa.Proof.raxos.replica.src.PbProposerMessage
 public import QuePaxa.Proof.raxos.replica.src.ConsensusCodecRep
 
@@ -56,21 +53,48 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 
-/-- **A `*ProposerMessage` holding `m`** (S6's restated `send` and `recv`, a frozen request). -/
+/-- **A received `*ProposerMessage` holding `m`** (`recv`, a frozen request). -/
 def pmMsgU (l : Loc) (m : PM) : IProp GF :=
   iprop(∃ c : QpPmC, (pbQpPmC (GF := GF)).data.roC l c ∗ ⌜qpPmToM c = m ∧ qpPmNoUf c⌝)
 
 instance pmMsgU_persistent (l : Loc) (m : PM) : Persistent (pmMsgU (GF := GF) l m) := by
   unfold pmMsgU; rw [pbQpPmC_roC]; infer_instance
 
-/-- **`pbProposerMessageT` restated over the instance** (`pmMsgU` its `send` and `recv`). -/
-def pbProposerMessageTU : ProtoMsg GF :=
-  { (pbProposerMessageT (GF := GF)).toProtoMsg with
-    send := pmMsgU, recv := pmMsgU, recv_persistent := fun l m => pmMsgU_persistent l m }
+/-- **A sender's `*ProposerMessage` holding `m`** (`send`): `pmMsgU` at a content that marshals (its strings valid
+UTF-8). -/
+def pmSendU (l : Loc) (m : PM) : IProp GF :=
+  iprop(∃ c : QpPmC, (pbQpPmC (GF := GF)).data.roC l c ∗ ⌜qpPmToM c = m ∧ qpPmNoUf c ∧ qpPmMarshals c⌝)
 
-theorem pbProposerMessageTU_send : (pbProposerMessageTU (GF := GF)).send = pmMsgU := rfl
+instance pmSendU_persistent (l : Loc) (m : PM) : Persistent (pmSendU (GF := GF) l m) := by
+  unfold pmSendU; rw [pbQpPmC_roC]; infer_instance
 
-/-- **The instance's freeze law** (#37's, to come): an owned `ProposerMessage` can be frozen. -/
+/-- **A content whose value is well formed marshals** (`pmOk`: its strings are valid UTF-8). -/
+theorem qpPmMarshals_of_ok (c : QpPmC) (h : pmOk (qpPmToM c)) : qpPmMarshals c := by
+  obtain ⟨-, -, -, hp, hs⟩ := h
+  refine ⟨fun k e => ?_, fun k hk s hs' => (strOk_iff s).1 ((hs _ (List.mem_map_of_mem hk)).2.2 s hs')⟩
+  obtain ⟨-, -, -, hi, hb⟩ := hp (qpPmPropToM k) (by simp only [qpPmToM, e, Option.map])
+  refine ⟨fun s hs' => (strOk_iff s).1 (hi s hs'), fun b hb' => ?_⟩
+  obtain ⟨-, h1, h2⟩ := hb _ (List.mem_map_of_mem hb')
+  exact ⟨(strOk_iff _).1 h1, fun s hs' => (strOk_iff _).1 (h2 _ (List.mem_map_of_mem (f := (·.name)) hs'))⟩
+
+/-- **The message model of `*ProposerMessage`, `ESP`'s request, over its instance**: protobuf's codec (`pbProposerMessageT_codecAt`),
+`enc` the encodings of its values. -/
+def pbProposerMessageT : ProtoMsgT GF where
+  ty := raxos.replica.src.ProposerMessage.ty
+  M := PM
+  tree := pmTree
+  enc := some pmReqEnc
+  send := pmSendU
+  wireLen := fun m => (encPM m).length
+  recv := pmMsgU
+  recv_persistent := fun l m => pmMsgU_persistent l m
+  blank l := iprop(l ↦ (zero_val raxos.replica.src.ProposerMessage))
+  own l := iprop(∃ v : raxos.replica.src.ProposerMessage, l ↦ v)
+  blank_own l := by iintro H; iexists _; iexact H
+
+theorem pbProposerMessageT_send : (pbProposerMessageT (GF := GF)).send = pmSendU := rfl
+
+/-- **The instance's freeze law**: an owned `ProposerMessage` can be frozen. -/
 abbrev qpPmFreezeLaw : Prop :=
   ∀ (l : Loc) (c : QpPmC), (pbQpPmO (GF := GF)).ownC l c ⊢ |={⊤}=> (pbQpPmC (GF := GF)).data.roC l c
 
@@ -89,8 +113,7 @@ theorem optQpPmProp_F (pk : Loc) (o : Option QpPmPropC) (h : ∀ k, o = some k �
     exact qpPmPropRoC_F pk k (h k rfl)
 
 open Iris.ProofMode in
-/-- **What of the old `recv` the restated one gives** (`repPM l .discard m` without QuePaxa's runtime
-invariants, at every level: see the file header). -/
+/-- **The program's fields of a received message.** -/
 theorem pmMsgU_fields (l : Loc) (m : PM) :
     pmMsgU (GF := GF) l m ⊢
       ∃ (x : raxos.replica.src.ProposerMessage) (sps : List Loc), fieldsPM l .discard x ∗
@@ -142,43 +165,69 @@ theorem pmMsgU_fields (l : Loc) (m : PM) :
   · iexact Hr
 
 open Iris.ProofMode in
-/-- **The producer's route to the restated message**: a struct literal (its unknown fields `nil`) with a
+/-- **The producer's route to `send`**: a struct literal (its unknown fields `nil`) with a
 frozen proposal (or `nil`) and a slice of frozen slots, all without unknown fields, is an owned
 `ProposerMessage` (the instance's intro law), frozen by the instance's freeze law. -/
-theorem pmMsgU_of_lit (hfz : qpPmFreezeLaw (GF := GF)) (l : Loc) (v : raxos.replica.src.ProposerMessage)
+theorem pmSendU_of_lit (hfz : qpPmFreezeLaw (GF := GF)) (l : Loc) (v : raxos.replica.src.ProposerMessage)
     (op : Option QpPmPropC) (ps : List Loc) (ks : List QpPmSlotC) (ds du : DFrac)
-    (hp : ∀ k, op = some k → qpPmPropNoUf k) (hk : ∀ k ∈ ks, k.uf = []) :
+    (hp : ∀ k, op = some k → qpPmPropNoUf k) (hk : ∀ k ∈ ks, k.uf = [])
+    (hm : pmOk (qpPmToM ⟨v.Sender', v.Index', op, v.S', ks, []⟩)) :
     l ↦ v ∗ optQpPmProp (GF := GF) v.P' op ∗ v.DecidedSlots' ↦*{ds} ps ∗
       ([∗list] p;k ∈ ps;ks, qpPmSlotRoC (GF := GF) p k) ∗ v.unknownFields' ↦*{du} ([] : List w8) ⊢
-      |={⊤}=> pmMsgU (GF := GF) l (qpPmToM ⟨v.Sender', v.Index', op, v.S', ks, []⟩) := by
+      |={⊤}=> pmSendU (GF := GF) l (qpPmToM ⟨v.Sender', v.Index', op, v.S', ks, []⟩) := by
   iintro H
   ihave Ho := qpPmOwnC_intro l v op ps ks ds du [] (ufWire_nil _) $$ H
   have hf : qpPmOwnC (GF := GF) l ⟨v.Sender', v.Index', op, v.S', ks, []⟩ ⊢
       |={⊤}=> qpPmRoC l ⟨v.Sender', v.Index', op, v.S', ks, []⟩ := hfz l _
   imod hf $$ Ho with Hr
   imodintro
-  unfold pmMsgU
+  unfold pmSendU
   rw [pbQpPmC_roC]
   iexists (⟨v.Sender', v.Index', op, v.S', ks, []⟩ : QpPmC)
   iframe Hr
-  ipureintro; exact ⟨rfl, rfl, hp, hk⟩
+  ipureintro; exact ⟨rfl, ⟨rfl, hp, hk⟩, qpPmMarshals_of_ok _ hm⟩
 
 open Iris.ProofMode in
-/-- **The restated `pbProposerMessageT` is protobuf's codec at `pbQpPmC`** (given the instance's freeze
+/-- **`ProposerMessage`'s sends marshal** (`SendMarshalsW`): a sender's strings are valid UTF-8 (`pmSendU`). -/
+theorem pbProposerMessageT_sendMarshals :
+    (pbProposerMessageT (GF := GF)).toProtoMsg.SendMarshalsW (fun m => m) pmReqEnc pbQpPmC pbQpPmO qpPmToM := by
+  intro l m
+  rw [pbProposerMessageT_send]
+  unfold pmSendU
+  rw [pbQpPmC_roC]
+  iintro ⟨%c, #Hc, %Hm⟩
+  obtain ⟨rfl, hn, hm⟩ := Hm
+  iexists PbHold.frozen, c
+  simp only [pbHeld, pbQpPmC_roC]
+  isplitr
+  · ipureintro
+    refine ⟨rfl, hm, ⟨c, rfl, ⟨hm, hn⟩, rfl⟩, fun _ => ?_⟩
+    show qpPmSize c ≤ (encPM (qpPmToM c)).length
+    rw [← qpPmEnc_length, qpPmEnc_eq c hn]; exact Nat.le_refl _
+  isplitr
+  · iexact Hc
+  · iintro -
+    iexists c
+    isplitr
+    · iexact Hc
+    · ipureintro; exact ⟨rfl, hn, hm⟩
+
+open Iris.ProofMode in
+/-- **`pbProposerMessageT` is protobuf's codec at `pbQpPmC`** (given the instance's freeze
 law). -/
-theorem pbProposerMessageTU_codecAt (hfz : qpPmFreezeLaw (GF := GF)) :
-    (pbProposerMessageTU (GF := GF)).CodecAtE pmReqEnc pbQpPmC pbQpPmO qpPmToM := by
+theorem pbProposerMessageT_codecAt (hfz : qpPmFreezeLaw (GF := GF)) :
+    (pbProposerMessageT (GF := GF)).toProtoMsg.CodecAtE pmReqEnc pbQpPmC pbQpPmO qpPmToM := by
   refine ⟨rfl, ?_, ?_, ?_, ?_, ?_⟩
   · -- soundness
     rintro m bs ⟨c, rfl, ⟨hm, hn⟩, rfl⟩
     exact ⟨c, rfl, hm, (pbQpPmC_ufValid c).2 (qpPmUfValid_of_noUf c hn), rfl⟩
   · -- the sender's message: frozen, comes back
     intro l m
-    rw [pbProposerMessageTU_send]
-    unfold pmMsgU
+    rw [pbProposerMessageT_send]
+    unfold pmSendU
     rw [pbQpPmC_roC]
     iintro ⟨%c, #Hc, %Hm⟩
-    obtain ⟨rfl, hn⟩ := Hm
+    obtain ⟨rfl, hn, hmc⟩ := Hm
     iexists PbHold.frozen, c
     simp only [pbHeld, pbQpPmC_roC]
     isplitr
@@ -192,7 +241,7 @@ theorem pbProposerMessageTU_codecAt (hfz : qpPmFreezeLaw (GF := GF)) :
       iexists c
       isplitr
       · iexact Hc
-      · ipureintro; exact ⟨rfl, hn⟩
+      · ipureintro; exact ⟨rfl, hn, hmc⟩
   · -- a blank message is any owned message
     intro l
     change iprop(l ↦ (zero_val raxos.replica.src.ProposerMessage)) ⊢ qpPmAny l

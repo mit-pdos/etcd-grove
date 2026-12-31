@@ -90,12 +90,18 @@ theorem clientMember_of_memberUp (au wr K : Bool) (g : Option GName) (c : Cluste
     intro s E ρ; cases au <;> simp only [Bool.cond_true, Bool.cond_false] <;> infer_instance
   iintro ⟨#Pv3, #Psrv, #Heof, #Hzlg, Hup, #Hboot, Hstart, #Hpin⟩
   iunfold server.memberUpAt at Hup
-  icases Hup with ⟨%E, %cfg, %γw, %HE, #Hpools, #Hrs, -, #Hreq, #Hrd, Hauth, Hgo, Hlg, Hrr, Hwb, #Hsf, Hbemu, Hpc, #Hlrd, -, Hcca⟩
+  icases Hup with ⟨%E, %cfg, %γw, %HE, #Hpools, #Hrs, #Hcv, #Hreq, #Hrd, Hauth, Hgo, Hlg, Hrr, Hwb, #Hsf, Hbemu, Hpc, #Hlrd, -, Hcca⟩
   ihave ⟨#Hpool, #Hvp⟩ := (srvReqPools_never s E ρ.rd).1 $$ []
   · iExactEq Hpools; rfl
   obtain ⟨-, hau, ⟨γa, hM⟩, hlg, hto, hwpi, -, hmto⟩ := HE
   subst hlg
   have hany : E.authMode ≠ .any := by rw [hM]; intro h; cases h
+  -- (#102 item 10) the cluster's `Version()`, which Downgrade reads
+  ihave #Hver : etcdhttp.verSrvOk s $$ []
+  · iunfold clusterVersionOk at Hcv
+    icases Hcv with ⟨%clv, #Hclv, #Hcvm, -⟩
+    iunfold etcdhttp.verSrvOk
+    iexists clv; iframe #
   ihave ⟨#Hcc, HD⟩ : iprop(srvCfgFieldAddr s go!"ClientCertAuthEnabled" ↦□ false ∗ Serve_dist.dfRow df s E) $$ [Hcca]
   · cases df with
     | none => icases Hcca with #H; unfold Serve_dist.dfRow; iframe H

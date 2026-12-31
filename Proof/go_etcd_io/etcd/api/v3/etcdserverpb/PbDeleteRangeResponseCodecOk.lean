@@ -7,6 +7,7 @@ amendment 1); the round trip `delRangeRespDecodeC_enc`, the decoded size bound `
 -/
 module
 
+public import Proof.google_golang_org.protobuf.proto.PbExactOk
 public import Proof.google_golang_org.protobuf.proto.PbCodecOk
 public import Proof.google_golang_org.protobuf.proto.PbOwned
 public import Spec.go_etcd_io.etcd.api.v3.etcdserverpb.DeleteRangeResponse__PbModelSize
@@ -90,7 +91,7 @@ theorem pbDelRangeRespC_codecOk
     · iPkgInit
     ihave Hfr' : (if true = true then delRangeRespFresh (GF := GF) l c else True) $$ []
     · simp only [↓reduceIte]; iexact Hfr
-    wp_apply (wp_Size l c true true (fun _ => rfl)) $$ [$Hat $Hro $Hfr'] as %n ⟨%Hn, -⟩
+    wp_apply (wp_Size l c true true (fun _ _ => rfl)) $$ [$Hat $Hro $Hfr'] as %n ⟨%Hn, -⟩
     iapply HΦ
     ipureintro; exact Hn hsz
   -- PbModelAppend(b, true): the frozen message's fields at `□`, its sub-messages' witnesses
@@ -223,7 +224,7 @@ theorem pbDelRangeRespC_ownedOk
   try dsimp only [pbDelRangeRespO]
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   -- decC ⊢ |={E}=> ownC
-  · intro l (c : DelRangeRespC) E; exact pbOwned_dec_of_ent .rfl E
+  · intro l (c : DelRangeRespC) E; exact delRangeRespDecC_own l c E
   -- blank ⊢ anyC
   · intro l
     show (l ↦ (zero_val etcdserverpb.DeleteRangeResponse) : IProp GF) ⊢ delRangeRespAny l
@@ -384,6 +385,105 @@ theorem pbDelRangeRespC_ownedOk
     wp_apply (wp_Reset l) $$ [$Hany]
     iapply HΦ
     try iframe
+
+set_option synthInstance.maxSize 512 in
+set_option synthInstance.maxHeartbeats 200000 in
+set_option maxHeartbeats 2000000 in
+/-- **`etcdserverpb.DeleteRangeResponse`'s generated marshal writes the content's encoding at every size** (`PbExactOk`); every content marshals. -/
+theorem pbDelRangeRespC_exactOk
+    (wp_Size : DeleteRangeResponse.PbModelSize.spec (GF := GF) (hG := hG))
+    (wp_SizeOwned : DeleteRangeResponse.PbModelSize.specOwned (GF := GF) (hG := hG))
+    (wp_Append : DeleteRangeResponse.PbModelAppend.specExact (GF := GF) (hG := hG)) :
+    PbExactOk (pbDelRangeRespC (GF := GF)) pbDelRangeRespO
+      (fun c => (pbDelRangeRespC (GF := GF)).data.marshals ((pbDelRangeRespC (GF := GF)).data.modelOf c)) := by
+  refine pbExactOk_intro ?_ ?_ ?_ ?_ <;>
+    simp only [pbDelRangeRespC_ty, pbDelRangeRespC_roC, pbDelRangeRespO_ownC]
+  -- PbModelSize(false), frozen
+  · intro l (c : DelRangeRespC)
+    wp_start_folded as #Hro
+    ihave #Hat : isPkgInit (PROP := IProp GF) pkg_id.sync.atomic $$ []
+    · iPkgInit
+    wp_apply (wp_Size l c false false (fun h => by cases h)) $$ [$Hat $Hro] as %n -
+    · simp only [Bool.false_eq_true, ↓reduceIte]
+      itrivial
+    iapply HΦ
+    itrivial
+  -- PbModelSize(false), owned
+  · intro l (c : DelRangeRespC)
+    wp_start_folded as Hown
+    ihave #Hat : isPkgInit (PROP := IProp GF) pkg_id.sync.atomic $$ []
+    · iPkgInit
+    iunfold delRangeRespOwnC at Hown
+    icases Hown with ⟨%sc, %ph, %ss, %ps, Hown⟩
+    wp_apply (wp_SizeOwned l c sc ph ss ps false) $$ [$Hat $Hown] as %n ⟨%sc', Hown, -⟩
+    · simp only [Bool.false_eq_true, ↓reduceIte]; itrivial
+    iapply HΦ
+    unfold delRangeRespOwnC
+    iexists sc', ph, ss, ps
+    iexact Hown
+  -- PbModelAppend(b, true), frozen
+  · intro l (c : DelRangeRespC) b bs
+    wp_start_folded as ⟨#Hro, Hb, Hcap⟩
+    ihave #Hat : isPkgInit (PROP := IProp GF) pkg_id.sync.atomic $$ []
+    · iPkgInit
+    iunfold delRangeRespRoC at Hro
+    icases Hro with ⟨%Hl, #Hsubs, #Hpb, -⟩
+    iunfold delRangeRespSubs at Hsubs
+    icases Hsubs with ⟨%ph, %ss, %ps, #HH, #HD, #HP, #HS, #Hh, #Hks⟩
+    iunfold pbMsg at Hpb
+    icases Hpb with ⟨-, ⟨%us, #HU, #HUs⟩, -⟩
+    wp_apply (wp_Append l DFrac.discard DFrac.discard DFrac.discard ph ss ps us c b bs true Hl)
+      $$ [$Hat $HH $HD $HP $HS $Hh $Hks $HU $HUs $Hb $Hcap] as %b' %err ⟨-, -, -, -, -, -, Hr⟩
+    iapply HΦ
+    iintro %He
+    ihave ⟨Hb', Hcap'⟩ := Hr $$ %He
+    rw [pbEncC_pbDelRangeRespC]
+    isplitl [Hb']
+    · iexact Hb'
+    isplitl [Hcap']
+    · iexact Hcap'
+    ipureintro; exact trivial
+  -- PbModelAppend(b, true), owned: its struct split into its fields
+  · intro l (c : DelRangeRespC) b bs
+    wp_start_folded as ⟨Hown, Hb, Hcap⟩
+    ihave #Hat : isPkgInit (PROP := IProp GF) pkg_id.sync.atomic $$ []
+    · iPkgInit
+    iunfold delRangeRespOwnC at Hown
+    icases Hown with ⟨%sc, %ph, %ss, %ps, Hown⟩
+    iunfold delRangeRespOwnP at Hown
+    icases Hown with ⟨%sv, Hl, %Hv, #Hh, ⟨%ds, HS⟩, #Hks, ⟨%du, HUs⟩⟩
+    icases typedPointsto_not_null_dup _ _ _ $$ Hl with ⟨Hl, %Hl0⟩
+    obtain ⟨hph, hdl, hss, hsc, Huf⟩ := Hv
+    rcases sv with ⟨st, PH, DL, SS, us, S⟩
+    simp only at hph hdl hss hsc
+    subst PH DL SS S
+    iStructNamed Hl
+    wp_apply (wp_Append l (DFrac.own 1) ds du ph ss ps us c b bs true Hl0)
+      $$ [$Hat $Header $Deleted $PrevKvs $HS $Hh $Hks $unknownFields $HUs $Hb $Hcap]
+      as %b' %err ⟨Header, Deleted, PrevKvs, HS, HU, HUs, Hr⟩
+    iapply HΦ
+    isplitr [Hr]
+    · unfold delRangeRespOwnC delRangeRespOwnP
+      iexists _, ph, ss, ps
+      iexists (etcdserverpb.DeleteRangeResponse.mk st ph c.deleted ss us _)
+      isplitl [state Header Deleted PrevKvs HU sizeCache]
+      · iapply typedPointsto_combine _ _ _ Hl0
+        simp only [TypedPointsto.typedPointstoDef]
+        iframe
+      isplitr
+      · ipureintro; exact ⟨rfl, rfl, rfl, rfl, Huf⟩
+      iframe Hh Hks
+      isplitl [HS]
+      · iexists ds; iexact HS
+      iexists du; iexact HUs
+    iintro %He
+    ihave ⟨Hb', Hcap'⟩ := Hr $$ %He
+    rw [pbEncC_pbDelRangeRespC]
+    isplitl [Hb']
+    · iexact Hb'
+    isplitl [Hcap']
+    · iexact Hcap'
+    ipureintro; exact trivial
 
 end proof
 

@@ -54,7 +54,7 @@ theorem pbQpPmC_marshalFailOk
     · ipureintro; exact Hn
     · iintro %h
       iapply Hfr
-      ipureintro; first | exact ⟨rfl, h⟩ | exact h
+      ipureintro; first | rfl | trivial
   -- PbModelSize(true), fresh: the size
   · intro l (c : QpPmC) hsz
     wp_start_folded as ⟨#Hro, #Hfr⟩

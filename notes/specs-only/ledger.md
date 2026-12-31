@@ -605,6 +605,33 @@ One entry per defect, newest first, in this format:
   is unchanged. Discharged by the only caller, `EtcdServer.createMergedSnapshotMessage`, whose proof already derives it.
 - **Decision.** Lead's; the axiom's text changes (it claims less), so coordinator-E's approval comes before landing.
 
+## 2026-12-22: a member serves `Downgrade`, and `Status` with no downgrade enabled (#102 item 10; branch `p2-dgwl/2026-12-22`)
+
+- **Specs.** `v3rpc.maintFields` (the post of `NewMaintenanceServer.hashSpec`) also gives the field `d`, the server: stronger.
+  `CorruptionCheck.statusWireSpec` and `etcd_dist.statusRpcs_of_addr` say `statusNoDowngrade` of the answer, where they said `True`:
+  stronger. `maintenance_served_at`, `Serve_dist.servesOff_maintenance` and `Serve_dist.wp_Serve_maintenance` take
+  `etcdhttp.verSrvOk s` (the cluster's `Version()`), which a started member has (`clusterVersionOk`).
+  `v3rpc.authMaintenanceServer.Downgrade` also says that a refusal is an error grpc's server takes (`srvErrOk`), as
+  `authMaintenanceServer.MoveLeader` does: stronger.
+- **New.** `etcd_dist_client.downgradeService`, `downgradeMember` (what a client may rely on at a member's address), with
+  `downgradeService_of_addr` and `downgradeMember_of_addr`.
+- **Evidence.** `Downgrade` calls `ms.d` and reads the cluster version; the constructor's spec did not mention the field.
+
+## 2026-12-22: new specs of the server side of `Downgrade` (#102 item 10; branch `p2-dgsrv/2026-12-22`)
+
+- **Specs.** New, none replaced: `version.NewManager`, `version.Manager.DowngradeValidate`, `.DowngradeEnable`, `.DowngradeCancel`
+  (over an abstract server, `version.managerServerOk`); `convertToClusterVersion`, `EtcdServer.Version`,
+  `serverVersionAdapter.LinearizableReadNotify`, `EtcdServer.Downgrade`, `.downgradeValidate`, `.downgradeEnable`,
+  `.downgradeCancel` (`InvDowngrade.lean`); `v3rpc.maintenanceServer.Downgrade`.
+- **Premise on the clients.** `srvDgReqOk`: an `ENABLE` does not name a version that a cluster at `3.0` or at the server's version
+  may be downgraded to (`srvDgAllowed`; at this pin `3.7`, and `3.0`'s wrapped minor). Nothing on a `VALIDATE`, a `CANCEL`, an
+  unknown action, or a version that does not parse. The log invariant has no `DowngradeInfoSet`, so an accepted one is excluded.
+- **What the proofs do not cover.** The response of a successful `downgradeEnable`, and `downgradeCancel`'s arm of a nil error:
+  unreachable under the premise and `version.dgRecOk`. `serverVersionAdapter.DowngradeEnable` and `DowngradeCancel` have no
+  spec: the server's instance of `managerServerOk` asks `False` for them (`srvManagerOk`).
+- **Evidence.** `srvDgAllowed_36`, `_37`, `_38`: `3.6` and `3.8` are outside the premise's exclusion and `3.7` is in it, by
+  computation, so a bump of etcd's version that changes this breaks the build.
+- **Decision.** The task's lead, 2026-12-22 (the shape, and no specs for the two adapter methods).
 ## 2026-12-22: `bootstrap`'s contract returns a cluster version of 3.0 or this build's and no enabled record -- `k8s_robust_single_process` assumes more (a top-level change, PENDING Upamanyu's answer, #102 7970390786, 7970745938; #102 items 10 and 11; zeldovich-proving-2, branch `p2-dgver/2026-12-22`)
 
 - **Spec.** `bootOkK` (`Proof/go_etcd_io/etcd/server/v3/etcdserver/InvBoot.lean`), through `membership.rcVerSlot` and `membership.rcDgSlot`, and so
@@ -1513,6 +1540,17 @@ One entry per defect, newest first, in this format:
 
 A change that needs the user's approval (a spec's statement at the client boundary, new
 client-visible ghost state, a trust-boundary spec) says so in **Decision** and waits for it.
+
+## 2026-12-28: `proto.Marshal` of a stored key-value claimed a result at lengths where Go panics (`zp3-ax-streams/2026-12-28`)
+
+- **Spec.** `proto.Marshal.spec` (`Spec/google_golang_org/protobuf/proto/Marshal.lean`): the bytes of a `mvccpb.KeyValue`, `mvcc.kvEncode kv`.
+- **Defect.** An over-claim. The axiom `proto.Marshal.wp_proof` had no size premise, so it gave a result for a key-value of any length. `Marshal`
+  allocates its result with a `make` of the computed size, and Go's `make([]byte, n)` panics (`makeslice: len out of range`) above `2 ^ 48` bytes.
+- **Reach.** None in etcd: mvcc's two callers, `storeTxnWrite.put` and `.delete`, marshal keys and values of at most `etcdKeyMax` bytes.
+- **Evidence.** The proof over the protobuf model's code and the type's generated codec, which needs the bound at the `make`.
+- **Change.** The premise `(mvcc.kvEncode kv).length < 2 ^ 48`, the one `proto.MarshalUser.spec` has. The two callers prove it from `etcdKeyMax`
+  (`kvEncode_length_le`); their specs do not change. The axiom is now a theorem.
+- **Decision.** The premise is accepted by coordinator-E (#102, 8163198967).
 
 ## 2026-12-25: `Stage1.etcdMain_run` no longer asks for the right to listen (`p2-su-listenrev/2026-12-25`)
 
@@ -68931,6 +68969,34 @@ The two production deployment statements are unchanged.
   type of the `Net/` part's translation, whose typed points-to is `sorry`), `types.URLs.String.law`; and the premise `etcdmain.notifySocketUnset` (B6).
 - **Decision**: proposed; no axiom.
 
+### 2026-12-28: `PbMarshalFailOk` is false of `TxnRequest` and `TxnResponse`
+
+- **Spec**: `PbMarshalFailOk` (`Proof/google_golang_org/protobuf/proto/PbMarshalFailOk.lean`) at `pbTxnReqC`, `pbTxnRespC`, `pbReqOpC`, `pbRespOpC`:
+  marshalling a content that does not meet the instance's `marshals` returns an error.
+- **Defect**: these four instances' `marshals` holds the nesting depth protobuf-go's decoder accepts, and `Marshal` checks no depth. A transaction nested
+  10001 levels deep marshals without an error, and `Unmarshal` then refuses its bytes (`proto.UnmarshalOptions.RecursionLimit`, 10000 by default). So the
+  statement cannot be proved, and must not be assumed.
+- **Evidence**: `TestMessageDepthLimit` (`examples/pbschema`: protobuf-go decodes 10000 levels and refuses 10001, on a `raftpb.Message`; the limit is the
+  decoder's, for every type); the encoder has no depth argument (`google.golang.org/protobuf/internal/impl/encode.go`), nor
+  has pbgen's `PbModelAppend`.
+- **Change**: none to `PbMarshalFailOk`. A model of these types takes `CodecOk`'s other form: every message its senders hold marshals (`SendMarshalsW`),
+  with `PbExactOk` at `fun _ => True`, which is true of them.
+- **Decision**: recorded as asked by the coordinator (#102, 8147773453).
+
+### 2026-12-28: `PbExactOk`'s cached append is not provable of types nested two messages deep (`TxnRequest`)
+
+- **Spec**: `PbExactOk` (`Proof/google_golang_org/protobuf/proto/PbExactOk.lean`), its second clause: `PbModelAppend(b, true)` on a message held at any
+  content, whatever the size caches hold.
+- **Defect**: true of the generated code, but not provable from the ghost state of the size caches where a sub-message has sub-messages. The append calls
+  `PbModelSize(true)` on a transaction member; on an empty cache that sums its elements' cached sizes and stores the sum. A size of `2 ^ 31` or more is cached
+  as 0 (`cacheStore`), so the cache may be empty and its size recorded, and nothing recorded says that the elements' caches are up to date too: a wrong sum
+  would break the cache's invariant (`pbCacheSt`). In Go `PbModelSize(false)` refreshes the elements first; the contract's first clause does not say so.
+- **Evidence**: `TxnRequest.PbModelSize.spec` and `RequestOp.PbModelSize.spec` ask `cached = true → fr = true` (the witness of the whole subtree). Types
+  whose sub-messages have none (`PutResponse`, `RangeResponse`, `WatchRequest`) are proved: their size specs take a stale cache.
+- **Change**: none to `PbExactOk`. A proof would need the first clause to return a persistent witness (for `TxnRequest`: each level's cache is up to date if its
+  size is below `2 ^ 63`, all the way down) and the second to take it, a change to trusted text.
+- **Decision**: `pbTxnRequestT_reg` stays an axiom for now; the replies of the same shape (`TxnResponse`, `WatchResponse`, `RangeStreamResponse`) are to be
+  checked for the same.
 ### 2026-12-28: a request's URL is stated, and `URL.String` is not assumed (`zp3-ax-url/2026-12-28`)
 
 - **Specs**: `http.urlOf`, `http.reqRest`; the axioms `http.URLStringAny_ok`, `http.URLString_okP`, `http.reqURL_okP`.
@@ -68977,3 +69043,15 @@ The two production deployment statements are unchanged.
 - **Spec and question.** `reflect.Append.spec` (an axiom until today) has no premise on the slice's length, and Go's `Append` panics when `len + 1` overflows an `int`.
 - **Evidence.** The spec owns a `[]Obj` in full, which has fewer than `2^47` elements (`objSlice_length_lt`), so the panic is out of reach; Go reaches it only with elements of size zero (`examples/axiomcx/reflectappend`). The old axiom was true. `notes/axiom-review/reflect-append.md`.
 - **Decision.** Proved with the old precondition. The premise `os.length + 1 < 2 ^ 63`, added earlier the same day with bounds in `listContractOk'`, `store.processListItem.spec` and `store.appendChunk.spec`, is removed. A spec over any element type would need it.
+
+### 2026-12-28: `prometheus.vecLabels` has the vector's kind (`zp3-vecfix/2026-12-28`, proposed)
+
+- **Specs**: `prometheus.New{Counter,Gauge,Histogram}Vec`, `prometheus.{CounterVec,GaugeVec,HistogramVec}.WithLabelValues`,
+  `prometheus.{CounterVec,GaugeVec}.With`, and their axioms; `etcdserver`'s `init_0_implOk` (two gauge vectors) and `etcdhttp`'s package fact
+  (one counter vector) state it too.
+- **Defect**: `vecLabels v ls` did not say which constructor built `v`. Go converts between the vectors' pointer types, and a converted vector
+  panics in `WithLabelValues` and `With` (or, a gauge vector as a counter vector, returns a `*gauge`). So the five methods' axioms were false of Go.
+- **Evidence**: `examples/axiomcx/promveckind` (the Go test, and a Lean proof from the old axioms that a panicking program returns);
+  `notes/axiom-review/prom-vec-kind.md`.
+- **Change**: `vecLabels k v ls`, with `k` a `VecKind`. Constructors give their own kind, methods ask for theirs. No axiom added or removed.
+- **Unchanged**: every top-level statement (none reaches `vecLabels`). No verified program converts a vector.

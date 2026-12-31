@@ -17,6 +17,9 @@ public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbMoveLeaderResponse
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.AlarmEntry
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvRequest
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.MaintMoveLeader
+public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.MaintDowngrade
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.ReqEncM
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.RepEncM
 
 @[expose] public section
 
@@ -113,35 +116,35 @@ section wire
 variable [GooseExts] [GoGlobalContext]
 
 abbrev defragReqWire : ProtoWire :=
-  ⟨etcdserverpb.DefragmentRequest.ty, DefragReqC, defragReqTree, inferInstance⟩
+  ⟨etcdserverpb.DefragmentRequest.ty, DefragReqC, defragReqTree, inferInstance, some defragReqEncM⟩
 
 abbrev defragRespWire : ProtoWire :=
-  ⟨etcdserverpb.DefragmentResponse.ty, DefragRespC, defragRespTree, inferInstance⟩
+  ⟨etcdserverpb.DefragmentResponse.ty, DefragRespC, defragRespTree, inferInstance, some defragRepEncM⟩
 
 abbrev hashKVReqWire : ProtoWire :=
-  ⟨etcdserverpb.HashKVRequest.ty, HashKVReqC, hashKVReqTree, inferInstance⟩
+  ⟨etcdserverpb.HashKVRequest.ty, HashKVReqC, hashKVReqTree, inferInstance, some hashKVReqEncM⟩
 
 abbrev hashKVRespWire : ProtoWire :=
-  ⟨etcdserverpb.HashKVResponse.ty, HashKVRespC, hashKVRespTree, inferInstance⟩
+  ⟨etcdserverpb.HashKVResponse.ty, HashKVRespC, hashKVRespTree, inferInstance, some hashKVRepEncM⟩
 
 abbrev alarmReqWire : ProtoWire :=
-  ⟨etcdserverpb.AlarmRequest.ty, AlarmReqC, alarmReqTree, inferInstance⟩
+  ⟨etcdserverpb.AlarmRequest.ty, AlarmReqC, alarmReqTree, inferInstance, some alarmReqEncM⟩
 
 abbrev alarmRespWire : ProtoWire :=
-  ⟨etcdserverpb.AlarmResponse.ty, AlarmRespC, alarmRespTree, inferInstance⟩
+  ⟨etcdserverpb.AlarmResponse.ty, AlarmRespC, alarmRespTree, inferInstance, some alarmRepEncM⟩
 
 
 abbrev statusReqWire : ProtoWire :=
-  ⟨etcdserverpb.StatusRequest.ty, StatusReqC, statusReqTree, inferInstance⟩
+  ⟨etcdserverpb.StatusRequest.ty, StatusReqC, statusReqTree, inferInstance, some statusReqEncM⟩
 
 abbrev statusRespWire : ProtoWire :=
-  ⟨etcdserverpb.StatusResponse.ty, StatusRespC, statusRespTree, inferInstance⟩
+  ⟨etcdserverpb.StatusResponse.ty, StatusRespC, statusRespTree, inferInstance, some statusRepEncM⟩
 
 abbrev moveLeaderReqWire : ProtoWire :=
-  ⟨etcdserverpb.MoveLeaderRequest.ty, MoveLeaderReqC, moveLeaderReqTree, inferInstance⟩
+  ⟨etcdserverpb.MoveLeaderRequest.ty, MoveLeaderReqC, moveLeaderReqTree, inferInstance, some moveLeaderReqEncM⟩
 
 abbrev moveLeaderRespWire : ProtoWire :=
-  ⟨etcdserverpb.MoveLeaderResponse.ty, MoveLeaderRespC, moveLeaderRespTree, inferInstance⟩
+  ⟨etcdserverpb.MoveLeaderResponse.ty, MoveLeaderRespC, moveLeaderRespTree, inferInstance, some moveLeaderRepEncM⟩
 
 end wire
 
@@ -191,6 +194,29 @@ abbrev maintSpecMd {Q R : Type} (S : Q → (R → IProp GF) → IProp GF) :
     GrpcMd → Q → (R → IProp GF) → (GoString → IProp GF) → IProp GF :=
   fun _ m Φ Ψ => iprop(S m Φ ∗ □ ∀ d, Ψ d)
 
+instance DowngradeReqC.msgCountable : Pos.Countable DowngradeReqC :=
+  .ofInjective (fun r => Pos.Countable.encode (r.action, r.version, r.uf))
+    (fun a b h => by
+      have := Pos.encode_inj h
+      cases a; cases b; simp_all)
+
+instance DowngradeRespC.msgCountable : Pos.Countable DowngradeRespC :=
+  .ofInjective (fun r => Pos.Countable.encode (r.header, r.version, r.uf))
+    (fun a b h => by
+      have := Pos.encode_inj h
+      cases a; cases b; simp_all)
+
+section wire
+variable [GooseExts] [GoGlobalContext]
+
+abbrev downgradeReqWire : ProtoWire :=
+  ⟨etcdserverpb.DowngradeRequest.ty, DowngradeReqC, downgradeReqTree, inferInstance, some downgradeReqEncM⟩
+
+abbrev downgradeRespWire : ProtoWire :=
+  ⟨etcdserverpb.DowngradeResponse.ty, DowngradeRespC, downgradeRespTree, inferInstance, some downgradeRepEncM⟩
+
+end wire
+
 end etcd_dist
 
 namespace etcd_dist_client
@@ -213,8 +239,8 @@ open Iris Iris.BI Net EtcdPb go_etcd_io.etcd.api.v3
 
 variable {GF : BundledGFunctors}
 
-/-- The five unary entries with auth off. All allow refusal. `Status` (d4-status-srv, #101 items 4
-and 10) at the trivial fact of the answer. -/
+/-- The six unary entries with auth off. All allow refusal. `Status` (d4-status-srv, #101 items 4
+and 10) at the fact that no downgrade is enabled (#102 item 10). -/
 def etcdMaintSvc [GooseExts] [GooseInterp] [GoGlobalContext] [Gg : GooseGlobalGS HasLC.hasLC GF] (γ : KVNames) (H : w64 → w64 → w32 → IProp GF) : GrpcSvc GF :=
   fun name =>
     if name = go!"/etcdserverpb.Maintenance/Defragment" then
@@ -225,9 +251,11 @@ def etcdMaintSvc [GooseExts] [GooseInterp] [GoGlobalContext] [Gg : GooseGlobalGS
       some (.unary ⟨alarmReqWire, alarmRespWire, maintSpecMd (etcdAlarmSpecT γ), false⟩)
     else if name = go!"/etcdserverpb.Maintenance/Status" then
       some (.unary ⟨statusReqWire, statusRespWire,
-        maintSpecMd (etcd_dist_client.etcdStatusSpecV (fun _ => iprop(True))), false⟩)
+        maintSpecMd (etcd_dist_client.etcdStatusSpecV (fun a => iprop(⌜statusNoDowngrade a⌝))), false⟩)
     else if name = go!"/etcdserverpb.Maintenance/MoveLeader" then
       some (.unary ⟨moveLeaderReqWire, moveLeaderRespWire, maintSpecMd etcdMoveLeaderSpecV, false⟩)
+    else if name = go!"/etcdserverpb.Maintenance/Downgrade" then
+      some (.unary ⟨downgradeReqWire, downgradeRespWire, maintSpecMd etcdDowngradeSpecV, false⟩)
     else none
 
 end etcd_dist

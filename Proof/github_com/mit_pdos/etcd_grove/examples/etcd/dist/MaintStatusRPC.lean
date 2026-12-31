@@ -56,9 +56,9 @@ abbrev statusResult (s : Loc) (A : v3rpc.KVAns GF) (E : apply.AEnv GF) (cid mid 
 abbrev statusSlot (s : Loc) (A : v3rpc.KVAns GF) (E : apply.AEnv GF) : IProp GF :=
   iprop(statusPin s A E ∗ E.RD)
 
-/-- The table's Status entry: the trivial fact of the answer. -/
+/-- The table's Status entry: the answer says no downgrade is enabled (#102 item 10). -/
 abbrev statusWireSpec : GrpcSpecMd (pbStatusRequest (GF := GF)) pbStatusResponse :=
-  maintSpecMd (etcd_dist_client.etcdStatusSpecV (fun _ => iprop(True)))
+  maintSpecMd (etcd_dist_client.etcdStatusSpecV (fun a => iprop(⌜statusNoDowngrade a⌝)))
 
 abbrev statusHandler (s : Loc) (A : v3rpc.KVAns GF) (E : apply.AEnv GF) (p : Loc) : IProp GF :=
   grpcHandlerOkMd (p @!! go.GoType.PointerType v3rpc.authMaintenanceServer.ty @!! go!"Status")
@@ -129,7 +129,7 @@ theorem statusHandler_of_registered [ErrorStringLeaf]
   iunfold v3rpc.guardOutC at Hout
   icases Hout with (Hout | ⟨%he, Hpin, %e0, -, ⟨-, #Hsafe⟩, -⟩)
   · iunfold statusResult at Hout
-    icases Hout with ⟨HRd, HC, %he, %c, #Hc, -⟩
+    icases Hout with ⟨HRd, HC, %he, %c, #Hc, %hc⟩
     subst err
     ihave #Hsafe := go_etcd_io.etcd.cache.v3.srvErrOk_nil (GF := GF)
     ihave Herr := handlerErrOut_allSrv (GF := GF) Ψ _ $$ Hdeny Hsafe
@@ -142,7 +142,7 @@ theorem statusHandler_of_registered [ErrorStringLeaf]
     iexists c
     iframe Hc
     iapply Hpost
-    itrivial
+    ipureintro; exact hc.2.2
   · ihave Herr := handlerErrOut_allSrv (GF := GF) Ψ _ $$ Hdeny Hsafe
     ihave #HSo := srvOutOk_other (pbStatusResponse (GF := GF)).ty
       (by not_logged go_etcd_io.etcd.api.v3.etcdserverpb.StatusResponse.ty) resp _ $$ Hsafe

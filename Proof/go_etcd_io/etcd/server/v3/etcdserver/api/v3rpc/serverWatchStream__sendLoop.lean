@@ -26,7 +26,7 @@ public import Spec.go_uber_org.zap.Logger__Warn
 public import Spec.go_uber_org.zap.Error
 public import Spec.github_com.prometheus.client_golang.prometheus.CounterVec__WithLabelValues
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.InvWatch
-public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.WatchIface
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.WatchIfaceU
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.WatchSendModel
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.WatchSendPure
 
@@ -57,12 +57,12 @@ variable [sem : go.Semantics]
 variable [mvcc_sem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
 
 /-- An mvcc response's message reads the same at any source index (the source is not on the wire:
-`pbWatchResponse_send_wire`). -/
+`pbWatchResponseU_send_wire`). -/
 theorem v3rpc.watchRespSend_mvccResp (l : Loc) (n n' : Nat) (x : mvcc.api.WResp) (h : HdrM)
     (evs : List mvcc.EvM) :
-    (v3rpc.pbWatchResponse (GF := GF)).send l (v3rpc.mvccResp n x h evs) ⊢
-      (v3rpc.pbWatchResponse (GF := GF)).send l (v3rpc.mvccResp n' x h evs) :=
-  v3rpc.pbWatchResponse_send_wire l _ _ rfl
+    (v3rpc.pbWatchResponseU (GF := GF)).send l (v3rpc.mvccResp n x h evs) ⊢
+      (v3rpc.pbWatchResponseU (GF := GF)).send l (v3rpc.mvccResp n' x h evs) :=
+  v3rpc.pbWatchResponseU_send_wire l _ _ rfl
 
 /-! ### The events loop of `sendWatch` (k8s 7f-3b) -/
 
@@ -185,7 +185,7 @@ def v3rpc.pendSl (r : v3rpc.WRun GF) (rcv : List mvcc.api.WResp) (P : List Nat) 
     ⌜ls.length = xs.length ∧ P.map (fun n => rcv[n]?) = xs.map (fun p => some p.1) ∧
       ∀ p ∈ xs, p.2.clusterId = r.srv.cid ∧ p.2.memberId = r.srv.mid ∧ p.2.revision = p.1.rev⌝ ∗
     [∗list] q ∈ ls.zip xs, ∃ evs : List mvcc.EvM,
-      (v3rpc.pbWatchResponse (GF := GF)).send q.1 (v3rpc.mvccResp 0 q.2.1 q.2.2 evs) ∗ v3rpc.evsSentOk r q.2.1 evs)
+      (v3rpc.pbWatchResponseU (GF := GF)).send q.1 (v3rpc.mvccResp 0 q.2.1 q.2.2 evs) ∗ v3rpc.evsSentOk r q.2.1 evs)
 
 instance v3rpc.pendSl_persistent (r : v3rpc.WRun GF) (rcv : List mvcc.api.WResp) (P : List Nat)
     (sl : GoSlice) : Persistent (v3rpc.pendSl r rcv P sl) := by
@@ -455,7 +455,7 @@ the rest of the control case; or (a failed send in the drain) the return. -/
 def v3rpc.ctrlMid (r : v3rpc.WRun GF) (tok : Option GoString) (sws idsL pendL : Loc)
     (req : v3rpc.WatchReqM) (m : v3rpc.WatchRespM) (v : val) : IProp GF :=
   iprop((⌜v = executeVal⌝ ∗ ∃ (rcv : List mvcc.api.WResp) (D : List v3rpc.WatchRespM),
-      v3rpc.srvSendTok (Rep := v3rpc.pbWatchResponse) r.γs D ∗ mvcc.api.wsRecv r.ι rcv ∗
+      v3rpc.srvSendTok (Rep := v3rpc.pbWatchResponseU) r.γs D ∗ mvcc.api.wsRecv r.ι rcv ∗
       monoListAuthOwn r.γr 1 rcv ∗ v3rpc.sendTok r ∗ v3rpc.sendSt r idsL pendL rcv D ∗
       sync.ownRWMutex (v3rpc.swsF sws go!"mu") (v3rpc.swsMu r.pm r.vm r.fm r.γpk) ∗
       v3rpc.ctrlWatcher r (tok) req m ∗
@@ -465,7 +465,7 @@ def v3rpc.ctrlMid (r : v3rpc.WRun GF) (tok : Option GoString) (sws idsL pendL : 
 theorem v3rpc.ctrlMid_exec (r : v3rpc.WRun GF) (tok : Option GoString) (sws idsL pendL : Loc)
     (req : v3rpc.WatchReqM) (m : v3rpc.WatchRespM) (rcv : List mvcc.api.WResp)
     (D : List v3rpc.WatchRespM) :
-    v3rpc.srvSendTok (Rep := v3rpc.pbWatchResponse) r.γs D ∗ mvcc.api.wsRecv r.ι rcv ∗
+    v3rpc.srvSendTok (Rep := v3rpc.pbWatchResponseU) r.γs D ∗ mvcc.api.wsRecv r.ι rcv ∗
       monoListAuthOwn r.γr 1 rcv ∗ v3rpc.sendTok r ∗ v3rpc.sendSt r idsL pendL rcv D ∗
       sync.ownRWMutex (v3rpc.swsF sws go!"mu") (v3rpc.swsMu r.pm r.vm r.fm r.γpk) ∗
       v3rpc.ctrlWatcher r (tok) req m ∗
@@ -630,10 +630,10 @@ local macro "send_return" : tactic => `(tactic| (
         have hz : (ls.zip xs)[(sint.Z j).toNat]? = some (l, xp) := by
           rw [List.getElem?_zip_eq_some]; exact ⟨hl, hxp⟩
         ihave #Hm0 := BigSepL.bigSepL_lookup
-          (Φ := fun _ q => iprop(∃ evs : List mvcc.EvM, (v3rpc.pbWatchResponse (GF := GF)).send q.1
+          (Φ := fun _ q => iprop(∃ evs : List mvcc.EvM, (v3rpc.pbWatchResponseU (GF := GF)).send q.1
             (v3rpc.mvccResp 0 q.2.1 q.2.2 evs) ∗ v3rpc.evsSentOk r q.2.1 evs)) hz $$ Hmsgs
         icases Hm0 with ⟨%evsD, #Hm, -⟩
-        ihave #Hm := v3rpc.pbWatchResponse_send_fz _ _ $$ Hm
+        ihave #Hm := v3rpc.pbWatchResponseU_send_fz _ _ $$ Hm
         iunfold v3rpc.watchRespFz at Hm
         icases Hm with ⟨%Hln, %h, %esl, %eps, -, -, -, -, -, -, -, #HEv, #HEsl, -⟩
         ihave %HEsl' := ownSlice_len _ _ _ $$ HEsl
@@ -1151,7 +1151,7 @@ local macro "watch_resp" : tactic => `(tactic| (
     · simp only [v3rpc.mvccResp]; iexact Hevs
     ipureintro
     exact ⟨rfl, Hhc.2, Hhc.1, by simp [v3rpc.mvccResp, HwvI.1], rfl, by simp [v3rpc.mvccResp, hCR],
-      by simp [v3rpc.mvccResp, hCR], rfl, rfl, by simp [v3rpc.mvccResp, He1]⟩
+      by simp [v3rpc.mvccResp, hCR], rfl, rfl, by simp [v3rpc.mvccResp, He1], rfl⟩
   rw [HwvI.1]
   by_cases hd : ((IM !! x.id).isSome = true ∨ x.id = W64 (-1))
   · -- an announced id, or `-1`: the response is sent (after the `if` on the id, once)
@@ -1208,7 +1208,7 @@ local macro "watch_resp" : tactic => `(tactic| (
             rw [hD.1, v3rpc.srcOf_snd]
             exact hc
         isplitr
-        · rw [← v3rpc.downLbW_eq_lb]; iapply v3rpc.downLbW_of_downLb; iexact Hlb
+        · rw [← v3rpc.downLbW_eq_lb]; iapply v3rpc.downLbW_of_downLbU; iexact Hlb
         iframe Hlbx
         isplitl
         · iunfold v3rpc.rcvSnap
@@ -1222,9 +1222,9 @@ local macro "watch_resp" : tactic => `(tactic| (
       wp_bind (If (If _ _ _) _ _)
       iapply (wp_wand (Φ := fun v => iprop(⌜v = executeVal⌝ ∗ ∃ serr : GoInterface, serr_ptr ↦ serr ∗
           ((⌜serr = GoInterface.nil⌝ ∗ ∃ ms : List v3rpc.WatchRespM, ⌜v3rpc.fragmentsOf (v3rpc.mvccResp rcv.length x ⟨r.srv.cid, r.srv.mid, wv.Revision', tt, ll⟩ evs1) ms⌝ ∗
-              v3rpc.srvSendTok (Rep := v3rpc.pbWatchResponse) r.γs (D ++ ms)) ∨
+              v3rpc.srvSendTok (Rep := v3rpc.pbWatchResponseU) r.γs (D ++ ms)) ∨
            (⌜serr ≠ GoInterface.nil⌝ ∗ streamErr serr ∗ go_etcd_io.etcd.cache.v3.statusErrOk serr ∗
-              ∃ L' : List v3rpc.WatchRespM, v3rpc.srvSendTok (Rep := v3rpc.pbWatchResponse) r.γs L'))))) $$
+              ∃ L' : List v3rpc.WatchRespM, v3rpc.srvSendTok (Rep := v3rpc.pbWatchResponseU) r.γs L'))))) $$
         [Hst Hlit serr ok wr]
       rotate_left
       · iintro %v ⟨%Hv, %serr, serr, Hsr⟩
@@ -1340,7 +1340,7 @@ local macro "watch_resp" : tactic => `(tactic| (
           iright
           iapply v3rpc.mvccFragOk_whole r D _ hD.2.2
           isplitr
-          · rw [← v3rpc.downLbW_eq_lb]; iapply v3rpc.downLbW_of_downLb; iexact Hlb
+          · rw [← v3rpc.downLbW_eq_lb]; iapply v3rpc.downLbW_of_downLbU; iexact Hlb
           iexact HmOk
         wp_bind (App (Val #(methods si.ty go!"Send" si.v)) (Val #«$r0_ptr»))
         iapply HSend $$ [Hst HDn]
@@ -1372,9 +1372,9 @@ local macro "watch_resp" : tactic => `(tactic| (
           (try rw [Hsi])
           (try wp_auto)
           wp_apply (hSF «$r0_ptr» (v3rpc.mvccResp rcv.length x ⟨r.srv.cid, r.srv.mid, wv.Revision', tt, ll⟩ evs1) _ (methods si.ty go!"Send" si.v)
-              (fun ms => v3rpc.srvSendTok (Rep := v3rpc.pbWatchResponse) r.γs (D ++ ms))
+              (fun ms => v3rpc.srvSendTok (Rep := v3rpc.pbWatchResponseU) r.γs (D ++ ms))
               (fun e => iprop(streamErr e ∗ go_etcd_io.etcd.cache.v3.statusErrOk e ∗
-                ∃ L' : List v3rpc.WatchRespM, v3rpc.srvSendTok (Rep := v3rpc.pbWatchResponse) r.γs L')))
+                ∃ L' : List v3rpc.WatchRespM, v3rpc.srvSendTok (Rep := v3rpc.pbWatchResponseU) r.γs L')))
             $$ [Hlit Hst] as %err Herr
           · iframe Hlit
             isplitl [Hst]
@@ -1404,7 +1404,7 @@ local macro "watch_resp" : tactic => `(tactic| (
                 · rw [List.take_left]; exact hD.2.2
                 · rw [List.drop_left]; exact Hpre
               isplitr
-              · rw [← v3rpc.downLbW_eq_lb]; iapply v3rpc.downLbW_of_downLb; iexact Hlb'
+              · rw [← v3rpc.downLbW_eq_lb]; iapply v3rpc.downLbW_of_downLbU; iexact Hlb'
               iexact HmOk
             iapply HSend $$ [Hst Hm' HDn]
             · iframe Hst Hm' HDn
@@ -1595,7 +1595,7 @@ local macro "ctrl_created" X:term : tactic => `(tactic| (
   iunfold v3rpc.rcvOk at Hrok'
   ihave HF : iprop(∃ (j : w64) (vv : Loc) (D' : List v3rpc.WatchRespM),
       "i" ∷ i_ptr ↦ j ∗ "v" ∷ v_ptr ↦ vv ∗
-      "Hst" ∷ v3rpc.srvSendTok (Rep := v3rpc.pbWatchResponse) r.γs D' ∗
+      "Hst" ∷ v3rpc.srvSendTok (Rep := v3rpc.pbWatchResponseU) r.γs D' ∗
       "%Hj" ∷ ⌜0 ≤ sint.Z j ∧ (sint.Z j).toNat ≤ (pend $X).length ∧
         v3rpc.SendInv rcv (S ++ (pend $X).take (sint.Z j).toNat)
           (v3rpc.upd pend $X ((pend $X).drop (sint.Z j).toNat))
@@ -1635,11 +1635,11 @@ local macro "ctrl_created" X:term : tactic => `(tactic| (
     have hz : (ls.zip xs)[(sint.Z j).toNat]? = some (l, xp) := by
       rw [List.getElem?_zip_eq_some]; exact ⟨hl, hxp⟩
     ihave #Hml0 := BigSepL.bigSepL_lookup
-      (Φ := fun _ q => iprop(∃ evs : List mvcc.EvM, (v3rpc.pbWatchResponse (GF := GF)).send q.1
+      (Φ := fun _ q => iprop(∃ evs : List mvcc.EvM, (v3rpc.pbWatchResponseU (GF := GF)).send q.1
         (v3rpc.mvccResp 0 q.2.1 q.2.2 evs) ∗ v3rpc.evsSentOk r q.2.1 evs)) hz $$ Hmsgs
     icases Hml0 with ⟨%evsF, #Hml, #HesF⟩
     ihave #Hml2 := v3rpc.watchRespSend_mvccResp l 0 n xp.1 xp.2 evsF $$ Hml
-    ihave #Hml' := v3rpc.pbWatchResponse_send_fz _ _ $$ Hml
+    ihave #Hml' := v3rpc.pbWatchResponseU_send_fz _ _ $$ Hml
     iunfold v3rpc.watchRespFz at Hml'
     icases Hml' with ⟨%Hln', %h', %esl', %eps', -, -, -, -, -, -, -, #HEv', #HEsl, -⟩
     ihave %HEsl' := ownSlice_len _ _ _ $$ HEsl
@@ -1681,7 +1681,7 @@ local macro "ctrl_created" X:term : tactic => `(tactic| (
       iright
       iapply v3rpc.mvccFragOk_whole r D' _ hDk.2.2
       isplitr
-      · rw [← v3rpc.downLbW_eq_lb]; iapply v3rpc.downLbW_of_downLb; iexact Hlb
+      · rw [← v3rpc.downLbW_eq_lb]; iapply v3rpc.downLbW_of_downLbU; iexact Hlb
       iunfold v3rpc.mvccOk
       iexists n, xp.1, rcv.take n, D', σn, Sn
       isplitr
@@ -1700,7 +1700,7 @@ local macro "ctrl_created" X:term : tactic => `(tactic| (
         rw [hDk.1, v3rpc.srcOf_snd]
         exact hc
       isplitr
-      · rw [← v3rpc.downLbW_eq_lb]; iapply v3rpc.downLbW_of_downLb; iexact Hlb
+      · rw [← v3rpc.downLbW_eq_lb]; iapply v3rpc.downLbW_of_downLbU; iexact Hlb
       rw [← htk]
       iframe HlbN
       isplitl
@@ -1793,7 +1793,7 @@ local macro "drain_created" : tactic => `(tactic| (
   ihave HId : iprop(∃ (rcv : List mvcc.api.WResp) (D : List v3rpc.WatchRespM) (dr : Bool),
       "%Hdl" ∷ ⌜dr = true → k0 ≤ rcv.length⌝ ∗
       "#Hrs" ∷ (if dr then v3rpc.rcvLb r.γr rcv else iprop(True)) ∗
-      "Hst" ∷ v3rpc.srvSendTok (Rep := v3rpc.pbWatchResponse) r.γs D ∗
+      "Hst" ∷ v3rpc.srvSendTok (Rep := v3rpc.pbWatchResponseU) r.γs D ∗
       "Hwc" ∷ mvcc.api.wsRecv r.ι rcv ∗ "HA" ∷ monoListAuthOwn r.γr 1 rcv ∗ "Htt" ∷ v3rpc.sendTok r ∗
       "HS" ∷ v3rpc.sendSt r idsL pendL rcv D ∗
       "drained" ∷ drained_ptr ↦ dr) $$ [Hst Hwc HA Htt HS drained]
@@ -1905,7 +1905,7 @@ local macro "ctrl_rest" : tactic => `(tactic| (
     iunfold v3rpc.doneAt
     iexists D
     isplitr
-    · rw [← v3rpc.downLbW_eq_lb]; iapply v3rpc.downLbW_of_downLb; iexact HlbC
+    · rw [← v3rpc.downLbW_eq_lb]; iapply v3rpc.downLbW_of_downLbU; iexact HlbC
     ipureintro; exact ⟨rfl, HldD⟩
   wp_bind (App (Val #(methods si.ty go!"Send" si.v)) (Val #cl))
   iapply HSend $$ [Hst HDn]
@@ -1913,7 +1913,7 @@ local macro "ctrl_rest" : tactic => `(tactic| (
   iintro !> %serr Hsr
   icases Hsr with (⟨%Hserr, Hst⟩ | ⟨-, %Hne, #Hse, #Hsok, Hst⟩)
   · subst Hserr
-    ihave #Hmsg' := v3rpc.pbWatchResponse_send_fz _ _ $$ Hmsg
+    ihave #Hmsg' := v3rpc.pbWatchResponseU_send_fz _ _ $$ Hmsg
     iunfold v3rpc.watchRespFz at Hmsg'
     icases Hmsg' with ⟨%Hln, %hh, %esl, %eps, #HfH, #HfId, #HfCr, #HfCa, #HfCR, #HfRe, #HfFr,
       #HfEv, #Heps, %Hepsl⟩
@@ -2164,10 +2164,10 @@ theorem v3rpc.serverWatchStream.sendLoop.wp_proof [ExtSemantics clockExt] [Clock
       (wv : go_etcd_io.etcd.server.v3.storage.mvcc.WatchResponse) (Ψ : val → IProp GF),
       (∃ x : mvcc.api.WResp, mvcc.api.wsRecv r.ι (rcv ++ [x]) ∗ mvcc.api.wrespIs wv x) -∗
       monoListAuthOwn r.γr 1 rcv -∗ v3rpc.sendTok r -∗
-      v3rpc.srvSendTok (Rep := v3rpc.pbWatchResponse) r.γs D -∗ v3rpc.sendSt r idsL pendL rcv D -∗
+      v3rpc.srvSendTok (Rep := v3rpc.pbWatchResponseU) r.γs D -∗ v3rpc.sendSt r idsL pendL rcv D -∗
       sync.ownRWMutex (v3rpc.swsF sws go!"mu") (v3rpc.swsMu r.pm r.vm r.fm r.γpk) -∗
       (∀ (x : mvcc.api.WResp) (Dn : List v3rpc.WatchRespM),
-        v3rpc.srvSendTok (Rep := v3rpc.pbWatchResponse) r.γs Dn ∗
+        v3rpc.srvSendTok (Rep := v3rpc.pbWatchResponseU) r.γs Dn ∗
           mvcc.api.wsRecv r.ι (rcv ++ [x]) ∗ monoListAuthOwn r.γr 1 (rcv ++ [x]) ∗ v3rpc.sendTok r ∗
           v3rpc.sendSt r idsL pendL (rcv ++ [x]) Dn ∗
           sync.ownRWMutex (v3rpc.swsF sws go!"mu") (v3rpc.swsMu r.pm r.vm r.fm r.γpk) -∗ Ψ #true) -∗
@@ -2180,7 +2180,7 @@ theorem v3rpc.serverWatchStream.sendLoop.wp_proof [ExtSemantics clockExt] [Clock
       watch_resp
   iclear sendWatch
   ihave HLI : iprop(∃ (rcv : List mvcc.api.WResp) (cs : List Loc) (D : List v3rpc.WatchRespM),
-      "Hst" ∷ v3rpc.srvSendTok (Rep := v3rpc.pbWatchResponse) r.γs D ∗
+      "Hst" ∷ v3rpc.srvSendTok (Rep := v3rpc.pbWatchResponseU) r.γs D ∗
       "Hcons" ∷ spscConsumer r.γctrl cs ∗ "Hwc" ∷ mvcc.api.wsRecv r.ι rcv ∗
       "HA" ∷ monoListAuthOwn r.γr 1 rcv ∗ "Htt" ∷ v3rpc.sendTok r ∗
       "HS" ∷ v3rpc.sendSt r idsL pendL rcv D) $$ [Hst Hcons Hwc HA Htt Hids Hpend]
@@ -2279,7 +2279,7 @@ theorem v3rpc.serverWatchStream.sendLoop.wp_proof [ExtSemantics clockExt] [Clock
     icases Hco with ⟨%ireq, %req, #Hupat, %Hans, Hcw, Hat⟩
     wp_auto
     -- `if c.Created`: the watch responses queued before it go first (unit W-K)
-    ihave #Hmsg0 := v3rpc.pbWatchResponse_send_fz _ _ $$ Hmsg
+    ihave #Hmsg0 := v3rpc.pbWatchResponseU_send_fz _ _ $$ Hmsg
     iunfold v3rpc.watchRespFz at Hmsg0
     icases Hmsg0 with ⟨%Hln0, %hh0, %esl0, %eps0, -, -, #HfCr0, -, -, -, -, -, -, -⟩
     wp_auto
@@ -2352,7 +2352,7 @@ theorem v3rpc.serverWatchStream.sendLoop.wp_proof [ExtSemantics clockExt] [Clock
           iexists i, rcv, D
           iframe Hreg Hrs
           isplitr
-          · rw [← v3rpc.downLbW_eq_lb]; iapply v3rpc.downLbW_of_downLb; iexact HlbD
+          · rw [← v3rpc.downLbW_eq_lb]; iapply v3rpc.downLbW_of_downLbU; iexact HlbD
           ipureintro; exact ⟨by rw [Hik]; exact Hkrcv, rfl, Hneg⟩
         ctrl_mid_exec
       · ihave #Hord : v3rpc.createdAfter r D.length m $$ []

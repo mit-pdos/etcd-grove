@@ -40,44 +40,20 @@ def pbCompactionResponseT : ProtoMsgT GF := { pbCompactionResponse with }
 theorem pbCompactionResponseT_repSat : (pbCompactionResponseT (GF := GF)).RepSat :=
   Forward.proxyCompactResponseT_repSat
 
-/-- One registration for `RangeResponse`. At receipt, choose client ownership or an update to a frozen reply.
-`pbRangeResponseT_repSat` establishes the receiver from the decoder store.
-`examples/axiomcx/respkvown.TestProxyForwardsDecodedReply` checks the real codec
-with nonempty unknown fields, including concurrent sends (#102, 8007819422). -/
-axiom pbRangeResponseT_reg :
-    grpcRepModelOf GF etcdserverpb.RangeResponse.ty = some (pbRangeResponseT (GF := GF))
+/-! `pbRangeResponseT` needs no registration (K-a2, 2026-12-28; until then the axiom `pbRangeResponseT_reg`): grpc may use it because it
+is proved to be protobuf's codec, `pbRangeResponseT_ok` (`MsgCodecLinked.lean`); what the client owns of it is proved of the decoder's own
+object (`rangeRespDecW_recvOwn`, `KVRespRecv.lean`). -/
 
-/-- One registration for `PutResponse`. At receipt, choose client ownership or an update to a frozen reply.
-`pbPutResponseT_repSat` establishes the receiver from the decoder store.
-`examples/axiomcx/respkvown.TestProxyForwardsDecodedReply` checks the real codec
-with nonempty unknown fields, including concurrent sends (#102, 8007819422). -/
-axiom pbPutResponseT_reg :
-    grpcRepModelOf GF etcdserverpb.PutResponse.ty = some (pbPutResponseT (GF := GF))
+/-! `pbPutResponseT` needs no registration (K-a2, 2026-12-28; until then the axiom `pbPutResponseT_reg`): grpc may use it because it
+is proved to be protobuf's codec, `pbPutResponseT_ok` (`MsgCodecLinked.lean`). -/
 
-/-- One registration for `DeleteRangeResponse`. At receipt, choose client ownership or an update to a frozen reply.
-`pbDeleteRangeResponseT_repSat` establishes the receiver from the decoder store.
-`examples/axiomcx/respkvown.TestProxyForwardsDecodedReply` checks the real codec
-with nonempty unknown fields, including concurrent sends (#102, 8007819422). -/
-axiom pbDeleteRangeResponseT_reg :
-    grpcRepModelOf GF etcdserverpb.DeleteRangeResponse.ty = some (pbDeleteRangeResponseT (GF := GF))
+/-! `pbDeleteRangeResponseT` needs no registration (K-a2, 2026-12-28; until then the axiom `pbDeleteRangeResponseT_reg`): grpc may use it because it
+is proved to be protobuf's codec, `pbDeleteRangeResponseT_ok` (`MsgCodecLinked.lean`); what the client owns of it is proved of the decoder's own
+object (`delRespDecC_recvOwn`, `KVRespRecv.lean`). -/
 
-/-- One registration for `TxnResponse`. At receipt, choose client ownership or an update to a frozen reply.
-`pbTxnResponseT_repSat` establishes the receiver from the decoder store.
-`examples/axiomcx/respkvown.TestProxyForwardsDecodedReply` checks the real codec
-with nonempty unknown fields, including concurrent sends (#102, 8007819422).
-What the client owns (`client.txnRespMsgK`: `Succeeded`, an inner reply's `Header`, an inner get's reply whole but its
-header's contents and its keys' and values' bytes; #102, 8027603887) is checked by `TestTxnReplyOwnedFields` and
-`TestClientTxnReplyOwnedNoRace` (`examples/axiomcx/respkvown/txnowned_test.go`): grpc's codec and protobuf-go v1.36.12
-allocate every object of the reply apart from the others and from the wire buffer, and writing every owned field and
-cell, spare capacity included, races with nothing. The argument, with the Go lines: `notes/axiom-review/txn-reply-owned.md`. -/
-axiom pbTxnResponseT_reg :
-    grpcRepModelOf GF etcdserverpb.TxnResponse.ty = some (pbTxnResponseT (GF := GF))
-
-/-- One registration for `CompactionResponse`. The frozen view implies the ordinary client view.
-`pbCompactionResponseT_repSat` establishes the receiver from the decoder store.
-`examples/axiomcx/respkvown.TestProxyForwardsDecodedReply` checks the real codec
-with nonempty unknown fields, including concurrent sends (#102, 8007819422). -/
-axiom pbCompactionResponseT_reg :
-    grpcRepModelOf GF etcdserverpb.CompactionResponse.ty = some (pbCompactionResponseT (GF := GF))
+/-! `pbTxnResponseT` needs no registration (K-a2, 2026-12-28; until then the axiom `pbTxnResponseT_reg`): grpc may use it because it
+is proved to be protobuf's codec, `pbTxnResponseT_ok` (`MsgCodecLinked.lean`). What the client owns of a reply (`client.txnRespMsgK`)
+is proved of the decoder's own object (`txnRespDecC_recvOwn`, `TxnRespRecv.lean`); the Go tests of it stay
+(`examples/axiomcx/respkvown/txnowned_test.go`, `notes/axiom-review/txn-reply-owned.md`). -/
 
 end Perennial.EtcdGrove

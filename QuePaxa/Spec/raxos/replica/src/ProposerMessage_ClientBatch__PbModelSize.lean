@@ -3,8 +3,8 @@
 `PbModelSize(cached)` (`PbProposerMessage_ClientBatch.lean`'s header).
 
 - `spec`, on a frozen `ProposerMessage_ClientBatch` (`qpPmBatchRoC`): uncached, the size, and the message fresh for good
-  (`qpPmBatchFresh`: its own flag and its sub-messages'); cached, **only under the witness** (`cached = true →
-  fr = true`: a cached recompute adds the sub-messages' cached sizes, so without their witnesses it could
+  (`qpPmBatchFresh`: its own flag and its sub-messages'); cached, **only under the witness**, unless the
+  size overflows an `int` (`cached = true → qpPmBatchSize c < 2 ^ 63 → fr = true`: a cached recompute adds the sub-messages' cached sizes, so without their witnesses it could
   store a stale-derived size into a flagged cache).
 - `specOwned`, on an owned `ProposerMessage_ClientBatch` (`qpPmBatchOwnP`, frozen sub-messages): uncached, or cached with the
   cache already `cacheStore` of the size and the sub-messages fresh, the size; the cache then `cacheStore`
@@ -32,7 +32,7 @@ variable [sem : go.Semantics]
 
 /-- See the file header. -/
 abbrev QpxProposerMessage_ClientBatch.PbModelSize.spec : Prop :=
-  ∀ (l : Loc) (c : QpPmBatchC) (cached fr : Bool), (cached = true → fr = true) →
+  ∀ (l : Loc) (c : QpPmBatchC) (cached fr : Bool), (cached = true → qpPmBatchSize c < 2 ^ 63 → fr = true) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.sync.atomic ∗ qpPmBatchRoC (GF := GF) l c ∗
       (if fr then qpPmBatchFresh l c else True) }}
     (App (Val (l @!! go.GoType.PointerType raxos.replica.src.ProposerMessage_ClientBatch.ty @!! go!"PbModelSize"))

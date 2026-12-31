@@ -51,6 +51,8 @@ public import Proof.go_etcd_io.etcd.client.v3.ReadUpds
 public import Proof.github_com.mit_pdos.etcd_grove.PkgInitMemo
 public import Proof.go_etcd_io.etcd.client.v3.GrpcTys
 public import Proof.go_etcd_io.etcd.client.v3.InvKVConn
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.WatchReqCodec
+public import Proof.go_etcd_io.etcd.client.v3.LeaseSpecsPlain
 
 @[expose] public section
 
@@ -206,7 +208,7 @@ bridge to the member serves it too (`StartBridge`). -/
 def memberRegs (m : lease.Mode) (a : GoString) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames)
     (cid mid : w64) (R : v3rpc.WSrv GF) : IProp GF :=
   iprop(servedRegs m a s E ρ cid mid ∗
-    isGrpcStreamMd (Req := v3rpc.pbWatchRequest) (Rep := v3rpc.pbWatchResponse) a
+    isGrpcStreamMd (Req := v3rpc.pbWatchRequestU) (Rep := v3rpc.pbWatchResponseU) a
       go!"/etcdserverpb.Watch/Watch" (v3rpc.watchUp R)
       (fun md γs Dn => v3rpc.watchStreamSpec γs R (etcdstart.srvWOf E ρ.rd false)
         (auth.mdTokenOf md) Dn) ∗
@@ -240,7 +242,7 @@ def memberServed (γn : NetNames GF) (s : Loc) (id : w64) (ρ : ReqNames) (E₀ 
     -- (R9, the `lean` merge) at the server's watch facts (`srvWOf`), with their laws
     (∃ (pw : Loc) (R : v3rpc.WSrv GF), v3rpc.isWatchServer pw R ∗ ⌜R.s = s ∧ R.E = E⌝ ∗
       EtcdGrove.client.srvWLaws (etcdstart.srvWOf E ρ.rd false) ∗
-      isGrpcStreamMd (Req := v3rpc.pbWatchRequest) (Rep := v3rpc.pbWatchResponse) client
+      isGrpcStreamMd (Req := v3rpc.pbWatchRequestU) (Rep := v3rpc.pbWatchResponseU) client
         go!"/etcdserverpb.Watch/Watch" (v3rpc.watchUp R)
         (fun md γs Dn => v3rpc.watchStreamSpec γs R (etcdstart.srvWOf E ρ.rd false)
           (auth.mdTokenOf md) Dn) ∗
@@ -270,7 +272,7 @@ theorem memberServed_none (γn : NetNames GF) (s : Loc) (id : w64) (ρ : ReqName
     -- (R9, the `lean` merge) at the server's watch facts (`srvWOf`), with their laws
     (∃ (pw : Loc) (R : v3rpc.WSrv GF), v3rpc.isWatchServer pw R ∗ ⌜R.s = s ∧ R.E = E⌝ ∗
       EtcdGrove.client.srvWLaws (etcdstart.srvWOf E ρ.rd false) ∗
-      isGrpcStreamMd (Req := v3rpc.pbWatchRequest) (Rep := v3rpc.pbWatchResponse) client
+      isGrpcStreamMd (Req := v3rpc.pbWatchRequestU) (Rep := v3rpc.pbWatchResponseU) client
         go!"/etcdserverpb.Watch/Watch" (v3rpc.watchUp R)
         (fun md γs Dn => v3rpc.watchStreamSpec γs R (etcdstart.srvWOf E ρ.rd false)
           (auth.mdTokenOf md) Dn) ∗
@@ -369,7 +371,7 @@ def memberAt (γn : NetNames GF) (s : Loc) (id : w64) (ρ : ReqNames) (E : apply
     servedRegs m c s E ρ cid mid ∗
     etcdKVNRAt c ∗ (∃ pw : Loc, v3rpc.isWatchServer pw R) ∗ ⌜R.s = s ∧ R.E = E⌝ ∗
     client.srvWLaws (etcdstart.srvWOf E ρ.rd false) ∗
-    isGrpcStreamMd (Req := v3rpc.pbWatchRequest) (Rep := v3rpc.pbWatchResponse) c
+    isGrpcStreamMd (Req := v3rpc.pbWatchRequestU) (Rep := v3rpc.pbWatchResponseU) c
       go!"/etcdserverpb.Watch/Watch" (v3rpc.watchUp R)
       (fun md γs Dn => v3rpc.watchStreamSpec γs R (etcdstart.srvWOf E ρ.rd false)
         (auth.mdTokenOf md) Dn) ∗
@@ -389,7 +391,7 @@ theorem memberAt_none (γn : NetNames GF) (s : Loc) (id : w64) (ρ : ReqNames) (
     isGrpcRpc c go!"/etcdserverpb.KV/Compact" (EtcdGrove.client.etcdCompactSpec E ρ.rd cid mid) ∗
     etcdKVNRAt c ∗ (∃ pw : Loc, v3rpc.isWatchServer pw R) ∗ ⌜R.s = s ∧ R.E = E⌝ ∗
     client.srvWLaws (etcdstart.srvWOf E ρ.rd false) ∗
-    isGrpcStreamMd (Req := v3rpc.pbWatchRequest) (Rep := v3rpc.pbWatchResponse) c
+    isGrpcStreamMd (Req := v3rpc.pbWatchRequestU) (Rep := v3rpc.pbWatchResponseU) c
       go!"/etcdserverpb.Watch/Watch" (v3rpc.watchUp R)
       (fun md γs Dn => v3rpc.watchStreamSpec γs R (etcdstart.srvWOf E ρ.rd false)
         (auth.mdTokenOf md) Dn) ∗
