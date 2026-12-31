@@ -87,12 +87,12 @@ theorem store.finalizeList.wp_proof
     iapply HM0 $$ %rt %(W64 0)
     · ipureintro; refine ⟨hrt, ?_, ?_⟩ <;> word
     inext
-    iintro %w %s' %hw %hnn Hit'
+    iintro %w %s' Hw %hro %hnn Hit'
     (try wp_auto)
-    wp_apply (wp_Set v w (go.GoType.SliceType c.S.objTy) (L.itemsRef pl) GoSlice s s' rfl
-      (Or.inr ⟨c.S.objTy, rfl, hid⟩))
-      $$ [$Hp] as Hp
-    · ipureintro; exact ⟨hv, Or.inr ⟨c.S.objTy, s', rfl, hw, HEq.rfl⟩⟩
+    wp_apply (wp_Set v w (go.GoType.SliceType c.S.objTy) (L.itemsRef pl) GoSlice s s' (DFrac.own 1) rfl
+      (reflectM.slice_not_interface _) (Or.inr ⟨c.S.objTy, rfl, hid⟩))
+      $$ [$Hp $Hw] as ⟨Hp, -⟩
+    · ipureintro; exact ⟨hv, hro⟩
     (try wp_auto)
     wp_bind
     iapply HUpd $$ %pl %rv0 %rev %cont0 %cont %rem %remV %rem0 Hmeta Hrem

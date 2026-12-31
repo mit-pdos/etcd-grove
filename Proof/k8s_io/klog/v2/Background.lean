@@ -1,10 +1,10 @@
 /-
-The trust boundary (etcd-grove#94 N9a: an `opaque` body, the axiom `implOk` over it, `ImplOk.lean`): `Spec/k8s_io/klog/v2/Background.lean`. Lean-first.
+`klog.Background()` over its translated body (2026-12-28; until then the trust-boundary axiom
+`klog.Background.implOk`): `Spec/k8s_io/klog/v2/Background.lean`.
 -/
 module
 
 public import Spec.k8s_io.klog.v2.Background
-public import Proof.k8s_io.klog.v2.ImplOkWitness
 
 @[expose] public section
 
@@ -24,12 +24,15 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : k8s_io.klog.v2.Assumptions]
 
-/-- `klog.Background.spec` from its trust-boundary axiom `klog.Background.implOk` (`ImplOk.lean`) on the body the
-`Assumptions` pin the entry to (etcd-grove#94 N9a, 2026-12-15; until then this was the axiom). -/
 theorem klog.Background.wp_proof : klog.Background.spec (GF := GF) (hG := hG) := by
-  unfold klog.Background.spec
-  simp only [func_unfold]
-  exact klog.Background.implOk
+  wp_start
+  ihave Hk : (k8s_io.apiserver.pkg.storage.etcd3.klogInit : IProp GF) $$ []
+  · iapply isPkgInit_access $$ Hpkg
+  iunfold k8s_io.apiserver.pkg.storage.etcd3.klogInit at Hk
+  icases Hk with ⟨-, -, -, #Hctx, -, -, -, -, -, -, -, %l, #Hl⟩
+  wp_auto
+  iapply HΦ
+  itrivial
 
 end proof
 

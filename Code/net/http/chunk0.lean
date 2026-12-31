@@ -1916,6 +1916,52 @@ noncomputable def noBody.WriteTo.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.int64))) (Pair (Var "$res0") (Var "$r0"))))))))
   (Pair (App (Val (GoInstruction (GoLoad go.int64))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1"))))))))
 
+/-- WithContext returns a shallow copy of r with its context changed
+    to ctx. The provided ctx must be non-nil.
+
+    For outgoing client request, the context controls the entire
+    lifetime of a request and its response: obtaining a connection,
+    sending the request, and reading the response headers and body.
+
+    To create a new request with a context, use [NewRequestWithContext].
+    To make a deep copy of a request with a new context, use [Request.Clone].
+
+    go: request.go:373:19 -/
+noncomputable def Request.WithContext.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "r"
+  (Lam "ctx"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Request.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType Request.ty)))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "r" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Request.ty)))) (Var "r"))
+  (Let "ctx" (App (Val (GoInstruction (GoAlloc _root_.Perennial.context.Context.ty))) (Var "ctx"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoAlloc Request.ty))) (App (Val (GoInstruction (GoZeroVal Request.ty))) (Val #())))
+  (Let "r2" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Request.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType Request.ty)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad Request.ty))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Request.ty)))) (Var "r")))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad _root_.Perennial.context.Context.ty))) (Var "ctx"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Request.ty)))) (Var "r2"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType Request.ty)))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.context.Context.ty))) (Pair (App (Val (GoInstruction (StructFieldRef Request.ty go!"ctx"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Request.ty)))) (Var "r2"))) (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore Request.ty))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Request.ty)))) (Var "r2")) (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType Request.ty)))) (Pair (Var "r2") (Var "$r0")))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals _root_.Perennial.context.Context.ty))) (Pair (App (Val (GoInstruction (GoLoad _root_.Perennial.context.Context.ty))) (Var "ctx")) (App (Val (GoInstruction (Convert go.untypedNil _root_.Perennial.context.Context.ty))) (Val UntypedNil)))))
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (Convert go.string (go.GoType.InterfaceType [])))) (Val #(go!"nil context")))
+  (App (App (Val (GoInstruction (FuncResolve go.panic []))) (Val #())) (Var "$a0"))))
+  (App (Val doExecute)
+  (Val #())))))))
+  (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Request.ty)))) (Var "$res0"))))))
+
 /-- ParseHTTPVersion parses an HTTP version string according to RFC 7230, section 2.6.
     "HTTP/1.0" returns (1, 0, true). Note that strings without
     a minor version, such as "HTTP/2", are not valid.

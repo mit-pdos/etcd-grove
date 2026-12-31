@@ -10,6 +10,7 @@ module
 
 public import Proof.k8s_io.apiserver.pkg.audit.AuditContextFrom
 public import Proof.k8s_io.apiserver.pkg.audit.AuditIDFrom
+public import Proof.k8s_io.klog.v2.internal.buffer.Buffer__FormatHeader
 public import Proof.go_etcd_io.etcd.client.v3.Client__Ctx
 public import Proof.go_etcd_io.etcd.client.v3.Client__Endpoints
 public import Proof.go_etcd_io.etcd.client.v3.Cmp__Clone
@@ -23,6 +24,7 @@ public import Proof.go_etcd_io.etcd.api.v3.mvccpb.Event__GetKv
 public import Proof.go_etcd_io.etcd.api.v3.mvccpb.Event__GetType
 public import Proof.go_etcd_io.etcd.api.v3.mvccpb.Event__IsCreate
 public import Proof.k8s_io.apiserver.pkg.audit.GetAuditIDTruncated
+public import Proof.k8s_io.klog.v2.internal.buffer.GetBuffer
 public import Proof.go_etcd_io.etcd.client.v3.GetPrefixRangeEnd
 public import Proof.k8s_io.apimachinery.pkg.api.errors.HasStatusCause
 public import Proof.strings.HasSuffix
@@ -127,6 +129,11 @@ public import Proof.encoding.json.Marshal
 public import Proof.k8s_io.apimachinery.pkg.labels.Set__Get
 public import Proof.k8s_io.apimachinery.pkg.labels.Set__Has
 public import Proof.k8s_io.apiserver.pkg.storage.etcd3.logWatchChannelErr
+public import Proof.k8s_io.klog.v2.loggingT__formatHeader
+public import Proof.k8s_io.klog.v2.loggingT__header
+public import Proof.k8s_io.klog.v2.loggingT__output
+public import Proof.k8s_io.klog.v2.loggingT__printf
+public import Proof.k8s_io.klog.v2.loggingT__printfDepth
 public import Proof.k8s_io.apimachinery.pkg.api.meta.Accessor
 public import Proof.go_etcd_io.etcd.client.v3.mustInt64
 public import Proof.go_etcd_io.etcd.client.v3.mustInt64orLeaseID
@@ -446,6 +453,10 @@ theorem audit.wp_AuditIDFrom :
     EtcdGrove.audit.AuditIDFrom.spec (GF := GF) (hG := hG) :=
   EtcdGrove.audit.AuditIDFrom.wp_proof audit.wp_AuditContextFrom
 
+theorem klog.Buffer.wp_FormatHeader :
+    EtcdGrove.klog.Buffer.FormatHeader.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.klog.Buffer.FormatHeader.wp_proof
+
 theorem v3.Client.wp_Endpoints :
     EtcdGrove.Client.Endpoints.spec (GF := GF) (hG := hG) :=
   EtcdGrove.Client.Endpoints.wp_proof
@@ -518,6 +529,10 @@ theorem audit.wp_GetAuditIDTruncated :
     EtcdGrove.audit.GetAuditIDTruncated.spec (GF := GF) (hG := hG) :=
   EtcdGrove.audit.GetAuditIDTruncated.wp_proof audit.wp_AuditIDFrom
 
+theorem klog.wp_GetBuffer :
+    EtcdGrove.klog.GetBuffer.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.klog.GetBuffer.wp_proof
+
 theorem errors.wp_AsNoMatch [HasExt reflectExt] :
     EtcdGrove.errors.AsNoMatch.spec (GF := GF) (hG := hG) :=
   EtcdGrove.errors.AsNoMatch.wp_proof
@@ -574,9 +589,29 @@ theorem compactor.wp_UpdateCompactRevision :
     EtcdGrove.k8s.compactor.UpdateCompactRevision.spec (GF := GF) (hG := hG) :=
   EtcdGrove.k8s.compactor.UpdateCompactRevision.wp_proof
 
-theorem klog.wp_Errorf :
+theorem klog.loggingT.wp_formatHeader :
+    EtcdGrove.klog.loggingT.formatHeader.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.klog.loggingT.formatHeader.wp_proof klog.wp_GetBuffer klog.Buffer.wp_FormatHeader
+
+theorem klog.loggingT.wp_header [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+    EtcdGrove.klog.loggingT.header.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.klog.loggingT.header.wp_proof klog.loggingT.wp_formatHeader (EtcdGrove.time.Now.wp_proofLoc _root_.Perennial.time.wp_runtimeNow)
+
+theorem klog.loggingT.wp_output :
+    EtcdGrove.klog.loggingT.output.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.klog.loggingT.output.wp_proof
+
+theorem klog.loggingT.wp_printfDepth [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
+    EtcdGrove.klog.loggingT.printfDepth.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.klog.loggingT.printfDepth.wp_proof klog.loggingT.wp_header klog.loggingT.wp_output
+
+theorem klog.loggingT.wp_printf [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
+    EtcdGrove.klog.loggingT.printf.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.klog.loggingT.printf.wp_proof klog.loggingT.wp_printfDepth
+
+theorem klog.wp_Errorf [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.klog.Errorf.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.klog.Errorf.wp_proof
+  EtcdGrove.klog.Errorf.wp_proof klog.loggingT.wp_printf
 
 theorem compactor.wp_runCompactLoop [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.k8s.compactor.runCompactLoop.spec (GF := GF) (hG := hG) :=
@@ -922,11 +957,11 @@ theorem wp_parseEvent [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.k8s.parseEvent.spec (GF := GF) (hG := hG) :=
   EtcdGrove.k8s.parseEvent.wp_proof mvccpb.Event.wp_IsCreate mvccpb.Event_EventType.wp_String fmt.wp_ErrorfPlain
 
-theorem klog.wp_Warningf :
+theorem klog.wp_Warningf [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.klog.Warningf.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.klog.Warningf.wp_proof
+  EtcdGrove.klog.Warningf.wp_proof klog.loggingT.wp_printf
 
-theorem wp_logWatchChannelErr :
+theorem wp_logWatchChannelErr [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.k8s.logWatchChannelErr.spec (GF := GF) (hG := hG) :=
   EtcdGrove.k8s.logWatchChannelErr.wp_proof wp_isCancelError strings.wp_Contains klog.wp_Warningf klog.wp_Errorf
 

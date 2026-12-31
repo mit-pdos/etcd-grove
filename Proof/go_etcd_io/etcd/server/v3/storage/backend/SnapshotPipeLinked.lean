@@ -71,7 +71,8 @@ theorem wp_measured (sp : Loc) (D : Data) (γ : GName) (T size : Nat) (hs : 0 < 
   ihave #Hdefaults := defaults_leaf $$ Hio
   wp_apply wp_pipe_exact (deposit sp D γ T) size (image D T) http.errStrOk readLeaf hs $$ [$Hio $Hdefaults] as %pr %pw ⟨%π, He⟩
   iunfold ends at He
-  icases He with ⟨#Hwok, Hw0, #Hwc, #Hstream, Hdep⟩
+  icases He with ⟨#Hwok, Hw0, #Hwc, #Hexact, Hdep⟩
+  ihave #Hstream := io.exactStream_readerStream _ _ _ $$ Hexact
   iapply HΦ
   iexists π
   dsimp only [forWriter, forReader]

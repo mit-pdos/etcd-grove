@@ -49,7 +49,7 @@ public import Proof.k8s_io.client_go.tools.cache.InitLinked
 public import Proof.k8s_io.client_go.util.consistencydetector.Init
 public import Proof.k8s_io.client_go.util.watchlist.Init
 public import Proof.k8s_io.component_base.tracing.InitLinked
-public import Proof.k8s_io.klog.v2.Init
+public import Proof.k8s_io.klog.v2.InitLinked
 public import Proof.k8s_io.utils.clock.Init
 public import Proof.net.http.Init
 public import Proof.runtime.PkgInitExt

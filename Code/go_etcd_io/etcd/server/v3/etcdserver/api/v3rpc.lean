@@ -530,6 +530,7 @@ class maintenanceServer.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalCo
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType maintenanceServer.ty) [(go!"Alarm", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AlarmRequest.ty)] false [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AlarmResponse.ty), go.error]))), (go!"Defragment", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.DefragmentRequest.ty)] false [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.DefragmentResponse.ty), go.error]))), (go!"Downgrade", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.DowngradeRequest.ty)] false [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.DowngradeResponse.ty), go.error]))), (go!"Hash", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.HashRequest.ty)] false [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.HashResponse.ty), go.error]))), (go!"HashKV", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.HashKVRequest.ty)] false [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.HashKVResponse.ty), go.error]))), (go!"MoveLeader", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.MoveLeaderRequest.ty)] false [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.MoveLeaderResponse.ty), go.error]))), (go!"Snapshot", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.SnapshotRequest.ty), _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.Maintenance_SnapshotServer.ty] false [go.error]))), (go!"Status", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.StatusRequest.ty)] false [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.StatusResponse.ty), go.error]))), (go!"go.etcd.io/etcd/api/v3/etcdserverpb.mustEmbedUnimplementedMaintenanceServer", (some (go.signature.Signature [] false [])))]
   ptr_Alarm_unfold : MethodUnfold (go.GoType.PointerType maintenanceServer.ty) go!"Alarm" maintenanceServer.Alarm.impl
   ptr_Defragment_unfold : MethodUnfold (go.GoType.PointerType maintenanceServer.ty) go!"Defragment" maintenanceServer.Defragment.impl
+  ptr_Downgrade_unfold : MethodUnfold (go.GoType.PointerType maintenanceServer.ty) go!"Downgrade" maintenanceServer.Downgrade.impl
   ptr_HashKV_unfold : MethodUnfold (go.GoType.PointerType maintenanceServer.ty) go!"HashKV" maintenanceServer.HashKV.impl
   ptr_MoveLeader_unfold : MethodUnfold (go.GoType.PointerType maintenanceServer.ty) go!"MoveLeader" maintenanceServer.MoveLeader.impl
   ptr_Snapshot_unfold : MethodUnfold (go.GoType.PointerType maintenanceServer.ty) go!"Snapshot" maintenanceServer.Snapshot.impl
@@ -571,6 +572,7 @@ attribute [instance] maintenanceServer.TypeAssumptions.type_repr
   maintenanceServer.TypeAssumptions.ptr_method_set
   maintenanceServer.TypeAssumptions.ptr_Alarm_unfold
   maintenanceServer.TypeAssumptions.ptr_Defragment_unfold
+  maintenanceServer.TypeAssumptions.ptr_Downgrade_unfold
   maintenanceServer.TypeAssumptions.ptr_HashKV_unfold
   maintenanceServer.TypeAssumptions.ptr_MoveLeader_unfold
   maintenanceServer.TypeAssumptions.ptr_Snapshot_unfold
@@ -940,6 +942,8 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   newUnaryInterceptor_unfold : FuncUnfold newUnaryInterceptor [] newUnaryInterceptor.impl
   newLogUnaryInterceptor_unfold : FuncUnfold newLogUnaryInterceptor [] newLogUnaryInterceptor.impl
   logUnaryRequestStats_unfold : FuncUnfold logUnaryRequestStats [] logUnaryRequestStats.impl
+  logGenericRequestStats_unfold : FuncUnfold logGenericRequestStats [] logGenericRequestStats.impl
+  logExpensiveRequestStats_unfold : FuncUnfold logExpensiveRequestStats [] logExpensiveRequestStats.impl
   newStreamInterceptor_unfold : FuncUnfold newStreamInterceptor [] newStreamInterceptor.impl
   newCancellableContext_unfold : FuncUnfold newCancellableContext [] newCancellableContext.impl
   monitorLeader_unfold : FuncUnfold monitorLeader [] monitorLeader.impl
@@ -990,6 +994,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   import_time_Assumption : _root_.Perennial.time.Assumptions
   import_utf8_Assumption : _root_.Perennial.unicode.utf8.Assumptions
   import_metadata_Assumption : _root_.Perennial.google_golang_org.grpc.metadata.Assumptions
+  import_peer_Assumption : _root_.Perennial.google_golang_org.grpc.peer.Assumptions
   import_proto_Assumption : _root_.Perennial.google_golang_org.protobuf.proto.Assumptions
   import_rpctypes_Assumption : _root_.Perennial.go_etcd_io.etcd.api.v3.v3rpc.rpctypes.Assumptions
   import_types_Assumption : _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.types.Assumptions
@@ -1057,6 +1062,8 @@ attribute [instance] Assumptions.AuthServer_instance
   Assumptions.newUnaryInterceptor_unfold
   Assumptions.newLogUnaryInterceptor_unfold
   Assumptions.logUnaryRequestStats_unfold
+  Assumptions.logGenericRequestStats_unfold
+  Assumptions.logExpensiveRequestStats_unfold
   Assumptions.newStreamInterceptor_unfold
   Assumptions.newCancellableContext_unfold
   Assumptions.monitorLeader_unfold
@@ -1107,6 +1114,7 @@ attribute [instance] Assumptions.AuthServer_instance
   Assumptions.import_time_Assumption
   Assumptions.import_utf8_Assumption
   Assumptions.import_metadata_Assumption
+  Assumptions.import_peer_Assumption
   Assumptions.import_proto_Assumption
   Assumptions.import_rpctypes_Assumption
   Assumptions.import_types_Assumption

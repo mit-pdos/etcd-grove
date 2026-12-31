@@ -1,5 +1,6 @@
 /-
-`reflect.Zero(typ)` of the `reflect.Type` of `T`: the zero `Value` of `T` (`reflZero`).
+`reflect.Zero(typ)` of the `reflect.Type` of `T`: a `Value` that holds the zero value of `T`
+(Perennial's `Value.holds`) and is not read-only.
 
 The types (premises added 2026-12-23): Perennial's `isDirectIface` has an answer for `T`
 (`reflect.directIfaceN n T = some b` at some depth `n`), and a Lean type `V` represents `T`. The
@@ -8,10 +9,8 @@ without a `reflect.Kind`, `isDirectIface(T)` on a struct or array that reaches s
 `reflectcore.Alloc(T)` is only known to run on a type a Lean type represents
 (`notes/axiom-review/reflect-stuck.md`).
 
-The trust boundary: an axiom, `Proof/reflect/Zero.lean`: Perennial translates `Zero` with its body and
-proves it under these premises over its own predicate (`reflect.valueOfRepr`), but `reflZero`
-(`Proof/reflect/Values.lean`) is opaque, so this statement is assumed, not proved. Lean-first (no Rocq
-counterpart).
+Proved from Perennial's spec of the translated body (`Proof/reflect/Zero.lean`; an axiom until
+2026-12-28, over an opaque predicate). Lean-first (no Rocq counterpart).
 -/
 module
 
@@ -44,7 +43,8 @@ abbrev reflect.Zero.spec : Prop :=
   (∃ n b, _root_.Perennial.reflect.directIfaceN n T = some b) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.reflect ∗ ⌜reflType rt T⌝ }}
     (App (Val (@! _root_.Perennial.reflect.Zero)) (Val #rt))
-  {{ (z : _root_.Perennial.reflect.Value), RET #z; ⌜reflZero z T⌝ }}
+  {{ (z : _root_.Perennial.reflect.Value), RET #z;
+      z.holds T (DFrac.own 1) (zero_val V) ∗ ⌜z.flag' &&& W64 96 = W64 0⌝ }}
 
 end spec
 

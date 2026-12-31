@@ -137,15 +137,9 @@ theorem StartCompactorPerEndpoint.wp_proof
       · ipureintro; rfl
       iintro %asl ⟨Hasl, -⟩
       (try wp_auto)
-      wp_apply wp_V as %vb -
+      wp_apply wp_V (W32 4) as %vb %hvb
       (try wp_auto)
-      -- the endpoints: a fresh `[]string`, owned
-      wp_apply wp_Infof _ _ _ _ _ $$ [$Hasl Hesl2] as -
-      · iframe #
-        klog_args_intro
-        isplitl [Hesl2]
-        · iapply klog.argOkAt_strSlice $$ Hesl2
-        itrivial
+      wp_apply wp_Infof vb _ _ (hvb (by decide))
       (try wp_auto)
       wp_for_post
       wp_apply (sync.Mutex.wp_Unlock _ _ registryInv) $$ [Hlocked Hmp Hm Hents]

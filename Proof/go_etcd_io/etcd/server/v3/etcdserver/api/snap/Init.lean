@@ -18,6 +18,7 @@ public import Perennial.Proof.fmt.Link
 public import Perennial.Proof.io.Link
 public import Proof.github_com.prometheus.client_golang.prometheus.Init
 public import Proof.go_etcd_io.etcd.client.pkg.v3.fileutil.Init
+public import Proof.go_etcd_io.etcd.pkg.v3.ioutil.Init
 public import Proof.go_etcd_io.raft.v3.Init
 public import Proof.go_uber_org.zap.Init
 public import Proof.path.filepath.Init

@@ -2300,9 +2300,9 @@ theorem txnReq_learnerOk (l : Loc) (m : TxnModel) :
   simp only [pbTxnRequestU]
   unfold txnReqRecvU
   simp only [EtcdPb.pbTxnReqC_roC]
-  iintro ⟨%c, #H, -⟩
+  iintro ⟨%c, #H, -, %hc⟩
   iapply (v3rpc.learnerReqOk_log _ l (by simp [etcdserverpb.TxnRequest.ty, etcdserverpb.RangeRequest.ty]))
-  iapply EtcdPb.reqLogOk_txn l c $$ H
+  iapply EtcdPb.reqLogOk_txn l c (v3rpc.reqSize_of_grpc hc.2.2.2.2.2) $$ H
 
 /-- **A `*quotaKVServer`'s `Put`, as grpc runs it, at a metadata-indexed spec** (`etcd_putMethodMd`'s). -/
 theorem etcd_putMethodMd (q : Loc) (S : IProp GF) (ics : List GoFunc) (Rs : List (IProp GF))

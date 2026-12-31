@@ -17,6 +17,30 @@ Perennial pin at the start: `a39a3d14c` (Perennial's `lean` head on 2026-10-22).
 
 ## Open
 
+### What `go_humanize.Bytes` would need to be proved over its body (2026-12-28, #102 item 12)
+
+- **Where.** `go_humanize.Bytes.implOk` (`Proof/github_com/dustin/go_humanize/Bytes.lean`): `Bytes(s)` returns some string. An axiom about an opaque body, because
+  go-humanize v1.1.0's `humanateBytes` (`bytes.go:78`) cannot be proved panic-free with today's models. Checked by reading, no proof tried. Three things are missing:
+  1. **A bound on the index.** `sizes[int(math.Floor(math.Log(s)/math.Log(1000)))]` must stay in `0..6`. `math.Log`'s spec gives the exact bits of the portable algorithm, except
+     where the fraction equals the rounded `sqrt(2)/2` (`math.logDomain`): there the model of `archLog` returns any `float64`, because the amd64 assembly takes its other branch.
+     Twelve `uint64` values convert to that fraction, the smallest `6369051672525773`, so for them the index is not bounded. Needed: at that fraction too, `archLog`'s result is
+     close to the logarithm. Elsewhere the bound would still need an accuracy lemma for `portableLog`, which Perennial does not have (`LogBounds.lean` bounds intermediate values only).
+  2. **`math.Pow` and `math.Pow10`.** `Pow`'s spec says "some `float64`"; `Pow10` has none. No panic depends on their values (`countDigits` terminates on any `int64`), so `Pow10` needs only
+     the same weak spec.
+  3. **`fmt` for floats.** No spec covers `%f`, and the format is computed: `Sprintf("%%.%df %%s", digits)`.
+- **Proposed change.** Independent of this proof: `%f`/`%e`/`%g` in `fmt`'s model, and a model of `archLog` at that fraction that says what the assembly computes. Not started.
+### `crypto/x509`'s package initializer has no configuration (2026-12-28, etcd's `AuthInfoFromTLS`)
+
+- **Where.** `Code/crypto/tls.toml` does not import `crypto/x509`, which Go's `crypto/tls` does, so every program here that initializes
+  `crypto/tls` leaves out x509's initializer, and nothing says so. For the same reason `tls.ConnectionState` (its fields name `*x509.Certificate`),
+  and grpc's `credentials.TLSInfo` over it, are axiomatized types, whose generated points-to is a `sorry`.
+- **Who needs it.** etcd's `authStore.AuthInfoFromTLS` declares a `TLSInfo` variable before its checked assertion, even for a peer with no TLS, so
+  a proof of its body would rest on that `sorry`. It stays trusted (`authStore.AuthInfoFromTLS.implOk`).
+- **What it takes.** `crypto/x509` in the `imports` of `tls.toml`; about 90 `[[skip]]` entries with reasons for x509's variables (literals, `errors.New`,
+  `godebug.New`, and `mustNewOIDFromInts`, which panics in general, of a constant); its two `init` functions translated and proved (`constraints.go`
+  fills `dnsCompareTable`; `root_linux.go` does nothing unless on Android). Not done: too much trusted configuration for one simple axiom
+  (2026-12-28). A draft that does not build: branch `zp3-authtls/2026-12-28` (local).
+
 ### `slices.Compact` is not translated (2026-12-24, real start-up)
 
 **Done (perennial#779, in the pin since `3fb1bba0f`; linked here 2026-12-28, p2-mainlibs: `slices.Compact.spec_holds`).** Was:
@@ -466,6 +490,10 @@ Perennial translates `strings.ContainsRune` and has no spec of it. semver's `con
   reader meets it: `readerOkOut_of_readerOk`, `readerOkOut_mono`, `keepOut_scratchOut`); or add it beside
   the current spec and derive the latter.
 ### `reflect` cannot allocate or assign: `New`, `Zero`, `Value.Set`, slice growth (2026-12-04, #50, B3/T2)
+
+- **Done for the k8s list path (pin `8054856292e`, 2026-12-28, perennial#792).** `New`, `Zero`, `Value.Set`, `MakeSlice`, `Append` and
+  `Copy` have specs over their translated bodies, stated with `Value.holds`; this repository's six axioms are proved from them. Still
+  missing: `Value.Set` at an interface type.
 ### reflect: `Value.Set` of an unnamed slice type; a model of `Value.Addr` (2026-12-04, json-model-lean, json-routes)
 ### A thread token without its top level, and a shared-adder leveled join (2026-12-04, grpc F4, helper f4i)
 
@@ -6492,3 +6520,11 @@ is `["a" "b"]`). Retired by proof in Perennial (`Fields`, `FieldsFunc`, `unicode
   library: they belong there. A caller that names the result of `String` and drops the postcondition (`as %s -`) has to be adapted. Nothing trusted.
 - **Retired (2026-12-27).** Landed as mit-pdos/perennial#778, in the pin since `3fb1bba0f`: our copies are deleted, and `time.Duration.String.argOk`
   (`Spec/time/Duration__String.lean`) is stated over Perennial's spec.
+
+## `time.Time.Date` and `Clock` are not translated (2026-12-28, klog's `Errorf`)
+
+- **Where.** klog's `(*buffer.Buffer).FormatHeader` (`internal/buffer/buffer.go:140-177`, v2.140.0) prints the month, day and time of a log line with `now.Date()` and
+  `now.Clock()`. Perennial's `time` has neither body, nor a spec for either.
+- **Here.** The trust-boundary axiom `klog.Buffer.FormatHeader.implOk` (`Proof/k8s_io/klog/v2/ImplOk.lean`): the buffer grows by a header, not empty.
+- **Proposed change.** Translate `Date` and `Clock` (with `abs`/`absSec` and the location lookup they call), with specs saying at least that they return, a month between 1 and 12 and
+  every other field within its range. `FormatHeader` could then be proved, since the rest of it is digit arithmetic on the buffer's array and three `bytes.Buffer` writes; the axiom goes.

@@ -114,11 +114,20 @@ v3_Compare: Cmp__Clone Cmp__ensureCompare mustInt64 mustInt64orLeaseID
 v3_Version:
 ResponseOp__GetResponseRange:
 Client__Endpoints:
-# the trust boundary: strconv's (U2), klog's Errorf (logging); clock.RealClock.After over its body
+# the trust boundary: strconv's (U2); clock.RealClock.After over its body
 # (2026-11-28, `time.After`, Perennial's verified `time`)
 strconv_FormatInt:
 strconv_ParseInt:
-v2_Errorf:
+# klog's `Errorf` and `Warningf` (2026-12-28) over their translated bodies; the trust boundary: the two methods
+# `loggingT.output` and `buffer.Buffer.FormatHeader`
+GetBuffer:
+Buffer__FormatHeader:
+loggingT__formatHeader: GetBuffer Buffer__FormatHeader
+loggingT__header: loggingT__formatHeader =(EtcdGrove.time.Now.wp_proofLoc _root_.Perennial.time.wp_runtimeNow)
+loggingT__output:
+loggingT__printfDepth: loggingT__header loggingT__output
+loggingT__printf: loggingT__printfDepth
+v2_Errorf: loggingT__printf
 clock_RealClock__After:
 # k8s.io/apimachinery/pkg/util/wait (`wait.go`, translated): the loop's context
 ContextForChannel:
@@ -208,10 +217,10 @@ store__GetList: reflect_KindCompare store__prepareKey store__pagedChunks store__
 #
 # (k8s 7f-5a-P step 7) the watcher's producer, `watcher.go`: startWatching and sync/syncPaginated with
 # their callees. The trust boundary (approved: T5-f the metrics recorders and the
-# pointer `String`, klog's restricted `Warningf`, T5-g `Verbose.InfoS`, E1 `Status.Code`, AsLeafTy)
+# pointer `String`, T5-g `Verbose.InfoS`, E1 `Status.Code`, AsLeafTy)
 # (#102, 2026-12-23) `Jitter`: proved over its body, from `math/rand`'s `Float64` (an axiom's theorem)
 Jitter: =EtcdGrove.rand.Float64.wp_proof
-v2_Warningf:
+v2_Warningf: loggingT__printf
 Verbose__InfoS:
 RecordEtcdEvent:
 RecordEtcdBookmark:

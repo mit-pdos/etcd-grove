@@ -1,5 +1,8 @@
 # Axioms whose translated bodies are stuck: `reflect.Zero`, `reflect.Value.Set`, `json.Marshal`
 
+**2026-12-28: `New`, `Zero`, `Value.Set`, `MakeSlice`, `Append` and `Copy` are theorems** over the translated bodies
+(Perennial `8054856292e`, perennial#792), so what follows is history for them. The opaque `reflZero` and `reflSliceV` are gone.
+
 2026-12-23, lean `62b9d9ca9a9` without the fixes, Perennial `bb63cbb4a`. Branch `p2-reflfix-v2/2026-12-23`. (First done at
 lean `ce258b134ad`, Perennial `9ee4e13407b`, with `Value`'s methods on the pointer receiver; the same results, rechecked
 here with `Set` on the value receiver, perennial#759.)

@@ -251,6 +251,10 @@ spec-thread ^Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/client/RunMo
 # for each endpoint (RunHealth.wp_proof, as RunMaint). Boot fixes it from etcdThreads as above.
 spec-thread ^Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/client/RunHealth\.lean$ decl=^RunHealth\.spec$
 
+# (#102 item 10, 2026-12-22) RunDowngrade forwards the same machine bound to newClient.maintSpec
+# for each endpoint (RunDowngrade.wp_proof, as RunMoveLeader). Boot fixes it from etcdThreads as above.
+spec-thread ^Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/client/RunDowngrade\.lean$ decl=^RunDowngrade\.spec$
+
 # (#102, 2026-12-23) RunLocks.wp_proofSessions passes the client machine's bound to newClient.
 # AdequacyClient discharges it from etcdThreads at boot, as for RunHealth.
 spec-thread ^Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/client/RunLocks\.lean$ decl=^RunLocks\.spec$

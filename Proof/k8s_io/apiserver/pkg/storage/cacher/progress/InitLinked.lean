@@ -15,7 +15,7 @@ public import Proof.k8s_io.apimachinery.pkg.util.runtime.Init
 public import Proof.k8s_io.apimachinery.pkg.util.wait.Init
 public import Proof.k8s_io.apiserver.pkg.storage.InitLinked
 public import Proof.k8s_io.apiserver.pkg.storage.feature.InitLinked
-public import Proof.k8s_io.klog.v2.Init
+public import Proof.k8s_io.klog.v2.InitLinked
 public import Proof.k8s_io.utils.clock.Init
 public import Proof.runtime.PkgInitExt
 

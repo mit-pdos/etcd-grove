@@ -38,7 +38,7 @@ scoped notation "httpPredsInterp" => HttpPreds.mk respWriterOpq.interp respHdrsO
   (respReaderChoice respReaderOpq.interp respReadAnyRaw.interp
     readEOFModel readEOFModel readEOFModel readEOFModel)
   respCloserRaw.interp netErrRaw.interp
-  readErrOfRaw.interp respReadAnyRaw.interp reqRestRaw.interp reqCtxRaw.interp reqStreamRaw.interp srvHandedRaw.interp
+  readErrOfRaw.interp respReadAnyRaw.interp reqSaysRaw.interp reqSendRaw.interp srvHandedRaw.interp
   srvReqCtxRaw.interp muxOwn.interp transportErrRaw.interp httpCliP httpSrvP transportOkRaw.interp
 
 end http

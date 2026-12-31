@@ -1,6 +1,7 @@
 # Written by etc/goose.py from project etcd's pbtext lists; do not edit.
 root go.etcd.io/etcd/api/v3/etcdserverpb.AlarmMember
 root go.etcd.io/etcd/api/v3/etcdserverpb.RangeRequest
+root go.etcd.io/etcd/api/v3/etcdserverpb.DeleteRangeRequest
 root go.etcd.io/etcd/api/v3/etcdserverpb.InternalRaftRequest
 legacy go.etcd.io/etcd/api/v3/etcdserverpb.loggablePutRequest
 legacy go.etcd.io/etcd/api/v3/etcdserverpb.loggableValueCompare
