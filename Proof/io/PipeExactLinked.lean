@@ -2,6 +2,7 @@
 module
 
 public import Proof.io.PipeNewExact
+public import Proof.io.PipeEnds
 public import Proof.io.ReadFull
 public import Proof.io.PipeCloseExact
 public import Proof.io.PipeWriteExact
@@ -19,29 +20,6 @@ open _root_.Perennial.io (PipeReader PipeWriter)
 variable [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
 variable {GF : BundledGFunctors} [HeapGS HasLC.hasLC GF] [go.Semantics]
 variable [_root_.Perennial.io.Assumptions]
-
-/-- CloseWithError takes the evidence that the opposite end needs for err. -/
-def closeWith (i : GoInterfaceOk) (P : GoInterface → IProp GF) : IProp GF :=
-  iprop(□ ∀ e : GoInterface, {{ P e }}
-    (App (Val #(methods i.ty go!"CloseWithError" i.v)) (Val #e))
-    {{ RET #GoInterface.nil; True }})
-
-instance closeWith_persistent (i : GoInterfaceOk) (P : GoInterface → IProp GF) :
-    Persistent (closeWith i P) := by unfold closeWith; infer_instance
-
-/-- The writer can run immediately. After Size the reader deposits T and may
-read or close. Every WriteTo return supplies T and ready via returned, so the
-writer goroutine can close the snapshot before closing the pipe. -/
-def ends (pr pw : Loc) (γ : Names) (T : IProp GF) (size : Nat) (image : List w8 → Prop)
-    (E F : GoInterface → IProp GF) : IProp GF :=
-  let w : GoInterfaceOk := ⟨go.GoType.PointerType PipeWriter.ty, #pw⟩
-  let r : GoInterfaceOk := ⟨go.GoType.PointerType PipeReader.ty, #pr⟩
-  iprop(io.writerOkLeIf w size (writer γ T) (broken γ T) E
-      (fun bs => bs.length = size → image bs) ∗ writer γ T false [] ∗
-    □ (ready γ T -∗ io.rcCloseOk (GoInterface.ok w) ∗ closeWith w (readErr F)) ∗
-    io.readerStream r (reader γ T size image) (fun _ => F) ∗
-    (T ={⊤}=∗ reader γ T size image [] ∗ io.rcCloseOk (GoInterface.ok r) ∗
-      closeWith r (fun e => iprop(⌜e = GoInterface.nil⌝ ∨ □ writeErr E e))))
 
 theorem wp_pipe_exact (T : IProp GF) (size : Nat) (image : List w8 → Prop)
     (E F : GoInterface → IProp GF) (hs : 0 < size) :
@@ -103,6 +81,8 @@ theorem wp_pipe_exact (T : IProp GF) (size : Nat) (image : List w8 → Prop)
   unfold closeWith
   iintro !> %e %Ψ !> He HΨ
   iapply PipeReader.CloseWithError.wp_proofExact _ γ T E F e $$ [$Hclose $Hi $He] HΨ
+
+theorem wp_pipe_exact_law_holds : wp_pipe_exact.law (GF := GF) := wp_pipe_exact
 
 /-- The maintenance handler uses io's own initialized EOF and closed-pipe errors. -/
 theorem wp_pipe_snapshot (T : IProp GF) (size : Nat) (image : List w8 → Prop) (hs : 0 < size) :

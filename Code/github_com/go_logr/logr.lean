@@ -94,6 +94,9 @@ opaque nameKey [GooseExts] [GoGlobalContext] : val
 
 opaque errKey [GooseExts] [GoGlobalContext] : val
 
+noncomputable def runtimeInfo [GooseExts] [GoGlobalContext] : GoString :=
+  go!"github.com/go-logr/logr.runtimeInfo"
+
 noncomputable def FromContext [GooseExts] [GoGlobalContext] : GoString :=
   go!"github.com/go-logr/logr.FromContext"
 
@@ -130,22 +133,67 @@ noncomputable def ToSlogHandler [GooseExts] [GoGlobalContext] : GoString :=
 noncomputable def kvListToAttrs [GooseExts] [GoGlobalContext] : GoString :=
   go!"github.com/go-logr/logr.kvListToAttrs"
 
+/-- New returns a new Logger instance.  This is primarily used by libraries
+    implementing LogSink, rather than end users.  Passing a nil sink will create
+    a Logger which discards all log lines.
+
+    go: logr.go:213:6 -/
+noncomputable def New.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "sink"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc Logger.ty))) (App (Val (GoInstruction (GoZeroVal Logger.ty))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "sink" (App (Val (GoInstruction (GoAlloc LogSink.ty))) (Var "sink"))
+  (Let "$r0" (App (Val (GoInstruction (CompositeLiteral Logger.ty))) (LiteralValue []))
+  (Let "logger" (App (Val (GoInstruction (GoAlloc Logger.ty))) (App (Val (GoInstruction (GoZeroVal Logger.ty))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad Logger.ty))) (Var "logger"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore Logger.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals LogSink.ty))) (Pair (App (Val (GoInstruction (GoLoad LogSink.ty))) (Var "sink")) (App (Val (GoInstruction (Convert go.untypedNil LogSink.ty))) (Val UntypedNil))))))
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (GoLoad RuntimeInfo.ty))) (App (Val (GoInstruction (GlobalVarAddr runtimeInfo))) (Val #())))
+  (App (App (Val (GoInstruction (MethodResolve LogSink.ty go!"Init"))) (App (Val (GoInstruction (GoLoad LogSink.ty))) (Var "sink"))) (Var "$a0"))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (GoLoad LogSink.ty))) (Var "sink"))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Logger.ty) go!"setSink"))) (Var "logger")) (Var "$a0")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore Logger.ty))) (Pair (Var "logger") (Var "$r0")))))))))
+  (App (Val (GoInstruction (GoLoad Logger.ty))) (Var "$res0")))))
+
+/-- setSink stores the sink and updates any related fields. It mutates the
+    logger and thus is only safe to use for loggers that are not currently being
+    used concurrently.
+
+    go: logr.go:225:18 -/
+noncomputable def Logger.setSink.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "l"
+  (Lam "sink"
+  (Seq (App (Val exceptionDo)
+  (Let "l" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Logger.ty)))) (Var "l"))
+  (Let "sink" (App (Val (GoInstruction (GoAlloc LogSink.ty))) (Var "sink"))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad LogSink.ty))) (Var "sink"))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore LogSink.ty))) (Pair (App (Val (GoInstruction (StructFieldRef Logger.ty go!"sink"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Logger.ty)))) (Var "l"))) (Var "$r0"))))))))
+  (Val #()))))
+
 /-- The package variables goose does not translate (the `skip` entries of the package's
 goose config): no Lean name, allocation or initialization step, so no translated code names
 them. Trusted: not running each one's Go initializer is unobservable (it terminates, cannot
 panic, and has no effect beyond the variable), for the reason given.
 
-- `runtimeInfo` (`var runtimeInfo = RuntimeInfo{ CallDepth: 1, }`): Literals: composite literals, conversions and allocations (`make`, `new`, `&T{}`) of constants,
-function values (built, not called) and other package variables' values or addresses, with no call.
-Each terminates, cannot panic (its sizes, indices and keys are constants the compiler checks) and
-has no effect beyond its variable.
 - `_@sloghandler.go:44` (`var _ slog.Handler = &slogHandler{}`): An interface check: `&slogHandler{}` converted to `slog.Handler`. No call, no panic, no effect.
 - `_@slogsink.go:29` (`var _ LogSink = &slogSink{}`): An interface check: `&slogSink{}` converted to `LogSink`. No call, no panic, no effect.
 - `_@slogsink.go:30` (`var _ CallDepthLogSink = &slogSink{}`): An interface check: `&slogSink{}` converted to `CallDepthLogSink`. No call, no panic, no effect.
 - `_@slogsink.go:31` (`var _ Underlier = &slogSink{}`): An interface check: `&slogSink{}` converted to `Underlier`. No call, no panic, no effect.
 -/
 noncomputable def skipped' : List go.SkippedVar := [
-  ⟨"github.com/go-logr/logr.runtimeInfo", "Literals: composite literals, conversions and allocations (`make`, `new`, `&T{}`) of constants,\nfunction values (built, not called) and other package variables' values or addresses, with no call.\nEach terminates, cannot panic (its sizes, indices and keys are constants the compiler checks) and\nhas no effect beyond its variable.", "var runtimeInfo = RuntimeInfo{ CallDepth: 1, }"⟩,
   ⟨"github.com/go-logr/logr._@sloghandler.go:44", "An interface check: `&slogHandler{}` converted to `slog.Handler`. No call, no panic, no effect.", "var _ slog.Handler = &slogHandler{}"⟩,
   ⟨"github.com/go-logr/logr._@slogsink.go:29", "An interface check: `&slogSink{}` converted to `LogSink`. No call, no panic, no effect.", "var _ LogSink = &slogSink{}"⟩,
   ⟨"github.com/go-logr/logr._@slogsink.go:30", "An interface check: `&slogSink{}` converted to `CallDepthLogSink`. No call, no panic, no effect.", "var _ CallDepthLogSink = &slogSink{}"⟩,
@@ -158,8 +206,13 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
   (App (Val (package.init pkg_id.github_com.go_logr.logr)) (Lam BAnon
   (App (Val exceptionDo)
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$v0" (Val #(W64 1))
+  (App (Val (GoInstruction (CompositeLiteral RuntimeInfo.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"CallDepth")) (ElementExpression go.int (Var "$v0")))])))
   (App (Val doExecute)
-  (Val #()))))))
+  (App (Val (GoInstruction (GoStore RuntimeInfo.ty))) (Pair (App (Val (GoInstruction (GlobalVarAddr runtimeInfo))) (Val #())) (Var "$r0")))))))
+  (App (Val doExecute)
+  (App (Val (go.GlobalAlloc runtimeInfo RuntimeInfo.ty)) (Val #()))))))))
 
 structure contextKey [GooseExts] where
   mk ::
@@ -266,6 +319,7 @@ class Logger.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoS
   set_level : ∀ (x : Logger) (y : w64), go.IsGoStepPureDetTagged under (StructFieldSet Logger.underlying go!"level") (PairV #x #y) (Val #(({ x with level' := y } : Logger)))
   method_set : go.MethodSetIs Logger.ty [(go!"Enabled", (some (go.signature.Signature [] false [go.bool]))), (go!"Error", (some (go.signature.Signature [go.error, go.string, (go.GoType.SliceType go.any)] true []))), (go!"GetSink", (some (go.signature.Signature [] false [LogSink.ty]))), (go!"GetV", (some (go.signature.Signature [] false [go.int]))), (go!"Info", (some (go.signature.Signature [go.string, (go.GoType.SliceType go.any)] true []))), (go!"IsZero", (some (go.signature.Signature [] false [go.bool]))), (go!"V", (some (go.signature.Signature [go.int] false [Logger.ty]))), (go!"WithCallDepth", (some (go.signature.Signature [go.int] false [Logger.ty]))), (go!"WithCallStackHelper", (some (go.signature.Signature [] false [(go.GoType.FunctionType (go.signature.Signature [] false [])), Logger.ty]))), (go!"WithName", (some (go.signature.Signature [go.string] false [Logger.ty]))), (go!"WithSink", (some (go.signature.Signature [LogSink.ty] false [Logger.ty]))), (go!"WithValues", (some (go.signature.Signature [(go.GoType.SliceType go.any)] true [Logger.ty])))]
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType Logger.ty) [(go!"Enabled", (some (go.signature.Signature [] false [go.bool]))), (go!"Error", (some (go.signature.Signature [go.error, go.string, (go.GoType.SliceType go.any)] true []))), (go!"GetSink", (some (go.signature.Signature [] false [LogSink.ty]))), (go!"GetV", (some (go.signature.Signature [] false [go.int]))), (go!"Info", (some (go.signature.Signature [go.string, (go.GoType.SliceType go.any)] true []))), (go!"IsZero", (some (go.signature.Signature [] false [go.bool]))), (go!"V", (some (go.signature.Signature [go.int] false [Logger.ty]))), (go!"WithCallDepth", (some (go.signature.Signature [go.int] false [Logger.ty]))), (go!"WithCallStackHelper", (some (go.signature.Signature [] false [(go.GoType.FunctionType (go.signature.Signature [] false [])), Logger.ty]))), (go!"WithName", (some (go.signature.Signature [go.string] false [Logger.ty]))), (go!"WithSink", (some (go.signature.Signature [LogSink.ty] false [Logger.ty]))), (go!"WithValues", (some (go.signature.Signature [(go.GoType.SliceType go.any)] true [Logger.ty]))), (go!"github.com/go-logr/logr.setSink", (some (go.signature.Signature [LogSink.ty] false [])))]
+  ptr_setSink_unfold : MethodUnfold (go.GoType.PointerType Logger.ty) go!"setSink" Logger.setSink.impl
 
 attribute [instance] Logger.TypeAssumptions.type_repr
   Logger.TypeAssumptions.underlying
@@ -275,6 +329,7 @@ attribute [instance] Logger.TypeAssumptions.type_repr
   Logger.TypeAssumptions.set_level
   Logger.TypeAssumptions.method_set
   Logger.TypeAssumptions.ptr_method_set
+  Logger.TypeAssumptions.ptr_setSink_unfold
 
 structure RuntimeInfo [GooseExts] where
   mk ::
@@ -442,6 +497,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   SlogSink_instance : SlogSink.TypeAssumptions
   Underlier_instance : Underlier.TypeAssumptions
   slogSink_instance : slogSink.TypeAssumptions
+  New_unfold : FuncUnfold New [] New.impl
 
 attribute [instance] Assumptions.contextKey_instance
   Assumptions.notFoundError_instance
@@ -455,6 +511,7 @@ attribute [instance] Assumptions.contextKey_instance
   Assumptions.SlogSink_instance
   Assumptions.Underlier_instance
   Assumptions.slogSink_instance
+  Assumptions.New_unfold
 
 end github_com.go_logr.logr
 

@@ -68,7 +68,10 @@ abbrev leasehttp.ClientDo.implSpecP (impl : val) (Q : http.HttpPreds GF) : Prop 
           leasehttp.doRespP Q H R γk ctx resp err }}
 
 /-- `Client.Do` of `leasehttp`'s client (trust boundary; review `notes/axiom-review/leasehttp-clientdo.md`).
-**Do not reuse this round-tripper premise for a client that follows redirects** (`redirLastOk` is what makes it enough): a followed
+**The post is a direct claim about the real `(*http.Transport).RoundTrip`**; it does not follow from the premise `roundTripperOk`,
+whose triple asks the context `reqCtxBg`: the request's context is the caller's `ctx`, of which `doReq` says other facts
+(`ctxDoneErr`, `netCtxOk`, `ctxCauseOk`). The premise is kept because its `transportOk` part, with `ti.ty`, says which transport it is.
+**Do not reuse these premises for a client that follows redirects** (`redirLastOk` excludes them, so the call sends one request): a followed
 `Location` gives the round tripper a new request, whose URL can have a user and a fragment and whose host's protocol nobody
 gave (`examples/premisefix/httphost/redirect_test.go`, `notes/axiom-review/leasehttp-clientdo.md`).
 (etcd-grove#94 pinH H0, 2026-12-16) Stated over the literal record of the sealed predicates (`http.httpPredsLit`), so that

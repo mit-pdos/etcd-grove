@@ -9,9 +9,8 @@
 #   etc/tcb-report.py --collection etc/tcb-collections/etcd-dist-lease.txt --check    against the lines below
 #   etc/tcb-report.py --collection etc/tcb-collections/etcd-dist-lease.txt --check --update
 roots ^Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/client/Results\.lean$
-axiom grpc.ClientConn.Invoke.wp_proof 3586142193776389282
-axiom grpc.ClientConn.NewStream.wp_proof 10915279243873787178
-axiom grpc.WithKeepaliveParams.wp_proof 12727590621379062162
+axiom grpc.ClientConn.Invoke.wp_proof 5937962610954280321
+axiom grpc.ClientConn.NewStream.wp_proof 12268605508128792913
 axiom proto.EqualStatus.implOk 10522554373769022884
 axiom rand.Float64.implOk 7655886293047999035
 opaque Perennial.compress.gzip.Reader.Close.impl
@@ -44,7 +43,6 @@ opaque Perennial.go_etcd_io.etcd.pkg.v3.netutil.resolveURL.impl
 opaque Perennial.go_etcd_io.etcd.server.v3.auth.authStore.AuthInfoFromTLS.impl
 opaque Perennial.go_etcd_io.etcd.server.v3.auth.tokenSimple.genTokenPrefix.impl
 opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.addPeerToProber.impl
-opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.snap.NewMessage.impl
 opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.snap.Snapshotter.ReleaseSnapDBs.impl
 opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.snap.Snapshotter.SaveDBFrom.impl
 opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.v3discovery.JoinCluster.impl
@@ -79,7 +77,6 @@ opaque Perennial.net.http.Error.impl
 opaque Perennial.net.http.NewRequest.impl
 opaque Perennial.net.http.NewServeMux.impl
 opaque Perennial.net.http.Request.Context.impl
-opaque Perennial.net.http.Request.WithContext.impl
 opaque Perennial.net.http.ServeMux.Handle.impl
 opaque Perennial.net.http.ServeMux.HandleFunc.impl
 opaque Perennial.net.http.ServeMux.ServeHTTP.impl

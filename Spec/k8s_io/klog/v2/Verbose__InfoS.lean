@@ -1,13 +1,11 @@
 /-
-`v.InfoS(msg, keysAndValues...)` (klog, names-only): structured logging, a no-op for the watcher's
-results. The trust boundary: an axiom, `Proof/k8s_io/klog/v2/Verbose__InfoS.lean` (T5-g, decided by
-etcd-grove-81 2026-11-15: a callee hypothesis of `blockLogger.recordWait`'s proof until the package's
-linking, 7f-5a-P step 7). Go evidence: `examples/premisefix/watcherctx/infos_test.go`
-(`TestKlogInfoSDisabledReturns`, `TestKlogInfoSEnabledReturns`: the call shape at `-v=0` and `-v=3`,
-adversarial strings, ints and durations, the arguments' slice unchanged). Restricted to the call shape the watcher makes
-(`block_logger.go:69-75`): keys and values whose dynamic types are `string`, `int`,
-`time.Duration` or `schema.GroupResource` (klog's text serializer formats them through
-`fmt`/`String()`, which return for these types). Lean-first (no Rocq counterpart).
+`v.InfoS(msg, keysAndValues...)` (klog v2.140.0, `klog.go:1496-1500`) on a **disabled** `Verbose`: it returns at once and
+reads neither the format nor the arguments. Proved over the translated body (2026-12-28; until then an axiom, which spoke of an enabled
+`Verbose` too).
+
+**Not covered: an enabled `Verbose`**, which formats its arguments and writes the log line. klog's verbosity is 0 in the programs verified
+here (`klogInit`: nothing they are built from sets `-v` or `-vmodule`), and every translated call is through `klog.V(3)`,
+which `klog.V.spec` says is disabled. A program that raises the verbosity cannot use this spec.
 -/
 module
 
@@ -28,21 +26,13 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 
-/-- A key or value `InfoS` is given by the watcher's block logger: a `string`, an `int`, a
-`time.Duration` or a `schema.GroupResource`. -/
-def klog.infoSArgOk (x : GoInterface) : Prop :=
-  ∃ ii : GoInterfaceOk, x = GoInterface.ok ii ∧
-    ii.ty ∈ [go.string, go.int, _root_.Perennial.time.Duration.ty,
-      k8s_io.apimachinery.pkg.runtime.schema.GroupResource.ty]
-
 /-- See the file header. -/
 abbrev klog.Verbose.InfoS.spec : Prop :=
-  ∀ (v : k8s_io.klog.v2.Verbose) (msg : GoString) (args : GoSlice) (xs : List GoInterface)
-    (dq : DFrac),
-  (∀ x ∈ xs, klog.infoSArgOk x) →
-  {{ isPkgInit (PROP := IProp GF) pkg_id.k8s_io.klog.v2 ∗ args ↦*{dq} xs }}
+  ∀ (v : k8s_io.klog.v2.Verbose) (msg : GoString) (args : GoSlice),
+  v.enabled' = false →
+  {{ isPkgInit (PROP := IProp GF) pkg_id.k8s_io.klog.v2 }}
     (App (App (Val (v @!! k8s_io.klog.v2.Verbose.ty @!! go!"InfoS")) (Val #msg)) (Val #args))
-  {{ RET #(); args ↦*{dq} xs }}
+  {{ RET #(); True }}
 
 end spec
 

@@ -34,7 +34,8 @@ only, taken as the guarded contract `guardedOk2`: callable only with the token
 `adminRes` of the request's auth info); the outcome `guardOutC`: the inner call's
 answer, or `nil` and an error with `Pin` untouched, the guard's error `e0` given to `togRPCError`
 (`grpcErrOut`), refused for the reason `adminWhy`, for a caller holding a lower bound `n` of the auth
-store's published index (auth-guard-completeness G3, 2026-11-14). -/
+store's published index (auth-guard-completeness G3, 2026-11-14); the refusal is an error grpc's server takes
+(`srvErrOk`, #102 item 10, as `MoveLeader`'s). -/
 abbrev v3rpc.authMaintenanceServer.Downgrade.spec : Prop :=
   ∀ (p ms aa s : Loc) (E : apply.AEnv GF) (ctx : GoInterfaceOk)
     (cd : context.ContextDesc (IProp GF))
@@ -49,7 +50,7 @@ abbrev v3rpc.authMaintenanceServer.Downgrade.spec : Prop :=
         Q }}
     (App (App (Val (p @!! go.GoType.PointerType v3rpc.authMaintenanceServer.ty @!! go!"Downgrade"))
       (Val #(GoInterface.ok ctx))) (Val #r))
-  {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); E.RD ∗ v3rpc.guardOutC Pin Q (adminWhy s E.authMode n tok) resp err }}
+  {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); E.RD ∗ v3rpc.guardOutC Pin Q (fun e0 => iprop(adminWhy s E.authMode n tok e0 ∗ go_etcd_io.etcd.cache.v3.srvErrOk err)) resp err }}
 
 end spec
 

@@ -206,6 +206,8 @@ func MainReady(w deployment.Workload, eps []string, nodes []string, heps []strin
 		return RunKube(eps)
 	case deployment.Quota:
 		return RunQuota(eps)
+	case deployment.Downgrade:
+		return RunDowngrade(eps, w.Ops)
 	}
 	return ended("unknown workload")
 }

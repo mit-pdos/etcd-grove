@@ -3,10 +3,15 @@ module
 
 public import Perennial.Proof.ProofPrelude
 public import ManualProof.k8s_io.klog.v2
+public import Perennial.GeneratedProof.bytes
+public import GeneratedProof.flag
+public import Perennial.GeneratedProof.fmt
 public import GeneratedProof.github_com.go_logr.logr
 public import Perennial.GeneratedProof.io
+public import GeneratedProof.k8s_io.klog.v2.internal.clock
 public import GeneratedProof.k8s_io.klog.v2.internal.severity
 public import Perennial.GeneratedProof.runtime
+public import Perennial.GeneratedProof.strconv
 public import Perennial.GeneratedProof.sync
 public import Perennial.GeneratedProof.sync.atomic
 public import Perennial.GeneratedProof.time
@@ -1167,12 +1172,101 @@ variable [sem : go.Semantics]
 variable [package_sem' : k8s_io.klog.v2.Assumptions]
 
 noncomputable instance flushDaemon_typed_pointsto :
-    TypedPointsto (GF := GF) k8s_io.klog.v2.flushDaemon :=
-  sorry -- axiomatized type
+    TypedPointsto (GF := GF) k8s_io.klog.v2.flushDaemon where
+  typedPointstoDef l v dq := iprop(
+    "mu" ∷ typedPointsto (structFieldRef k8s_io.klog.v2.flushDaemon go!"mu" l) v.mu' dq ∗
+    "clock" ∷ typedPointsto (structFieldRef k8s_io.klog.v2.flushDaemon go!"clock" l) v.clock' dq ∗
+    "flush" ∷ typedPointsto (structFieldRef k8s_io.klog.v2.flushDaemon go!"flush" l) v.flush' dq ∗
+    "stopC" ∷ typedPointsto (structFieldRef k8s_io.klog.v2.flushDaemon go!"stopC" l) v.stopC' dq ∗
+    "stopDone" ∷ typedPointsto (structFieldRef k8s_io.klog.v2.flushDaemon go!"stopDone" l) v.stopDone' dq ∗
+    "_" ∷ True)
+  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
+  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
+  typedPointsto_agree := by solve_typed_pointsto_agree
 
 noncomputable instance flushDaemon_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) k8s_io.klog.v2.flushDaemon k8s_io.klog.v2.flushDaemon.underlying :=
-  sorry -- axiomatized type
+    IntoValTypedUnderlying (GF := GF) k8s_io.klog.v2.flushDaemon k8s_io.klog.v2.flushDaemon.underlying := by
+  solve_into_val_typed_struct
+
+noncomputable instance flushDaemon_access_load_mu (l : Loc) (v : k8s_io.klog.v2.flushDaemon) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef k8s_io.klog.v2.flushDaemon go!"mu" l) v.mu' dq)
+      (typedPointsto (structFieldRef k8s_io.klog.v2.flushDaemon go!"mu" l) v.mu' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance flushDaemon_access_store_mu (l : Loc) (v : k8s_io.klog.v2.flushDaemon) (mu' : _root_.Perennial.sync.Mutex) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef k8s_io.klog.v2.flushDaemon go!"mu" l) v.mu' (DFrac.own 1))
+      (typedPointsto (structFieldRef k8s_io.klog.v2.flushDaemon go!"mu" l) mu' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with mu' := mu' } : k8s_io.klog.v2.flushDaemon) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance flushDaemon_access_load_clock (l : Loc) (v : k8s_io.klog.v2.flushDaemon) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef k8s_io.klog.v2.flushDaemon go!"clock" l) v.clock' dq)
+      (typedPointsto (structFieldRef k8s_io.klog.v2.flushDaemon go!"clock" l) v.clock' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance flushDaemon_access_store_clock (l : Loc) (v : k8s_io.klog.v2.flushDaemon) (clock' : _root_.Perennial.k8s_io.klog.v2.internal.clock.Clock) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef k8s_io.klog.v2.flushDaemon go!"clock" l) v.clock' (DFrac.own 1))
+      (typedPointsto (structFieldRef k8s_io.klog.v2.flushDaemon go!"clock" l) clock' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with clock' := clock' } : k8s_io.klog.v2.flushDaemon) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance flushDaemon_access_load_flush (l : Loc) (v : k8s_io.klog.v2.flushDaemon) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef k8s_io.klog.v2.flushDaemon go!"flush" l) v.flush' dq)
+      (typedPointsto (structFieldRef k8s_io.klog.v2.flushDaemon go!"flush" l) v.flush' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance flushDaemon_access_store_flush (l : Loc) (v : k8s_io.klog.v2.flushDaemon) (flush' : GoFunc) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef k8s_io.klog.v2.flushDaemon go!"flush" l) v.flush' (DFrac.own 1))
+      (typedPointsto (structFieldRef k8s_io.klog.v2.flushDaemon go!"flush" l) flush' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with flush' := flush' } : k8s_io.klog.v2.flushDaemon) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance flushDaemon_access_load_stopC (l : Loc) (v : k8s_io.klog.v2.flushDaemon) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef k8s_io.klog.v2.flushDaemon go!"stopC" l) v.stopC' dq)
+      (typedPointsto (structFieldRef k8s_io.klog.v2.flushDaemon go!"stopC" l) v.stopC' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance flushDaemon_access_store_stopC (l : Loc) (v : k8s_io.klog.v2.flushDaemon) (stopC' : GoChan) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef k8s_io.klog.v2.flushDaemon go!"stopC" l) v.stopC' (DFrac.own 1))
+      (typedPointsto (structFieldRef k8s_io.klog.v2.flushDaemon go!"stopC" l) stopC' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with stopC' := stopC' } : k8s_io.klog.v2.flushDaemon) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance flushDaemon_access_load_stopDone (l : Loc) (v : k8s_io.klog.v2.flushDaemon) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef k8s_io.klog.v2.flushDaemon go!"stopDone" l) v.stopDone' dq)
+      (typedPointsto (structFieldRef k8s_io.klog.v2.flushDaemon go!"stopDone" l) v.stopDone' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance flushDaemon_access_store_stopDone (l : Loc) (v : k8s_io.klog.v2.flushDaemon) (stopDone' : GoChan) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef k8s_io.klog.v2.flushDaemon go!"stopDone" l) v.stopDone' (DFrac.own 1))
+      (typedPointsto (structFieldRef k8s_io.klog.v2.flushDaemon go!"stopDone" l) stopDone' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with stopDone' := stopDone' } : k8s_io.klog.v2.flushDaemon) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
 
 end def_
 end flushDaemon

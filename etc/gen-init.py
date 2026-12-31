@@ -1372,13 +1372,18 @@ for _p, _k in [('internal.filepathlite', '$end'), ('path.filepath', '$end'), ('k
 LFS_SPECIAL = {}  # the part's packages whose main-tree namesake has another configuration
 LFS_SPECIAL['go_etcd_io.etcd.pkg.v3.ioutil'] = dict(
     doc='''Its fact (`ioutilInit`, `PkgInit.lean`): `defaultBufferBytes` holds `128 * 1024`, read-only for
-good. Its initializer stores that value and runs the translated initializers of its other variables,
+good, and `ErrShortRead` its `errors.New` error (`errors.newVar`). Its initializer stores that value and runs the translated initializers of its other variables,
 `ErrShortRead` and `ErrExpectEOF` (`readcloser.go`: `fmt.Errorf` without verbs, whose trusted model is
 `errors.New(format)`; until 2026-11-19 untranslated, `opaqueInitsOk`).''',
     alloc_types={'defaultBufferBytes': 'w64'},
-    finish=['ipersist HdefaultBufferBytes'] + FIN_PRE[:-2],
+    finish=['ipersist HdefaultBufferBytes', 'ipersist HErrShortRead',
+            'ihave #NErrShortRead : (_root_.Perennial.errors.newVar ErrShortRead go!"ioutil: short read" : IProp GF) $$ []',
+            '· unfold _root_.Perennial.errors.newVar',
+            '  iunfold EtcdGrove.errStrCell at CErrShortRead',
+            '  iexists _; iframe HErrShortRead CErrShortRead MErrShortRead'] + FIN_PRE[:-2] +
+           ['imodintro', 'unfold EtcdGrove.ioutil.ioutilInit', 'isplitr', '· iexact HdefaultBufferBytes', 'iexact NErrShortRead'],
 )
-newvars_cfg(LFS_SPECIAL['go_etcd_io.etcd.pkg.v3.ioutil'], ['ErrShortRead', 'ErrExpectEOF'],
+newvars_cfg(LFS_SPECIAL['go_etcd_io.etcd.pkg.v3.ioutil'], ['ErrShortRead', 'ErrExpectEOF'], cell=True,
             errorf={'ErrShortRead': 'ioutil: short read', 'ErrExpectEOF': 'ioutil: expect EOF'})
 # (WAL package init, 2026-11-13) the part's `walpb`: `ErrCRCMismatch`, a translated `errors.New`
 LFS_SPECIAL['go_etcd_io.etcd.server.v3.storage.wal.walpb'] = dict(
@@ -4392,8 +4397,8 @@ def _srv_pre():
         coll, _ = _srv_coll(k, c)
         L += [f'globalAddr {x} ↦□ {c}' if k.endswith('Vec') else f'globalAddr {x} ↦□ GoInterface.ok {c}',
               f'{_SRVEP}.collectorName {coll} {_srv_fq(*fq)}']
-    L += [f'⌜{_SRVEP}.vecLabels vcurrentVersion [go!"server_version"]⌝',
-          f'⌜{_SRVEP}.vecLabels vcurrentGoVersion [go!"server_go_version"]⌝',
+    L += [f'⌜{_SRVEP}.vecLabels .gauge vcurrentVersion [go!"server_version"]⌝',
+          f'⌜{_SRVEP}.vecLabels .gauge vcurrentGoVersion [go!"server_go_version"]⌝',
           f'{_SRVEP}.idToks ({_SRVEP}.PromRegGS.γ (GF := GF)) (regNames.map {_SRVEP}.descId ++ regKeys)']
     return ' ∗\n        '.join(L)
 
@@ -5212,8 +5217,11 @@ other variables with initializers are goose `[[skip]]`s (literals), the rest nam
     finish=_hook_alloc_steps('GoInterface', _GI_ANY) + _hook_alloc_steps('GoFunc', _GI_FUNC)
         + ['imod (EtcdGrove.grpcInternal.fromOutRaw_alloc (hG := hG) _) $$ HFromOutgoingContextRaw with #CFromOutRaw']
         # (#81 group D stage 3, 2026-12-03) `UserSetDefaultScheme` holds `false` for good (`NewClient` reads it)
-        # and `KeepaliveMinServerPingTime` one second (`KeepaliveParams` reads it)
-        + ['ipersist HUserSetDefaultScheme', 'ipersist HKeepaliveMinServerPingTime']
+        # and `KeepaliveMinServerPingTime` one second (`KeepaliveParams` reads it), `KeepaliveMinPingTime` ten
+        # (`WithKeepaliveParams` reads it; 2026-12-28)
+        + ['ipersist HUserSetDefaultScheme', 'ipersist HKeepaliveMinServerPingTime',
+           'rw [show (W64 10 * W64 1000000000 : w64) = W64 10000000000 by decide]',
+           'ipersist HKeepaliveMinPingTime']
         + FIN_PRE[:6] + ['try imodintro',
                          f'unfold {_GI_BASE}.internalInit {_GI_BASE}.hooksAny {_GI_BASE}.hooksFunc',
                          f'simp only [{_GI_BASE}.hookCells]', 'iframe #', 'try (imodintro; itrivial)'],
@@ -6341,10 +6349,13 @@ read-only, and the fresh lock (`capInit_alloc`).''',
 # (prove-smallinits, 2026-11-20) k8s's single-item lists: a func literal, an `errors.New` call, empty
 # struct literals, an integer constant and `var _ I = &T{}` checks, translated (until then each
 # package's `opaqueInitsOk`); their facts are `True`.
-_K8S_ALLOCS = {'k8s_io.utils.clock', 'k8s_io.apimachinery.pkg.util.validation.field'}
+_K8S_ALLOCS = {'k8s_io.utils.clock', 'k8s_io.apimachinery.pkg.util.validation.field',
+               'k8s_io.klog.v2.internal.clock'}
 for _p, _what in [('k8s_io.apimachinery.pkg.conversion', '`DefaultNameFunc`, a func literal'),
                   ('k8s_io.apimachinery.pkg.runtime.schema', '`EmptyObjectKind`, an empty struct literal'),
-                  ('k8s_io.utils.clock', 'its `var _` conversions')]:
+                  ('k8s_io.utils.clock', 'its `var _` conversions'),
+                  # (2026-12-28) klog's clock: its two `var _` conversions, translated
+                  ('k8s_io.klog.v2.internal.clock', 'its `var _` conversions')]:
     # (merge, 2026-11-20) `util/validation/field` is k8s-authz's SPECIAL entry above (its fact
     # `fieldInit`), which allocates the `var _ error = &Error{}` check as these do
     assert _p not in SPECIAL, _p
@@ -6353,23 +6364,52 @@ their translated initializers: {_what} (prove-smallinits, 2026-11-20; until then
 axiom `opaqueInitsOk`).''', alloc_types=_ALLOC_ANY,
         # the `&T{}` allocations
         before={'$end': ['try wp_auto', 'repeat (wp_alloc_anon; try wp_auto)']} if _p in _K8S_ALLOCS else {})
+# (2026-12-28) logr's `runtimeInfo`, translated: what `New` (klog's `klogLogger`) hands to a sink's `Init`
+SPECIAL['github_com.go_logr.logr'] = dict(doc='''Its fact (`logrInit`, `storage/etcd3/Base.lean`): `runtimeInfo` is `RuntimeInfo{CallDepth: 1}`, read-only
+for good. Its initializer allocates it and runs its translated initializer, a literal.''',
+    alloc_types={'runtimeInfo': 'github_com.go_logr.logr.RuntimeInfo'},
+    finish=['ipersist HruntimeInfo'] + FIN_PRE[:6] +
+           # (it has no imports: their part is `True`)
+           ['isplitl []', '· imodintro; itrivial',
+            'imodintro', 'unfold k8s_io.apiserver.pkg.storage.etcd3.logrInit', 'iexact HruntimeInfo'],
+)
 # (klog-leaves, 2026-11-23; etcd-grove#25) klog's `logging`, translated (zero: no initializer) for `V`
-SPECIAL['k8s_io.klog.v2'] = dict(doc='''Its fact (`klogInit`, `storage/etcd3/Base.lean`): of the global `logging`, `verbosity` holds
-some level, `filterLength` is 0 and `logger` is `nil`, read-only for good. Its initializer
-initializes its imports, allocates `logging` (zero: it has no initializer; the allocation gives its
-fields' points-tos) and runs its `init` functions (trusted no-ops, `TrustedCode/k8s_io/klog/v2.lean`:
-`init.1` writes 0 to `verbosity` and `filterLength`, as the zero value has them; klog-leaves,
-2026-11-23).''',
-    alloc_types={'logging': 'k8s_io.klog.v2.loggingT'},
-    finish=['iStructNamed Hlogging', 'iStructNamed settings',
-            'ipersist verbosity', 'ipersist filterLength', 'ipersist logger'] + FIN_PRE[:6] +
+SPECIAL['k8s_io.klog.v2'] = dict(doc='''Its fact (`klogInit`, `storage/etcd3/Base.lean`): of the global `logging`, `verbosity` and
+`filterLength` are 0, `logger` is `nil` and `loggerOptions.contextualLogger` is `false`, read-only for good, and
+`klogLogger` holds a fixed logger. Its initializer
+initializes its imports, allocates `logging` and `commandLine` (zero: they have no initializer), runs `klogLogger`'s
+translated initializer, `logr.New(&klogger{})` (2026-12-28), stepping into `logr.New`, `Logger.setSink` and
+`klogger.Init`, and runs its `init` functions: the translated `init.0` (`klog.go:426`: the settings and the flags;
+2026-12-28, until then a model that did nothing), by its spec (`Spec/k8s_io/klog/v2/init__0.lean`), and `init.1`
+(`klog_file.go:52`: the host's name), a trusted no-op (`TrustedCode/k8s_io/klog/v2.lean`).''',
+    imports=['Proof.flag.Link', 'Proof.k8s_io.klog.v2.init__0'] +
+            [f'Proof.k8s_io.klog.v2.{f}' for f in ('Level__String', 'severityValue__String', 'moduleSpec__String',
+                                                   'traceLocation__String', 'loggingT__setVState', 'newFlushDaemon')],
+    alloc_types={'logging': 'k8s_io.klog.v2.loggingT', 'commandLine': '_root_.Perennial.flag.FlagSet',
+                 'klogLogger': 'github_com.go_logr.logr.Logger'},
+    before={'klogLogger': [
+        'try wp_auto',
+        'ihave #Hrt : (k8s_io.apiserver.pkg.storage.etcd3.logrInit : IProp GF) $$ []',
+        '· iapply isPkgInit_access $$ {Hd:github_com.go_logr.logr}',
+        'iunfold k8s_io.apiserver.pkg.storage.etcd3.logrInit at Hrt',
+        'wp_alloc sk as Hsk', 'try wp_auto',
+        # `logr.New`: `setSink`, then the sink's `Init`
+        'wp_func_call', 'wp_call', 'wp_auto', 'wp_method_call', 'wp_call', 'wp_auto',
+        'wp_method_call', 'wp_call', 'wp_auto']},
+    initfn_apply={'init.«0»': [
+        'wp_apply (EtcdGrove.klog.init_0.wp_proof EtcdGrove.klog.loggingT.setVState.wp_proof',
+        '    EtcdGrove.klog.newFlushDaemon.wp_proof EtcdGrove.klog.Level.String.wp_proof',
+        '    EtcdGrove.klog.severityValue.String.wp_proof EtcdGrove.klog.moduleSpec.String.wp_proof',
+        '    EtcdGrove.klog.traceLocation.String.wp_proof EtcdGrove.flag.FlagSet.wp_StringVar',
+        '    EtcdGrove.flag.FlagSet.wp_Uint64Var EtcdGrove.flag.FlagSet.wp_BoolVar EtcdGrove.flag.FlagSet.wp_VarText)',
+        '  $$ [Hlogging HcommandLine] as ⟨verbosity, filterLength, logger, contextualLogger⟩',
+        '· iframe Hlogging HcommandLine', 'try wp_auto']},
+    finish=['ipersist verbosity', 'ipersist filterLength', 'ipersist logger', 'ipersist contextualLogger',
+            'ipersist HklogLogger'] + FIN_PRE[:6] +
            ['imodintro', 'unfold k8s_io.apiserver.pkg.storage.etcd3.klogInit',
-            'isplitl []', '· iexists _; iexact verbosity', 'isplitl []',
-            # the zero value's fields, by `rfl`
-            "· have hz : (zero_val k8s_io.klog.v2.loggingT).settings'.filterLength' = W32 0 := rfl",
-            '  rw [← hz]', '  iexact filterLength',
-            "· have hz : (zero_val k8s_io.klog.v2.loggingT).settings'.logger' = null := rfl",
-            '  rw [← hz]', '  iexact logger'],
+            'isplitl []', '· iexact verbosity', 'isplitl []', '· iexact filterLength',
+            'isplitl []', '· iexact logger', 'isplitl []', '· iexact contextualLogger',
+            '· iexists _; iexact HklogLogger'],
 )
 # (prove-k8s, 2026-11-20) more k8s lists translated (until then each package's `opaqueInitsOk`); their
 # facts are `True`.

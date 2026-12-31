@@ -48,7 +48,7 @@ public import Proof.k8s_io.apiserver.pkg.storage.value.Init
 public import Proof.k8s_io.apiserver.pkg.util.feature.Init
 public import Proof.k8s_io.apiserver.pkg.util.flowcontrol.InitLinked
 public import Proof.k8s_io.component_base.tracing.InitLinked
-public import Proof.k8s_io.klog.v2.Init
+public import Proof.k8s_io.klog.v2.InitLinked
 public import Proof.k8s_io.utils.clock.Init
 public import Proof.net.http.Init
 public import Proof.os.Init

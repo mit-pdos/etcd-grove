@@ -42,6 +42,10 @@ public import Proof.k8s_io.apiserver.pkg.util.feature.Gate
 public import Perennial.Proof.context.Base
 public import Proof.math.rand.Base
 public import Proof.path.PkgInit
+public import Proof.flag.PkgInit
+public import Perennial.Proof.bytes.Base
+public import Perennial.Proof.fmt.Base
+public import Perennial.Proof.strconv.Base
 
 @[expose] public section
 
@@ -204,12 +208,28 @@ instance k8s_io_apimachinery_pkg_runtime_schema_get_is_pkg_init_wf_inst :
     GetIsPkgInitWf (IProp GF) pkg_id.k8s_io.apimachinery.pkg.runtime.schema :=
   build_get_is_pkg_init_wf
 
--- (logr: names only, the target of klog's alias `Logger`, notes/k8s-clientgo-goose.md)
+/-- **logr's fact** (2026-12-28): `runtimeInfo`, what `New` hands to a sink's `Init`, is
+`RuntimeInfo{CallDepth: 1}`, read-only for good (`logr.go:419`: "It must not be changed at run time"). -/
+def logrInit : IProp GF :=
+  iprop(globalAddr github_com.go_logr.logr.runtimeInfo ↦□ github_com.go_logr.logr.RuntimeInfo.mk (W64 1))
+
+instance logrInit_persistent : Persistent (logrInit (GF := GF)) := by
+  unfold logrInit; infer_instance
+
+-- (logr: the target of klog's alias `Logger`, notes/k8s-clientgo-goose.md)
 instance github_com_go_logr_logr_is_pkg_init_inst :
     IsPkgInit (IProp GF) pkg_id.github_com.go_logr.logr :=
-  define_is_pkg_init iprop(True)
+  define_is_pkg_init logrInit
 instance github_com_go_logr_logr_get_is_pkg_init_wf_inst :
     GetIsPkgInitWf (IProp GF) pkg_id.github_com.go_logr.logr :=
+  build_get_is_pkg_init_wf
+
+-- (2026-12-28) klog's `internal/clock`: the clock its `init` stores in its flush daemon
+instance k8s_io_klog_v2_internal_clock_is_pkg_init_inst :
+    IsPkgInit (IProp GF) pkg_id.k8s_io.klog.v2.internal.clock :=
+  define_is_pkg_init iprop(True)
+instance k8s_io_klog_v2_internal_clock_get_is_pkg_init_wf_inst :
+    GetIsPkgInitWf (IProp GF) pkg_id.k8s_io.klog.v2.internal.clock :=
   build_get_is_pkg_init_wf
 
 -- (klog-leaves, 2026-11-23) klog's `internal/severity`: types and constants only
@@ -227,17 +247,31 @@ abbrev klogSettingsField (f : GoString) : Loc :=
     (structFieldRef k8s_io.klog.v2.loggingT go!"settings" (globalAddr k8s_io.klog.v2.logging))
 
 /-- **klog's fact** (klog-leaves, 2026-11-23; etcd-grove#25): of the global `logging`, the `-v` level
-(`verbosity`) holds some level, the `-vmodule` filter's length (`filterLength`) is 0 and no global
+(`verbosity`) is 0, the `-vmodule` filter's length (`filterLength`) is 0 and no global
 logger is set (`logger` is `nil`), all three read-only for good. What `V` reads (`klog.go:1405`: the
 level, atomically, then the filter's length, atomically, then, in `newVerbose`, the logger). The
-initializer establishes it: `logging` is allocated zero, and klog's `init` (`klog.go:426`, a trusted
-no-op, `TrustedCode/k8s_io/klog/v2.lean`) writes 0 to both counters (`setVState(0, nil, false)`),
-which the zero value already holds. Nothing translated writes them (`-v`, `-vmodule`, `SetLogger`
-are not called by verified code). -/
+initializer establishes it: `logging` is allocated zero, and klog's `init` (`klog.go:426`, translated since 2026-12-28:
+`Spec/k8s_io/klog/v2/init__0.lean`) writes 0 to both counters (`setVState(0, nil, false)`, `klog.go:434`,
+587-603) and does not touch the logger, which the zero value already holds. Nothing translated writes them (`-v`, `-vmodule`, `SetLogger`
+are not called by verified code). **This is about the programs verified here,
+not klog in general.** What breaks it, so that nothing proved from it holds of a program that does it:
+* `klog.InitFlags` with the program run with `-v` or `-vmodule`, or the verbosity set in any other way (`Level.Set`);
+* `SetLogger`, `SetLoggerWithOptions` and `SetSlogLogger`: they set `logger`, and with `ContextualLogger(true)` (the last always)
+  `contextualLogger`;
+* `State.Restore` of a state captured with other settings;
+* `ClearLogger`: it also writes `logger` and `loggerOptions`; even though it writes the values stated here, it breaks
+  the read-only claim.
+`EnableContextualLogging` writes only `contextualLoggingEnabled`, which this does not speak of.
+
+The last two conjuncts are what `Background` reads (`contextual.go:177`; 2026-12-28): `loggerOptions.contextualLogger` is
+`false`, the zero value, and `klogLogger` holds some fixed logger (`logr.New(&klogger{})`, whose translated initializer runs). -/
 def klogInit : IProp GF :=
-  iprop((∃ v : w32, klogSettingsField (GF := GF) go!"verbosity" ↦□ v) ∗
+  iprop(klogSettingsField (GF := GF) go!"verbosity" ↦□ (W32 0) ∗
     klogSettingsField (GF := GF) go!"filterLength" ↦□ (W32 0) ∗
-    klogSettingsField (GF := GF) go!"logger" ↦□ null)
+    klogSettingsField (GF := GF) go!"logger" ↦□ null ∗
+    structFieldRef k8s_io.klog.v2.loggerOptions go!"contextualLogger"
+      (klogSettingsField (GF := GF) go!"loggerOptions") ↦□ false ∗
+    ∃ l : github_com.go_logr.logr.Logger, globalAddr k8s_io.klog.v2.klogLogger ↦□ l)
 
 instance klogInit_persistent : Persistent (klogInit (GF := GF)) := by
   unfold klogInit; infer_instance

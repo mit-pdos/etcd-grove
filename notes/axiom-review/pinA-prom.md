@@ -95,3 +95,6 @@ excluding `le` (`histogram.go:545`), which only `NewHistogramVec` checks; a Lean
 `*CounterVec`'s `vecLabels v ["le"]` to `HistogramVec.WithLabelValues` at the same `Loc`, but no typed
 Go program can (a `*CounterVec` is never a `*HistogramVec`), so the axiom is not refuted by a Go
 program. Splitting it per kind would make the shared reading carry `le ∉ ls` for histogram vectors.
+
+**Corrected 2026-12-28**: a typed Go program can. The vector types have one underlying struct, so `(*CounterVec)(hv)` is legal,
+and the axioms were false for a converted vector. `vecLabels` now has the kind: [prom-vec-kind](prom-vec-kind.md).

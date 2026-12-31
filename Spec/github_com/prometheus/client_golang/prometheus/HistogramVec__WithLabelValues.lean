@@ -43,7 +43,7 @@ initializer's fact; D19l (iii), 2026-10-18); the values are read at any fraction
 abbrev prometheus.HistogramVec.WithLabelValues.spec : Prop :=
   ∀ (hv : Loc) (lvs : GoSlice) (ls vs : List GoString) (dq : DFrac),
   {{ isPkgInitSome (PROP := IProp GF) pkg_id.github_com.prometheus.client_golang.prometheus ∗
-      ⌜prometheus.vecLabels hv ls ∧ prometheus.labelValuesOk ls vs⌝ ∗ lvs ↦*{dq} vs }}
+      ⌜prometheus.vecLabels .histogram hv ls ∧ prometheus.labelValuesOk ls vs⌝ ∗ lvs ↦*{dq} vs }}
     (App (Val (hv @!! go.GoType.PointerType github_com.prometheus.client_golang.prometheus.HistogramVec.ty @!! go!"WithLabelValues"))
       (Val #lvs))
   {{ (o : GoInterface), RET #o; ∃ oi : GoInterfaceOk, ⌜o = GoInterface.ok oi⌝ ∗

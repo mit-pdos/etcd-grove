@@ -144,15 +144,9 @@ theorem store.deleteOnce.wp_proof
       · ipureintro; rfl
       iintro %asl ⟨Hasl, -⟩
       (try wp_auto)
-      wp_apply wp_V as %vb -
+      wp_apply wp_V (W32 4) as %vb %hvb
       (try wp_auto)
-      -- the key: a `string`
-      wp_apply wp_Infof _ _ _ _ _ $$ [$Hasl] as -
-      · iframe #
-        klog_args_intro
-        isplitl []
-        · iapply klog.argOkAt_string
-        itrivial
+      wp_apply wp_Infof vb _ _ (hvb (by decide))
       (try wp_auto)
       wp_apply (wp_stateFrom Obj sp c (GoInterface.ok ci) resp.KV' (mvcc.findKey key σ.kvs)
           resp.Revision' key v p false hdk) $$ [] as %st' %err' Hsr

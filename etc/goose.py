@@ -776,7 +776,10 @@ PROJECTS = [
         # them (`EtcdServer.attach`, `Attach`, `StopServing`; issues/etcd-read-after-backend-close-panic.md); the
         # auth store refuses permission checks once it is closed. 3330f4dc6: `hashKVHandler.ServeHTTP` answers
         # `ErrStopped` with 503 (embed closes its TLS connections when the server stops).
-        rev="3330f4dc6f8b119d2fbd317f770c5aee6227a51b",
+        # Then (2026-12-28, https://github.com/upamanyus/etcd/pull/4, approved #102 8151847629) a8f0b4b4e, branch
+        # `goose-lean-exact-reader-atomic/2026-12-28`: `ioutil.exactReadCloser` counts its bytes in an `atomic.Int64`, as
+        # `Close` may run during a `Read` (issues/etcd-rafthttp-snapshot-close-races-body-read.md).
+        rev="a8f0b4b4eb9ada84921bdab275da1633190db2e9",
         # grpc-go v1.84.0 (etcd's go.mod) from its model, models/grpc (the same API; its transport
         # and connection management replaced: models/README.md, "The grpc model"), so that grpc's
         # specs can be proved over the model's bodies (notes/phase7-plan.md, S0)
@@ -2941,6 +2944,8 @@ PROJECTS = [
             "k8s.io/klog/v2",
             # (klog-leaves, 2026-11-23) types and constants only: what klog's `loggingT` names
             "k8s.io/klog/v2/internal/severity",
+            # (2026-12-28) names only: the clock klog's `init` stores in its flush daemon
+            "k8s.io/klog/v2/internal/clock",
             # (logr: the target of klog's alias `Logger`, notes/k8s-clientgo-goose.md)
             "github.com/go-logr/logr",
             "k8s.io/utils/clock",

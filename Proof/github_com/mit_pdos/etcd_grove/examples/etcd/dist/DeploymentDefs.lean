@@ -124,6 +124,9 @@ inductive Workload where
   /-- (#102 item 9) Concurrent loops against the members' health endpoints (`RunHealth`), each running this
   many rounds: a healthy quorum check means a caught-up member, the checks of a member's own state never fail. -/
   | health (loops rounds : Nat)
+  /-- (#102 item 10) `rounds` rounds of the downgrade API at a random member (`RunDowngrade`): requests for a
+  downgrade that is not allowed are refused, and no downgrade is ever enabled; it writes no key. -/
+  | downgrade (rounds : Nat)
   /-- Queue FIFO, reader/writer lock and barrier checks. -/
   | recipes
   /-- (#102 item 13) Concurrent loops that move money between accounts under `st/`, each transfer one transaction
@@ -145,13 +148,13 @@ def Workload.kind : Workload → Nat
   | .kv .. => 0 | .watch .. => 1 | .cache .. => 2 | .compact => 3 | .putget => 4 | .auth => 5
   | .authLease => 6 | .leaseRead => 7 | .leaseCatchup => 8 | .leaseExpiry => 9 | .durable _ => 10
   | .maint .. => 11 | .authAdmin => 12 | .locks => 13 | .moveLeader .. => 14 | .naming => 15 | .mirror => 16
-  | .health .. => 17 | .recipes => 19 | .stm .. => 20 | .leasing .. => 21 | .kube => 22 | .quota => 23
+  | .health .. => 17 | .downgrade _ => 18 | .recipes => 19 | .stm .. => 20 | .leasing .. => 21 | .kube => 22 | .quota => 23
 
 /-- **A workload that writes keys** (each under its own prefix, `client.go`: no two workloads
 write one key). The lease workloads only grant and revoke leases with no keys attached, which
 leaves the store's revision unchanged. -/
 def Workload.writesKeys : Workload → Bool
-  | .leaseRead | .leaseCatchup | .leaseExpiry | .maint .. | .moveLeader .. | .health .. => false
+  | .leaseRead | .leaseCatchup | .leaseExpiry | .maint .. | .moveLeader .. | .health .. | .downgrade _ => false
   | _ => true
 
 /-- **A workload whose check reads the store's revisions as its own** (review F1): txnlin's model
@@ -389,6 +392,7 @@ def Workload.Encodes : Workload → etcd_dist.Workload → Prop
   | .kube, w => w.kind = W64 22
   | .quota, w => w.kind = W64 23
   | .health c o, w => w.kind = W64 17 ∧ sint.Z w.clients = c ∧ sint.Z w.ops = o
+  | .downgrade o, w => w.kind = W64 18 ∧ sint.Z w.ops = o
   | .stm c o, w => w.kind = W64 20 ∧ sint.Z w.clients = c ∧ sint.Z w.ops = o
   | .leasing c o, w => w.kind = W64 21 ∧ sint.Z w.clients = c ∧ sint.Z w.ops = o
 

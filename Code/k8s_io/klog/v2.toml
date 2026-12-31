@@ -6,9 +6,20 @@
 # `klog.loggingOk`, Proof/k8s_io/klog/v2/Base.lean). For `loggingT` to translate (so that `logging`
 # and its fields have a type), the packages its fields' types name are imported (`sync`, `io`,
 # `time`, `sync/atomic` and `runtime` for `VDepth`'s calls, klog's `internal/severity`, names only).
-translate = ["!*", "V", "VDepth", "newVerbose", "Level.get", "logging"]
+# (2026-12-28) `Verbose.Infof` and `Verbose.InfoS` with bodies: on a disabled `Verbose` they return at once;
+# their calls on `logging` (`printf`, `infoS`) stay names-only.
+# (2026-12-28) `Background` with its body, and the variable `klogLogger` it returns, with what its initializer
+# calls (`klogger.Init`; `logr.New` is logr's, Code/github_com/go_logr/logr.toml).
+# (2026-12-28) `init.0` (`klog.go:426`) with its body, until then a trusted model that did nothing: it registers klog's
+# flags in the variable `commandLine` (a zero `flag.FlagSet`), whose defaults go through the values' `String`
+# methods, and sets the settings' defaults.
+translate = ["!*", "V", "VDepth", "newVerbose", "Level.get", "logging", "Verbose.Infof", "Verbose.InfoS",
+  "Background", "klogLogger", "klogger.Init",
+  "init.0", "commandLine", "loggingT.setVState", "Level.set", "Level.String", "severityValue.String",
+  "moduleSpec.String", "moduleSpec.serialize", "traceLocation.String", "newFlushDaemon"]
 imports = ["!*", "github.com/go-logr/logr", "sync", "sync/atomic", "io", "time", "runtime",
-  "k8s.io/klog/v2/internal/severity"]
+  "k8s.io/klog/v2/internal/severity", "k8s.io/klog/v2/internal/clock",
+  "flag", "strconv", "bytes", "fmt"]
 
 # translate the definitions of all type declarations goose supports
 translate_types = true
@@ -23,14 +34,7 @@ translate_types = true
 # (etcd-grove#94 N9a, 2026-12-15) the names-only functions and methods whose trust-boundary axioms
 # named the table entries (`X.wp_proof`), trusted: each an `opaque X.impl` (TrustedCode/k8s_io/klog/v2.lean)
 # to which the `Assumptions` pin the entry, the axiom restated over it (`X.implOk`, Proof/k8s_io/klog/v2/ImplOk.lean)
-trusted = ["init.0", "init.1", "Background", "Errorf", "Verbose.InfoS", "Verbose.Infof", "Warningf"]
-
-[[skip]]
-names = ["klogLogger"]
-reason = """
-Its initializer calls, besides literals of constants and other variables' values:
-`logr.New(&klogger{})` allocates a logger over a new sink and calls its `Init`, which sets the
-sink's own field. So it terminates, cannot panic and has no effect beyond its variable."""
+trusted = ["init.1", "Errorf", "Warningf"]
 
 [[skip]]
 names = ["ExitFlushTimeout", "OsExit", "New", "nilToken", "severityStats", "timeNow", "MaxSize",
