@@ -131,11 +131,8 @@ axiom http.requestTooLarge_implOk 11008832380018992921
 axiom http.respRead_implOk 5726419027692431446
 axiom http.respWriteHeader_implOk 6404958293546681568
 axiom http.respWrite_implOk 1231254318963213029
-axiom klog.Background.implOk 14369093534479727677
-axiom klog.Errorf.implOk 10174484596664770838
-axiom klog.Verbose.InfoS.implOk 2907199186806428032
-axiom klog.Verbose.Infof.implOk 11980770231948295427
-axiom klog.Warningf.implOk 9858358432592503483
+axiom klog.Errorf.implOk 6861170859095501556
+axiom klog.Warningf.implOk 17883860396216375809
 axiom kmetrics.HistogramVec.WithContext.implOk 6037242814776486699
 axiom labels.LabelSelectorAsSelector.implOk 6303879472445601047
 axiom labels.reqsValid 9108706694665027454
@@ -190,11 +187,11 @@ axiom snap.Snapshotter.ReleaseSnapDBs.implOk 8257600475987099287
 axiom snap.Snapshotter.SaveDBFrom.implOk 10278878446989077580
 axiom storagefeature.defaultFeatureSupportChecker.CheckClient.implOk 10868441943888065708
 axiom time.Time.Format.implOkBroken 15260306610824272553
-axiom trace.Trace.LogIfLong.implOk 17640128130954467092
+axiom trace.Trace.LogIfLong.implOk 698633995319916415
 axiom traceutil.Tracer.Start.implOk 11191671843057153175
-axiom tracing.Span.AddEvent.implOk 5335967823829226015
-axiom tracing.Span.End.implOk 8298176701941336550
-axiom tracing.Start.implOk 9384687473910671770
+axiom tracing.Span.AddEvent.implOk 10999422704624246625
+axiom tracing.Span.End.implOk 16247526628891175832
+axiom tracing.Start.implOk 13073427360949591533
 axiom transport.NewTimeoutTransport.implOk 15491106800064934674
 axiom transportErrEtcdTree_okP 4203642898426703400
 axiom utilruntime.HandleCrashWithLogger.implOk 12288886137990176242
@@ -324,10 +321,7 @@ opaque Perennial.k8s_io.component_base.metrics.exemplarHistogramVec.Observe.impl
 opaque Perennial.k8s_io.component_base.tracing.Span.AddEvent.impl
 opaque Perennial.k8s_io.component_base.tracing.Span.End.impl
 opaque Perennial.k8s_io.component_base.tracing.Start.impl
-opaque Perennial.k8s_io.klog.v2.Background.impl
 opaque Perennial.k8s_io.klog.v2.Errorf.impl
-opaque Perennial.k8s_io.klog.v2.Verbose.InfoS.impl
-opaque Perennial.k8s_io.klog.v2.Verbose.Infof.impl
 opaque Perennial.k8s_io.klog.v2.Warningf.impl
 opaque Perennial.k8s_io.utils.trace.Trace.LogIfLong.impl
 opaque Perennial.net.http.Client.Do.impl
