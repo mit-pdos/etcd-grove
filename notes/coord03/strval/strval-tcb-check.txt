@@ -1,0 +1,54 @@
+land03-strval tcb check: merge land03-strval/2026-12-31 @ f51b4f418fe (= zp3-ax-strval/2026-12-28 22bf1894b06 + lean 049a8ea1a66,
+applied cleanly, no fix commits) vs lean 049a8ea1a66's baselines. Pins (lake-manifest.json, etc/goose.py) identical to lean's.
+Method: LAKE_OPTS/LAKE_PACKAGES=/shared/tmp/manifest-land03.json etc/tcb-report.py --check (main); --reuse --collection C --check for all 92 collections.
+Before-state JSON kept: /shared/tmp/land03/strval-before-tcb.json (.lake/tcb.prev.json), /shared/tmp/land03/strval-before-tcbfull.json (.lake/tcb.json).
+Logs: /shared/tmp/land03/strval/{tcbcheck.log,coll.log,coll-<name>.log}.
+
+== Added/removed (main baseline, etc/tcb-baseline.txt)
+  axioms removed (10, expected):
+    Perennial.raxos.msg.pbDecideRequestT_reqReg      10741311479279704286
+    Perennial.raxos.msg.pbDecideResponseT_repReg     17506804832648523928
+    Perennial.raxos.msg.pbDecisionsT_reqReg          14119439337877451137
+    Perennial.raxos.msg.pbEmptyT_repReg              11745230483808601157
+    Perennial.raxos.msg.pbProposerMessageT_reqReg    14647456267732396243
+    Perennial.raxos.msg.pbRecorderResponseT_repReg   2186442787992946861
+    pbStringValueRT_repReg                           16279361790815325024
+    pbStringValueST_repReg                           16621416825224805136
+    pbStringValueST_reqReg                           6357793109912997455
+    pbStringValueT_reqReg                            16329118872700820657
+  opaques removed (1, FLAG: not in the expected list, but follows from the removals):
+    Perennial.raxos.msg.replicaMI (QuePaxa/Proof/raxos/Msg.lean:232, unchanged by the branch). It is still declared; it was reached
+    only through the six QuePaxa registration axioms' statements (stateOk (replicaMI _) in the message models' points-to), so with them
+    gone no axiom or statement reaches it. Baseline line 371; also in etc/tcb-collections/quepaxa.txt.
+  axioms added: none.  opaques added: none.  sorries added/removed: none.
+
+== Fingerprint rows that moved: NONE
+  No "CHANGED meaning" line in the main check or in any of the 92 collections.
+
+== Collections
+  90 of 92 pass unchanged. The two failing ones fail only on the removals:
+    grpcdriver: the four pbStringValue*_reg axioms gone.
+    quepaxa:    the six raxos.msg.pb*_reg axioms gone, and opaque raxos.msg.replicaMI gone.
+  (Both collection files' diffs on the branch are comment-only; their axiom/opaque lines still list the removed rows: they need
+   --check --update, as does etc/tcb-baseline.txt.)
+
+== quepaxa_robust
+  axioms 27 -> 21 (collection quepaxa.txt's 27 axiom lines; --roots '(^|\.)quepaxa_robust$' after: 21); collection opaques 48 -> 47;
+  sorries 0 -> 0. Statement unchanged (its 19 statement definitions identical before/after, by hash and diff hunks).
+
+== Also failing in etc/gates.sh (beyond tcb and the two collections): pin-check, 0 new findings, 4 stale lines of etc/pin-baseline.txt:
+    interp-reach grpc.ClientConn.Invoke.wp_proof grpcRepModelOf / grpcReqModelOf
+    interp-reach grpc.Server.Serve.wp_proof grpcRepModelOf / grpcReqModelOf
+  Cause: an interp-reach finding exists only in a run where the opaque's interpretation is a unit (some witness reads it as
+  c.interp). The only such witnesses were pbStringValueT_reqReg_witness / pbStringValueRT_repReg_witness
+  (Proof/google_golang_org/grpc/RegistryInterp.lean), deleted with the axioms; grpc{Req,Rep}ModelOf.interp is now `fun _ => none`.
+  So the lines follow from the removals; the baseline only shrinks (needs pin-check --check --update, approval).
+
+== The registration-count gate at MIN_REGS = 2 (E's ask)
+  model-param: ok, "2 registrations each with its Sat theorem", 31 selftests; send: ok, 2 registered models, 14 selftests.
+  The two left: pbSnapshotRequestT_reg / pbSnapshotResponseT_reg (PerTypeSnapshotLinked.lean). The count is still exact
+  (len(regs) != MIN_REGS fails, both scripts), so a new or vanished registration fails it. The selftests do not depend on the
+  count: they elaborate scratch declarations over two fixed sample models, pbPutRequestT / pbRangeResponseT, imported through
+  SELFTEST_MODULES "whether or not they still hold a registration" (etc/model-param-check.py:131), and each refusal is checked
+  for its intended reason.
+  challenge-export --check: ok for quepaxa (62 modules given, closure 290), rabia, swiftpaxos and vr.

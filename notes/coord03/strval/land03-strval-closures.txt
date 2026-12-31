@@ -1,0 +1,94 @@
+land03-strval closures: lean 049a8ea1a66 (before; reports from the kloginit merge 4c4e8902a9d, lean minus a docstring and baselines)
+vs merge land03-strval/2026-12-31 @ f51b4f418fe (after).
+Method: etc/tcb-report.py --reuse --roots '(^|\.)<thm>$' on the merge's build: /shared/tmp/land03/strval/roots-<thm>.md;
+before: /shared/tmp/land03/kloginit/roots-<thm>.md. Compared with /shared/tmp/land03/httpreq/cmp.py.
+Statement -> root: etcd_robust=etcd_safe, etcd_robust_nocrash=etcd_safe_nocrash, k8s_robust=k8s_robust, k8s_robust_nocrash=k8s_safe_nocrash,
+  k8s_robust_single_process=k8s_robust_single_process, etcd_wal_safe=etcd_wal_safe.
+
+== etcd_safe
+  axioms 98 -> 98
+  axioms removed: none
+  axioms added:   none
+  trusted opaques 145 -> 145
+  opaques removed: none
+  opaques added:   none
+  sorries: before reach: 145, after reach: 145
+== etcd_safe_nocrash
+  axioms 98 -> 98
+  axioms removed: none
+  axioms added:   none
+  trusted opaques 145 -> 145
+  opaques removed: none
+  opaques added:   none
+  sorries: before reach: 145, after reach: 145
+== k8s_robust
+  axioms 116 -> 116
+  axioms removed: none
+  axioms added:   none
+  trusted opaques 176 -> 176
+  opaques removed: none
+  opaques added:   none
+  sorries: before reach: 176, after reach: 176
+== k8s_safe_nocrash
+  axioms 116 -> 116
+  axioms removed: none
+  axioms added:   none
+  trusted opaques 176 -> 176
+  opaques removed: none
+  opaques added:   none
+  sorries: before reach: 176, after reach: 176
+== k8s_robust_single_process
+  axioms 117 -> 117
+  axioms removed: none
+  axioms added:   none
+  trusted opaques 172 -> 172
+  opaques removed: none
+  opaques added:   none
+  sorries: before reach: 172, after reach: 172
+== etcd_wal_safe
+  axioms 15 -> 15
+  axioms removed: none
+  axioms added:   none
+  trusted opaques 37 -> 37
+  opaques removed: none
+  opaques added:   none
+  sorries: before reach: 37, after reach: 37
+
+== quepaxa_robust: axioms 27 -> 21 (the six raxos.msg.pb*_reg gone; collection baseline vs --roots after), 0 sorries.
+
+Hand-written definitions in the closures (each root's 'defs' list in .lake/tcb.json; before = /shared/tmp/land03/strval-before-tcbfull.json,
+the .lake/tcb.json of the kloginit merge; 'changed' = a differing dh hash, or a git diff 049a8ea1a66..HEAD hunk overlapping the definition).
+Script: /shared/tmp/land03/strval/defs2.py. NOTE: kloginit's defs.py keyed def ids globally, but tcb.json numbers defs per Lean-run
+group; defs2.py resolves ids within the root's group. The six main-tree roots give the same counts either way (kloginit's verdict
+stands), but a part's root (quepaxa_robust) gave nonsense with the old script.
+== etcd_safe (root records 1/1): definitions 337 -> 337; hand-written 337 -> 337
+  entered: 0 (0 generated); hand-written: none
+  left: 0 (0 generated); hand-written: none
+  changed (hash or diff hunk): 0 (0 generated); hand-written: none  (defs without hash: 294)
+== etcd_safe_nocrash (root records 1/1): definitions 337 -> 337; hand-written 337 -> 337
+  entered: 0 (0 generated); hand-written: none
+  left: 0 (0 generated); hand-written: none
+  changed (hash or diff hunk): 0 (0 generated); hand-written: none  (defs without hash: 294)
+== k8s_robust (root records 1/1): definitions 344 -> 344; hand-written 344 -> 344
+  entered: 0 (0 generated); hand-written: none
+  left: 0 (0 generated); hand-written: none
+  changed (hash or diff hunk): 0 (0 generated); hand-written: none  (defs without hash: 301)
+== k8s_safe_nocrash (root records 1/1): definitions 342 -> 342; hand-written 342 -> 342
+  entered: 0 (0 generated); hand-written: none
+  left: 0 (0 generated); hand-written: none
+  changed (hash or diff hunk): 0 (0 generated); hand-written: none  (defs without hash: 299)
+== k8s_robust_single_process (root records 1/1): definitions 320 -> 320; hand-written 320 -> 320
+  entered: 0 (0 generated); hand-written: none
+  left: 0 (0 generated); hand-written: none
+  changed (hash or diff hunk): 0 (0 generated); hand-written: none  (defs without hash: 272)
+== etcd_wal_safe (root records 1/1): definitions 113 -> 113; hand-written 113 -> 113
+  entered: 0 (0 generated); hand-written: none
+  left: 0 (0 generated); hand-written: none
+  changed (hash or diff hunk): 0 (0 generated); hand-written: none  (defs without hash: 96)
+== quepaxa_robust (root records 1/1): definitions 19 -> 19; hand-written 19 -> 19
+  entered: 0 (0 generated); hand-written: none
+  left: 0 (0 generated); hand-written: none
+  changed (hash or diff hunk): 0 (0 generated); hand-written: none  (defs without hash: 19)
+
+Verdict: the six statements' closures are unchanged: same axioms, opaques and definitions, 0 sorries before and after; no hand-written
+definition enters, leaves or changes. quepaxa_robust: 27 -> 21 axioms, statement definitions unchanged.
