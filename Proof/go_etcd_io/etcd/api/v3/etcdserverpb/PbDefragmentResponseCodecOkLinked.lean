@@ -89,11 +89,23 @@ theorem pbDefragRespC_marshalFailOk_linked :
   pbMarshalFailOk_of_total _ _ pbDefragRespC_codecOk_linked
     pbDefragRespC_ownedOk_linked (fun _ => trivial)
 
+open models_lab.pbcodec in
+theorem DefragmentResponse.wp_PbModelAppendExact : DefragmentResponse.PbModelAppend.specExact (GF := GF) (hG := hG) :=
+  DefragmentResponse.PbModelAppend.wp_proofExact AppendTag.wp AppendVarint.wp ResponseHeader.wp_PbModelSize
+    ResponseHeader.wp_PbModelAppend
+
+/-- **`etcdserverpb.DefragmentResponse`'s generated marshal writes the content's encoding at every size** (`PbExactOk`), over the
+linked proofs. -/
+theorem pbDefragRespC_exactOk_linked : PbExactOk (pbDefragRespC (GF := GF)) pbDefragRespO
+    (fun c => (pbDefragRespC (GF := GF)).data.marshals ((pbDefragRespC (GF := GF)).data.modelOf c)) :=
+  pbDefragRespC_exactOk DefragmentResponse.wp_PbModelSize DefragmentResponse.wp_PbModelSizeOwned DefragmentResponse.wp_PbModelAppendExact
+
 end linked
 
 -- the axioms of the checks: Lean's only
 #print axioms pbDefragRespC_codecOk_linked
 #print axioms pbDefragRespC_ownedOk_linked
+#print axioms pbDefragRespC_exactOk_linked
 #print axioms pbDefragRespC_marshalFailOk_linked
 
 end EtcdGrove

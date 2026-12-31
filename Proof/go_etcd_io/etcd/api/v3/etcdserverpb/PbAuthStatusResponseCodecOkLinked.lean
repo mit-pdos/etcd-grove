@@ -89,11 +89,23 @@ theorem pbAuthStatusRespC_marshalFailOk_linked :
   pbMarshalFailOk_of_total _ _ pbAuthStatusRespC_codecOk_linked
     pbAuthStatusRespC_ownedOk_linked (fun _ => trivial)
 
+open models_lab.pbcodec in
+theorem AuthStatusResponse.wp_PbModelAppendExact : AuthStatusResponse.PbModelAppend.specExact (GF := GF) (hG := hG) :=
+  AuthStatusResponse.PbModelAppend.wp_proofExact AppendTag.wp AppendVarint.wp EncodeBool.wp ResponseHeader.wp_PbModelSize
+    ResponseHeader.wp_PbModelAppend
+
+/-- **`etcdserverpb.AuthStatusResponse`'s generated marshal writes the content's encoding at every size** (`PbExactOk`), over the
+linked proofs. -/
+theorem pbAuthStatusRespC_exactOk_linked : PbExactOk (pbAuthStatusRespC (GF := GF)) pbAuthStatusRespO
+    (fun c => (pbAuthStatusRespC (GF := GF)).data.marshals ((pbAuthStatusRespC (GF := GF)).data.modelOf c)) :=
+  pbAuthStatusRespC_exactOk AuthStatusResponse.wp_PbModelSize AuthStatusResponse.wp_PbModelSizeOwned AuthStatusResponse.wp_PbModelAppendExact
+
 end linked
 
 -- the axioms of the checks: Lean's only
 #print axioms pbAuthStatusRespC_codecOk_linked
 #print axioms pbAuthStatusRespC_ownedOk_linked
+#print axioms pbAuthStatusRespC_exactOk_linked
 #print axioms pbAuthStatusRespC_marshalFailOk_linked
 
 end EtcdGrove

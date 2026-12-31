@@ -234,20 +234,53 @@ def merge_history(o, a, b, keep="ours"):
 
 
 LEAN_REFS = ("refs/remotes/origin/lean", "refs/heads/lean")
+PUBLIC_REPO = re.compile(r"github\.com[:/]mit-pdos/etcd-grove(\.git)?/?$")
+FETCHED_LEAN = re.compile(r"^([0-9a-f]{40})\t[^\t]*\tbranch 'lean' of (\S+)$")
+
+
+def lean_commits():
+    """The commits that tell lean's side: the refs LEAN_REFS, `lean` of every remote whose URL is the
+    public repository, and the `lean` a fetch over a URL left in FETCH_HEAD (`git fetch
+    https://github.com/mit-pdos/etcd-grove lean`, which updates no ref: the sessions fetch so). Until
+    2026-12-30 only LEAN_REFS: a branch merging a lean fetched that way, with both refs stale, kept the
+    branch's history whole and put its lines above lean's last ones (land03-axsnap, #91 8223588136)."""
+    refs = [r for r in LEAN_REFS if git("rev-parse", "--verify", "-q", r, check=False).returncode == 0]
+    for r in git("remote", check=False).stdout.split():
+        urls = git("config", "--get-all", f"remote.{r}.url", check=False).stdout.split()
+        ref = f"refs/remotes/{r}/lean"
+        if any(PUBLIC_REPO.search(u) for u in urls) and ref not in refs and \
+                git("rev-parse", "--verify", "-q", ref, check=False).returncode == 0:
+            refs.append(ref)
+    fh = git("rev-parse", "--git-path", "FETCH_HEAD", check=False).stdout.strip()
+    try:
+        with open(fh) as f:
+            for line in f:
+                m = FETCHED_LEAN.match(line.rstrip("\n"))
+                if m and PUBLIC_REPO.search(m.group(2)) and m.group(1) not in refs:
+                    refs.append(m.group(1))
+    except OSError:
+        pass
+    return refs
 
 
 def lean_side(ours, theirs):
     """Which side of a merge of commits ours and theirs the history merge keeps whole: "theirs" if
-    theirs is lean's (an ancestor of, or equal to, origin/lean or lean) and ours is not (a branch
+    theirs is lean's (an ancestor of, or equal to, one of lean_commits) and ours is not (a branch
     merging lean in, or the land queue's batch merging lean again before landing), else "ours" (the
     queue merging a branch into its batch, made from lean; a rebase onto lean). So the result extends
     lean's text in either direction, and `git diff lean...BRANCH -- notes/status-history.md` only adds
-    lines. Both sides lean's (lean and origin/lean diverged): ours."""
-    refs = [r for r in LEAN_REFS if git("rev-parse", "--verify", "-q", r, check=False).returncode == 0]
+    lines. Both sides lean's (lean and origin/lean diverged): ours. Neither side known as lean's: ours,
+    with a warning (lean's refs may be stale: etc/land.sh then refuses a history that does not extend
+    lean's)."""
+    refs = lean_commits()
 
     def is_lean(c):
         return any(git("merge-base", "--is-ancestor", c, r, check=False).returncode == 0 for r in refs)
-    return "theirs" if is_lean(theirs) and not is_lean(ours) else "ours"
+    lo, lt = is_lean(ours), is_lean(theirs)
+    if not lo and not lt:
+        warn(f"{HISTORY_PATH}: neither side is a commit of lean ({', '.join(r[:12] for r in refs) or 'no lean ref'}):"
+             f" kept ours whole; if theirs is lean, fetch it into origin/lean and merge again")
+    return "theirs" if lt and not lo else "ours"
 
 
 def terminate(text):
@@ -665,6 +698,23 @@ def gitrepo_cases(script=None):
         if rc:
             fails.append("git merge, lean into the batch: conflict")
         check("lean into the batch", "lean", ["- f1", "- f2", "- f3"])
+        # 5. lean moves on but only FETCH_HEAD has it (fetched over a URL; lean's ref stale), and a
+        # branch merges it by its id: the fetched lean's text is kept whole (land03-axsnap, 2026-12-30)
+        g("checkout", "-q", "lean")
+        put(lines_at("HEAD") + ["- l6"], "lean (upstream): l6")
+        _, up = g("rev-parse", "HEAD")
+        up = up.strip()
+        g("reset", "-q", "--hard", "HEAD~1")
+        _, fh = g("rev-parse", "--git-path", "FETCH_HEAD")
+        fh = os.path.join(repo, fh.strip())
+        with open(fh, "w") as f:
+            f.write(f"{up}\t\tbranch 'lean' of https://github.com/mit-pdos/etcd-grove\n")
+        g("checkout", "-q", "-b", "feat5", "lean")
+        put(lines_at("HEAD") + ["- f5"], "feat5: f5")
+        rc, _ = g("merge", "-q", "--no-edit", up)
+        if rc:
+            fails.append("git merge, a fetched lean into the branch: conflict")
+        check("a lean only FETCH_HEAD has, into the branch", up, ["- f5"])
     return fails
 
 

@@ -35,10 +35,9 @@ variable [package_sem' : go_etcd_io.etcd.api.v3.mvccpb.Assumptions]
 variable [models_lab.pbcodec.Assumptions]
 
 
-/-- **`pbPutResponse`, restated, is protobuf's codec** (closed: the instance's freeze law is #37's `PbOwnFreeze`). -/
-theorem pbPutResponseU_codecOkE :
-    (pbPutResponseU (GF := GF)).CodecOkE putRespRepEnc :=
-  ProtoMsg.codecOkE_of pbPutRespC_codecOk_linked pbPutRespC_ownedOk_linked (pbPutResponseU_codecAt (fun l c => putRespOwnC_freeze l c ⊤))
+/-- **The registered `pbPutResponse` is protobuf's codec** (closed). -/
+theorem pbPutResponse_codecOkE : (pbPutResponse (GF := GF)).CodecOkE putRespRepEnc :=
+  ProtoMsg.codecOkE_of pbPutRespC_codecOk_linked pbPutRespC_ownedOk_linked pbPutResponse_codecAt
 
 /-- **`pbDeleteRangeResponse`, restated, is protobuf's codec** (closed: the instance's freeze law is #37's `PbOwnFreeze`). -/
 theorem pbDeleteRangeResponseU_codecOkE :
@@ -62,7 +61,7 @@ theorem pbTxnResponseU_codecOkE [go_etcd_io.etcd.client.v3.Assumptions] :
 end linked
 
 -- the axioms of the checks: Lean's only
-#print axioms pbPutResponseU_codecOkE
+#print axioms pbPutResponse_codecOkE
 #print axioms pbDeleteRangeResponseU_codecOkE
 #print axioms pbCompactionResponseU_codecOkE
 #print axioms pbRangeResponseU_codecOkE

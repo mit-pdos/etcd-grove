@@ -86,11 +86,18 @@ theorem pbLeaseKeepAliveReqC_marshalFailOk_linked :
   pbMarshalFailOk_of_total _ _ pbLeaseKeepAliveReqC_codecOk_linked
     pbLeaseKeepAliveReqC_ownedOk_linked (fun _ => trivial)
 
+/-- **`etcdserverpb.LeaseKeepAliveRequest`'s generated marshal writes the content's encoding at every size** (`PbExactOk`), over the
+linked proofs. -/
+theorem pbLeaseKeepAliveReqC_exactOk_linked : PbExactOk (pbLeaseKeepAliveReqC (GF := GF)) pbLeaseKeepAliveReqO
+    (fun c => (pbLeaseKeepAliveReqC (GF := GF)).data.marshals ((pbLeaseKeepAliveReqC (GF := GF)).data.modelOf c)) :=
+  pbLeaseKeepAliveReqC_exactOk LeaseKeepAliveRequest.wp_PbModelSize LeaseKeepAliveRequest.wp_PbModelSizeOwned LeaseKeepAliveRequest.wp_PbModelAppend
+
 end linked
 
 -- the axioms of the checks: Lean's only
 #print axioms pbLeaseKeepAliveReqC_codecOk_linked
 #print axioms pbLeaseKeepAliveReqC_ownedOk_linked
+#print axioms pbLeaseKeepAliveReqC_exactOk_linked
 #print axioms pbLeaseKeepAliveReqC_marshalFailOk_linked
 
 end EtcdGrove

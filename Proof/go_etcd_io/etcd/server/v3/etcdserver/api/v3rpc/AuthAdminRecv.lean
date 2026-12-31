@@ -12,6 +12,7 @@ public import Proof.go_etcd_io.etcd.client.v3.AuthGrantPermCodec
 public import Proof.go_etcd_io.etcd.client.v3.AuthMsgCodec
 public import Proof.go_etcd_io.etcd.client.v3.AuthUserAddCodec
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.IrrDecoded
+public import Proof.go_etcd_io.etcd.client.v3.InvClientAuth
 
 @[expose] public section
 

@@ -32,12 +32,6 @@ namespace EtcdGrove
 
 open Iris Iris.BI
 
-/-- **The encodings of `m`**: some content `toM` reads as `m`, meeting `ok`, encoded by `encode`. Heap-free
-when `toM`, `ok` and `encode` are (a model's `enc`, design §2.2). -/
-def wireEncRel {C M : Type} (toM : C → M) (ok : C → Prop) (encode : C → List w8)
-    (m : M) (bs : List w8) : Prop :=
-  ∃ c, toM c = m ∧ ok c ∧ bs = encode c
-
 section defs
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
@@ -147,55 +141,6 @@ So: the condition is sufficient (with it, everything the contract says of `m` is
 the model factors through `W`), and of its clauses only `tree`'s is not already implied, for soundness, by
 the other clauses of `CodecAtW`. -/
 
-/-- **The model reads only the wire part `wire m`** (`CodecAtW`'s side condition; see above). -/
-def ProtoMsg.WireOnly (T : ProtoMsg GF) {W : Type} (wire : T.M → W) : Prop :=
-  ∀ m m' : T.M, wire m = wire m' →
-    T.tree m = T.tree m' ∧ T.wireLen m = T.wireLen m' ∧ (∀ l, T.send l m ⊣⊢ T.send l m') ∧
-    (∀ l, T.recv l m ⊣⊢ T.recv l m') ∧ (∀ l, T.recvOwn l m ⊣⊢ T.recvOwn l m')
-
-/-- **The stream model reads only the wire part `wire m`** (`CodecAtW`'s side condition). -/
-def StreamMsg.WireOnly (T : StreamMsg GF) {W : Type} (wire : T.M → W) : Prop :=
-  ∀ m m' : T.M, wire m = wire m' →
-    T.tree m = T.tree m' ∧ T.wireLen m = T.wireLen m' ∧ (∀ l, T.send l m ⊣⊢ T.send l m') ∧
-    (∀ l, T.recv l m ⊣⊢ T.recv l m')
-
-/-- **The model `T` is protobuf's codec at `I` (`O`) on its wire part** (`CodecAtE` over the projection
-`wire : T.M → W`, read through `toW`, with the wire's encodings `enc : W → …`; decision (A)): `CodecAtE`'s
-clauses at `wire m`, a decoded content the receiver's copy of every model whose wire part it is, and the
-model reads only its wire part (`WireOnly`). -/
-def ProtoMsg.CodecAtW (T : ProtoMsg GF) {W : Type} (wire : T.M → W) (enc : W → List w8 → Prop)
-    (I : PbTypeC GF) (O : PbOwned I) (toW : I.data.C → W) : Prop :=
-  I.data.ty = T.ty ∧
-  (∀ (w : W) (bs : List w8), enc w bs →
-    ∃ c, toW c = w ∧ I.data.marshals (I.data.modelOf c) ∧ I.data.ufValid c ∧ bs = pbEncC I c) ∧
-  (∀ (l : Loc) (m : T.M), T.send l m ⊢ ∃ (h : PbHold) (c : I.data.C),
-    ⌜toW c = wire m ∧ (I.data.marshals (I.data.modelOf c) → enc (wire m) (pbEncC I c)) ∧
-      (T.wireLen m < grpcMsgMax → I.data.size c ≤ T.wireLen m)⌝ ∗
-    pbHeld I O h l c ∗ (pbHeld I O h l c -∗ T.send l m)) ∧
-  (∀ l, T.blank l ⊢ O.anyC l) ∧ (∀ l, T.own l ⊣⊢ O.anyC l) ∧
-  (∀ (l : Loc) (c : I.data.C), I.data.ufValid c →
-    (∀ c₀ : I.data.C, I.data.marshals (I.data.modelOf c₀) → I.data.ufValid c₀ →
-      pbEncC I c₀ = pbEncC I c → c₀ = c) →
-    enc (toW c) (pbEncC I c) →
-    ∀ m : T.M, wire m = toW c → I.data.decC l c ⊢ |={⊤}=> T.recv l m ∗ T.recvOwn l m) ∧
-  T.WireOnly wire
-
-/-- **A strict send clause: the sender's content marshals** (#81, option (1), coordinator-E 7427255871).
-`CodecAtW`'s send clause asks only `marshals → enc` of the sender's content (question B (ii): a content that
-does not marshal makes Go's `Marshal` refuse, `PbMarshalFailOk`). That is sound only at an instance whose
-non-marshaling contents really make Go refuse; at the four types whose `marshals` holds a decode-only part
-(`TxnRequest`, `RequestOp`, `TxnResponse`, `ResponseOp`: the nesting within protobuf-go's recursion limit,
-which `Marshal` does not check), it is false. A model at such an instance proves instead that its sends
-marshal: this clause, the send clause with the content's `marshals` and its encoding one of the wire's
-(`ProtoMsg.sendMarshalsW_send` gives `CodecAtW`'s send clause from it). At the switch, `CodecOk` will take
-`PbMarshalFailOk I O ∨ T.SendMarshalsW …`. -/
-def ProtoMsg.SendMarshalsW (T : ProtoMsg GF) {W : Type} (wire : T.M → W) (enc : W → List w8 → Prop)
-    (I : PbTypeC GF) (O : PbOwned I) (toW : I.data.C → W) : Prop :=
-  ∀ (l : Loc) (m : T.M), T.send l m ⊢ ∃ (h : PbHold) (c : I.data.C),
-    ⌜toW c = wire m ∧ I.data.marshals (I.data.modelOf c) ∧ enc (wire m) (pbEncC I c) ∧
-      (T.wireLen m < grpcMsgMax → I.data.size c ≤ T.wireLen m)⌝ ∗
-    pbHeld I O h l c ∗ (pbHeld I O h l c -∗ T.send l m)
-
 open Iris.ProofMode in
 /-- **The strict send clause gives `CodecAtW`'s send clause** (a model meeting `SendMarshalsW` meets the
 contract's send clause). -/
@@ -221,25 +166,6 @@ theorem ProtoMsg.sendMarshalsW_send {T : ProtoMsg GF} {W : Type} {wire : T.M →
 def ProtoMsg.CodecOkW (T : ProtoMsg GF) {W : Type} (wire : T.M → W) (enc : W → List w8 → Prop) : Prop :=
   ∃ (I : PbTypeC GF) (O : PbOwned I) (toW : I.data.C → W),
     PbCodecOk I ∧ PbOwnedOk I O ∧ T.CodecAtW wire enc I O toW
-
-/-- **The stream model `T` is protobuf's codec at `I` (`O`) on its wire part** (`ProtoMsg.CodecAtW`'s text,
-but: no `blank` clause, and a decoded message is the receiver's `recv`, which it owns). -/
-def StreamMsg.CodecAtW (T : StreamMsg GF) {W : Type} (wire : T.M → W) (enc : W → List w8 → Prop)
-    (I : PbTypeC GF) (O : PbOwned I) (toW : I.data.C → W) : Prop :=
-  I.data.ty = T.ty ∧
-  (∀ (w : W) (bs : List w8), enc w bs →
-    ∃ c, toW c = w ∧ I.data.marshals (I.data.modelOf c) ∧ I.data.ufValid c ∧ bs = pbEncC I c) ∧
-  (∀ (l : Loc) (m : T.M), T.send l m ⊢ ∃ (h : PbHold) (c : I.data.C),
-    ⌜toW c = wire m ∧ (I.data.marshals (I.data.modelOf c) → enc (wire m) (pbEncC I c)) ∧
-      (T.wireLen m < grpcMsgMax → I.data.size c ≤ T.wireLen m)⌝ ∗
-    pbHeld I O h l c ∗ (pbHeld I O h l c -∗ T.send l m)) ∧
-  (∀ l, T.own l ⊣⊢ O.anyC l) ∧
-  (∀ (l : Loc) (c : I.data.C), I.data.ufValid c →
-    (∀ c₀ : I.data.C, I.data.marshals (I.data.modelOf c₀) → I.data.ufValid c₀ →
-      pbEncC I c₀ = pbEncC I c → c₀ = c) →
-    enc (toW c) (pbEncC I c) →
-    ∀ m : T.M, wire m = toW c → I.data.decC l c ⊢ |={⊤}=> T.recv l m) ∧
-  T.WireOnly wire
 
 /-- **The stream model `T` is protobuf's codec on its wire part `wire`**, at some proved instance. -/
 def StreamMsg.CodecOkW (T : StreamMsg GF) {W : Type} (wire : T.M → W) (enc : W → List w8 → Prop) :
@@ -298,6 +224,99 @@ theorem StreamMsg.codecOkW_of_codecOkE {T : StreamMsg GF} {enc : T.M → List w8
     (h : T.CodecOkE enc) : T.CodecOkW (fun m => m) enc := by
   obtain ⟨I, O, toM, hc, ho, h⟩ := h
   exact ⟨I, O, toM, hc, ho, StreamMsg.codecAtW_of_codecAtE h⟩
+
+/-! ## The ways into the class
+
+A converted model's `grpcReqOk`/`grpcRepOk`/`streamReqOk`/`streamRepOk` is proved by one of these, which name the
+instance. -/
+
+/-- **grpc may use `T` for a request**: protobuf's codec at `I` (`O`), whose marshal refuses a content that does not marshal. -/
+theorem grpcReqOk.of_exact {T : ProtoMsgT GF} (I : PbTypeC GF) (O : PbOwned I) {W : Type} {wire : T.M → W}
+    {enc : W → List w8 → Prop} {toW : I.data.C → W} (hg : T.ty ∈ pbgenTys) (hz : BlankZero T.ty T.blank) (hc : PbCodecOk I) (ho : PbOwnedOk I O)
+    (hx : PbExactOk I O (fun c => I.data.marshals (I.data.modelOf c)))
+    (h : T.toProtoMsg.CodecAtW wire enc I O toW) (he : T.enc = some (fun m => enc (wire m)) := by rfl) : grpcReqOk T :=
+  .inr ⟨W, wire, enc, I, O, toW, he, hg, hz, hc, ho, .inl hx, h⟩
+
+/-- **grpc may use `T` for a request**: protobuf's codec at `I` (`O`), every sender's content marshaling. -/
+theorem grpcReqOk.of_send {T : ProtoMsgT GF} (I : PbTypeC GF) (O : PbOwned I) {W : Type} {wire : T.M → W}
+    {enc : W → List w8 → Prop} {toW : I.data.C → W} (hg : T.ty ∈ pbgenTys) (hz : BlankZero T.ty T.blank) (hc : PbCodecOk I) (ho : PbOwnedOk I O)
+    (hx : PbExactOk I O (fun _ => True)) (hs : T.toProtoMsg.SendMarshalsW wire enc I O toW)
+    (h : T.toProtoMsg.CodecAtW wire enc I O toW) (he : T.enc = some (fun m => enc (wire m)) := by rfl) : grpcReqOk T :=
+  .inr ⟨W, wire, enc, I, O, toW, he, hg, hz, hc, ho, .inr (.inl ⟨hx, hs⟩), h⟩
+
+/-- **grpc may use `T` for a request**: protobuf's codec at `I` (`O`), every sender's content marshaling, the marshal's
+bytes tied to its calls in their order (`PbExactSeqOk`: a type whose sub-messages have sub-messages). -/
+theorem grpcReqOk.of_seq {T : ProtoMsgT GF} (I : PbTypeC GF) (O : PbOwned I) {W : Type} {wire : T.M → W}
+    {enc : W → List w8 → Prop} {toW : I.data.C → W} (hg : T.ty ∈ pbgenTys) (hz : BlankZero T.ty T.blank) (hc : PbCodecOk I) (ho : PbOwnedOk I O)
+    (hx : PbExactSeqOk I O (fun _ => True)) (hs : T.toProtoMsg.SendMarshalsW wire enc I O toW)
+    (h : T.toProtoMsg.CodecAtW wire enc I O toW) (he : T.enc = some (fun m => enc (wire m)) := by rfl) : grpcReqOk T :=
+  .inr ⟨W, wire, enc, I, O, toW, he, hg, hz, hc, ho, .inr (.inr ⟨hx, hs⟩), h⟩
+
+/-- **grpc may use `T` for a reply**: protobuf's codec at `I` (`O`), whose marshal refuses a content that does not marshal. -/
+theorem grpcRepOk.of_exact {T : ProtoMsgT GF} (I : PbTypeC GF) (O : PbOwned I) {W : Type} {wire : T.M → W}
+    {enc : W → List w8 → Prop} {toW : I.data.C → W} (hg : T.ty ∈ pbgenTys) (hz : BlankZero T.ty T.blank) (hc : PbCodecOk I) (ho : PbOwnedOk I O)
+    (hx : PbExactOk I O (fun c => I.data.marshals (I.data.modelOf c)))
+    (h : T.toProtoMsg.CodecAtW wire enc I O toW) (he : T.enc = some (fun m => enc (wire m)) := by rfl) : grpcRepOk T :=
+  .inr ⟨W, wire, enc, I, O, toW, he, hg, hz, hc, ho, .inl hx, h⟩
+
+/-- **grpc may use `T` for a reply**: protobuf's codec at `I` (`O`), every sender's content marshaling. -/
+theorem grpcRepOk.of_send {T : ProtoMsgT GF} (I : PbTypeC GF) (O : PbOwned I) {W : Type} {wire : T.M → W}
+    {enc : W → List w8 → Prop} {toW : I.data.C → W} (hg : T.ty ∈ pbgenTys) (hz : BlankZero T.ty T.blank) (hc : PbCodecOk I) (ho : PbOwnedOk I O)
+    (hx : PbExactOk I O (fun _ => True)) (hs : T.toProtoMsg.SendMarshalsW wire enc I O toW)
+    (h : T.toProtoMsg.CodecAtW wire enc I O toW) (he : T.enc = some (fun m => enc (wire m)) := by rfl) : grpcRepOk T :=
+  .inr ⟨W, wire, enc, I, O, toW, he, hg, hz, hc, ho, .inr (.inl ⟨hx, hs⟩), h⟩
+
+/-- **grpc may use `T` for a reply**: protobuf's codec at `I` (`O`), every sender's content marshaling, the marshal's
+bytes tied to its calls in their order (`PbExactSeqOk`: a type whose sub-messages have sub-messages). -/
+theorem grpcRepOk.of_seq {T : ProtoMsgT GF} (I : PbTypeC GF) (O : PbOwned I) {W : Type} {wire : T.M → W}
+    {enc : W → List w8 → Prop} {toW : I.data.C → W} (hg : T.ty ∈ pbgenTys) (hz : BlankZero T.ty T.blank) (hc : PbCodecOk I) (ho : PbOwnedOk I O)
+    (hx : PbExactSeqOk I O (fun _ => True)) (hs : T.toProtoMsg.SendMarshalsW wire enc I O toW)
+    (h : T.toProtoMsg.CodecAtW wire enc I O toW) (he : T.enc = some (fun m => enc (wire m)) := by rfl) : grpcRepOk T :=
+  .inr ⟨W, wire, enc, I, O, toW, he, hg, hz, hc, ho, .inr (.inr ⟨hx, hs⟩), h⟩
+
+/-- **grpc may use `T` for a stream request**: protobuf's codec at `I` (`O`), whose marshal refuses a content that does not marshal. -/
+theorem streamReqOk.of_exact {T : StreamMsgT GF} (I : PbTypeC GF) (O : PbOwned I) {W : Type} {wire : T.M → W}
+    {enc : W → List w8 → Prop} {toW : I.data.C → W} (hg : T.ty ∈ pbgenTys) (hz : OwnAny T.ty T.own) (hc : PbCodecOk I) (ho : PbOwnedOk I O)
+    (hx : PbExactOk I O (fun c => I.data.marshals (I.data.modelOf c)))
+    (h : T.toStreamMsg.CodecAtW wire enc I O toW) (he : T.enc = some (fun m => enc (wire m)) := by rfl) : streamReqOk T :=
+  .inr ⟨W, wire, enc, I, O, toW, he, hg, hz, hc, ho, .inl hx, h⟩
+
+/-- **grpc may use `T` for a stream request**: protobuf's codec at `I` (`O`), every sender's content marshaling. -/
+theorem streamReqOk.of_send {T : StreamMsgT GF} (I : PbTypeC GF) (O : PbOwned I) {W : Type} {wire : T.M → W}
+    {enc : W → List w8 → Prop} {toW : I.data.C → W} (hg : T.ty ∈ pbgenTys) (hz : OwnAny T.ty T.own) (hc : PbCodecOk I) (ho : PbOwnedOk I O)
+    (hx : PbExactOk I O (fun _ => True)) (hs : T.toStreamMsg.SendMarshalsW wire enc I O toW)
+    (h : T.toStreamMsg.CodecAtW wire enc I O toW) (he : T.enc = some (fun m => enc (wire m)) := by rfl) : streamReqOk T :=
+  .inr ⟨W, wire, enc, I, O, toW, he, hg, hz, hc, ho, .inr (.inl ⟨hx, hs⟩), h⟩
+
+/-- **grpc may use `T` for a stream request**: protobuf's codec at `I` (`O`), every sender's content marshaling, the marshal's
+bytes tied to its calls in their order (`PbExactSeqOk`: a type whose sub-messages have sub-messages). -/
+theorem streamReqOk.of_seq {T : StreamMsgT GF} (I : PbTypeC GF) (O : PbOwned I) {W : Type} {wire : T.M → W}
+    {enc : W → List w8 → Prop} {toW : I.data.C → W} (hg : T.ty ∈ pbgenTys) (hz : OwnAny T.ty T.own) (hc : PbCodecOk I) (ho : PbOwnedOk I O)
+    (hx : PbExactSeqOk I O (fun _ => True)) (hs : T.toStreamMsg.SendMarshalsW wire enc I O toW)
+    (h : T.toStreamMsg.CodecAtW wire enc I O toW) (he : T.enc = some (fun m => enc (wire m)) := by rfl) : streamReqOk T :=
+  .inr ⟨W, wire, enc, I, O, toW, he, hg, hz, hc, ho, .inr (.inr ⟨hx, hs⟩), h⟩
+
+/-- **grpc may use `T` for a stream reply**: protobuf's codec at `I` (`O`), whose marshal refuses a content that does not marshal. -/
+theorem streamRepOk.of_exact {T : StreamMsgT GF} (I : PbTypeC GF) (O : PbOwned I) {W : Type} {wire : T.M → W}
+    {enc : W → List w8 → Prop} {toW : I.data.C → W} (hg : T.ty ∈ pbgenTys) (hz : OwnAny T.ty T.own) (hc : PbCodecOk I) (ho : PbOwnedOk I O)
+    (hx : PbExactOk I O (fun c => I.data.marshals (I.data.modelOf c)))
+    (h : T.toStreamMsg.CodecAtW wire enc I O toW) (he : T.enc = some (fun m => enc (wire m)) := by rfl) : streamRepOk T :=
+  .inr ⟨W, wire, enc, I, O, toW, he, hg, hz, hc, ho, .inl hx, h⟩
+
+/-- **grpc may use `T` for a stream reply**: protobuf's codec at `I` (`O`), every sender's content marshaling. -/
+theorem streamRepOk.of_send {T : StreamMsgT GF} (I : PbTypeC GF) (O : PbOwned I) {W : Type} {wire : T.M → W}
+    {enc : W → List w8 → Prop} {toW : I.data.C → W} (hg : T.ty ∈ pbgenTys) (hz : OwnAny T.ty T.own) (hc : PbCodecOk I) (ho : PbOwnedOk I O)
+    (hx : PbExactOk I O (fun _ => True)) (hs : T.toStreamMsg.SendMarshalsW wire enc I O toW)
+    (h : T.toStreamMsg.CodecAtW wire enc I O toW) (he : T.enc = some (fun m => enc (wire m)) := by rfl) : streamRepOk T :=
+  .inr ⟨W, wire, enc, I, O, toW, he, hg, hz, hc, ho, .inr (.inl ⟨hx, hs⟩), h⟩
+
+/-- **grpc may use `T` for a stream reply**: protobuf's codec at `I` (`O`), every sender's content marshaling, the marshal's
+bytes tied to its calls in their order (`PbExactSeqOk`: a type whose sub-messages have sub-messages). -/
+theorem streamRepOk.of_seq {T : StreamMsgT GF} (I : PbTypeC GF) (O : PbOwned I) {W : Type} {wire : T.M → W}
+    {enc : W → List w8 → Prop} {toW : I.data.C → W} (hg : T.ty ∈ pbgenTys) (hz : OwnAny T.ty T.own) (hc : PbCodecOk I) (ho : PbOwnedOk I O)
+    (hx : PbExactSeqOk I O (fun _ => True)) (hs : T.toStreamMsg.SendMarshalsW wire enc I O toW)
+    (h : T.toStreamMsg.CodecAtW wire enc I O toW) (he : T.enc = some (fun m => enc (wire m)) := by rfl) : streamRepOk T :=
+  .inr ⟨W, wire, enc, I, O, toW, he, hg, hz, hc, ho, .inr (.inr ⟨hx, hs⟩), h⟩
 
 end defs
 

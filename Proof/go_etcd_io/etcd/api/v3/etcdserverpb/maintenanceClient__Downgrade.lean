@@ -1,5 +1,5 @@
 /- The generated Maintenance.Downgrade stub prefixes StaticMethod and invokes
-its registered gRPC method on the supplied connection. -/
+its gRPC method on the supplied connection. -/
 module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.MaintMsgSat
@@ -7,6 +7,7 @@ public import Spec.go_etcd_io.etcd.api.v3.etcdserverpb.maintenanceClient__Downgr
 public import Spec.google_golang_org.grpc.StaticMethod
 public import Spec.google_golang_org.grpc.ClientConn__Invoke
 public import Proof.go_etcd_io.etcd.client.v3.EtcdInvoke
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.MaintDowngradeCodec
 
 @[expose] public section
 
@@ -29,8 +30,8 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
 theorem maintenanceClient.Downgrade.wp_proof
-    (hreq : grpcReqModelOf GF etcdserverpb.DowngradeRequest.ty = some (pbDowngradeRequestT (GF := GF)))
-    (hrep : grpcRepModelOf GF etcdserverpb.DowngradeResponse.ty = some (pbDowngradeResponseT (GF := GF)))
+    (hreq : grpcReqOk (pbDowngradeRequestT (GF := GF)))
+    (hrep : grpcRepOk (pbDowngradeResponseT (GF := GF)))
     (wp_StaticMethod : grpc.StaticMethod.spec (GF := GF) (hG := hG))
     (wp_Invoke : grpc.ClientConn.Invoke.spec (GF := GF) (hG := hG)) :
     maintenanceClient.Downgrade.spec (GF := GF) (hG := hG) := by
@@ -51,10 +52,7 @@ theorem maintenanceClient.Downgrade.wp_proof
   ihave #Hok2 := callOptsOk_app [sm] vs $$ [Hs1 Hok]
   · iframe #
   ihave Hsend : (pbDowngradeRequest (GF := GF)).send inp ⟨req.Action', req.Version', []⟩ $$ [Hin]
-  · simp only [pbDowngradeRequest]
-    iexists req
-    iframe Hin
-    ipureintro; simp [Hsz.1]
+  · iapply (pbDowngradeRequest_send_intro inp req Hsz.1 Hsz.2) $$ Hin
   ihave Hblank : (pbDowngradeResponse (GF := GF)).blank «$r0_ptr» $$ [«$r0»]
   · iExactEq «$r0»; rfl
   have hI := etcdConn_InvokeMd wp_Invoke conn addr go!"/etcdserverpb.Maintenance/Downgrade"
@@ -69,8 +67,8 @@ theorem maintenanceClient.Downgrade.wp_proof
     iframe
     ipureintro; exact Hsz.2
   iintro %err ⟨Hlt, Hin', Hres⟩
-  simp only [pbDowngradeRequest] at *
-  icases Hin' with ⟨%req', Hin', -⟩
+  ihave ⟨%req', Hin'⟩ := (pbDowngradeRequest_send_own inp _) $$ Hin'
+  try simp only [pbDowngradeRequest] at *
   icases Hres with (⟨%Herr, %m', Hm, -, Hq⟩ | ⟨%Herr, #Hse, -⟩)
   · subst Herr
     wp_auto

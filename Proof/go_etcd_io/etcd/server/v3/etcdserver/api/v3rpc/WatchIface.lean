@@ -1,24 +1,15 @@
 /-
 **The interface of the watch service's grpc message models** (#81 switch step S-B for Watch, step A, helper
 s9a of grpc lead 9, 2026-12-05; design `grpc/s9w/WATCH-SB.md` §2.2-§2.3; as the client's `KVIface.lean`):
-what the server's loops (`serverWatchStream.{recv,send}Loop`) and the client's (`watchRequest.toPB`,
-`progressRequest.toPB`, `watchGRPCStream.{run,serveWatchClient}`) use of `pbWatchRequest` and
-`pbWatchResponse` (`InvWatchStream.lean`), stated over the views the model module owns (`watchReqLit`,
+the laws of the old request text `pbWatchRequest` (`InvWatchStream.lean`), stated over the views the model module owns (`watchReqLit`,
 `watchReqRecv`, `watchRespFz`, `watchRespRd`, `watchEvRd`, `watchKvRd`):
 
-- the reply's producer laws (W1 `pbWatchResponse_send_intro`, W1c `pbWatchResponse_send_ctrl`): a literal,
-  owned, its header frozen (`EtcdPb.hdrRoC`), its events mvcc's (`mvcc.evIs`), is the model's message; the
-  literal is consumed, so no proof keeps its runtime cells (`state`, `sizeCache`, `unknownFields`) across
-  `Send` (WATCH-SB §6, S1);
-- W2 (persistence), W3 `pbWatchResponse_send_fz` (self-read), W4 `pbWatchResponse_send_wire` (the ghost `src`
-  is not on the wire), W5 `pbWatchResponse_recv_view` (reader: the fields and events read-only, the header owned);
 - the request's producer laws (R1 `pbWatchRequest_send_intro`, R1p `pbWatchRequest_send_progress`), its
   reader law (R2 `pbWatchRequest_recv_view`, to the server's view `watchReqRecv`) and the bounds of the
   requests that need no premise.
 
-Proved here for the old texts (each unfolds the model it is about: the one place that does). Proved again for
-the restated `pbWatch*U` in `WatchIfaceU.lean` (step D, and W1 since mvcc's events are protobuf's, D-W; #37's
-E1-E8); at the switch those proofs replace these and no consumer changes.
+The replies' laws, and the requests' over protobuf's instances, are `WatchIfaceU.lean`'s, about the models in use
+(`pbWatchRequestU`, `pbWatchResponseU`).
 -/
 module
 
@@ -100,99 +91,6 @@ theorem watchMsg_pbMsg (T : Type) [PbGoType T] [PbLevelCells GF T] (r : Loc)
   · iapply ownSlice_nil
   iapply pbMsg_alloc T r st sc slice.nil [] ⊤ (ufWire_nil _)
   iframe H1 H2 H3 Hu
-
-/-! ### The responses -/
-
-/-- **(W1) Producer**: a reply literal, owned, its header frozen, its events mvcc's, is the model's
-message (the literal consumed). -/
-theorem pbWatchResponse_send_intro (l : Loc) (v : etcdserverpb.WatchResponse) (hc : EtcdPb.HdrC)
-    (ps : List Loc) (ds : DFrac) (m : WatchRespM)
-    (hu : v.unknownFields' = slice.nil) (hh : watchHdrToM hc = m.hdr) (hhu : hc.uf = [])
-    (h1 : v.WatchId' = m.watchId) (h2 : v.Created' = m.created) (h3 : v.Canceled' = m.canceled)
-    (h4 : v.CompactRevision' = m.compactRev) (h5 : v.CancelReason' = m.cancelReason)
-    (h6 : v.Fragment' = m.fragment) (hlen : ps.length = m.evs.length) :
-    l ↦ v ∗ EtcdPb.hdrRoC v.Header' hc ∗ v.Events' ↦*{ds} ps ∗
-      ([∗list] x ∈ ps.zip m.evs, mvcc.evIs x.1 x.2) ⊢
-      |={⊤}=> (pbWatchResponse (GF := GF)).send l m := by
-  iintro ⟨Hl, #Hh, Hs, #Hevs⟩
-  ihave %Hln := typedPointsto_not_null _ _ _ $$ Hl
-  ipersist Hs
-  iStructNamed Hl
-  ipersist Header; ipersist WatchId; ipersist Created; ipersist Canceled; ipersist CompactRevision
-  ipersist CancelReason; ipersist Fragment; ipersist Events
-  imod watchMsg_pbMsg etcdserverpb.WatchResponse l _ _ _ hu $$ [state sizeCache unknownFields] with #Hpb
-  · iframe
-  imodintro
-  unfold watchRespMsg
-  isplitr
-  · ipureintro; exact Hln
-  iexists v.Header', v.Events', ps, hc
-  rw [← h1, ← h2, ← h3, ← h4, ← h5, ← h6]
-  iframe #
-  ipureintro; exact ⟨⟨hhu, hh⟩, hlen⟩
-
-/-- **(W1c) A control reply** (no events): W1 with `Events = nil`. -/
-theorem pbWatchResponse_send_ctrl (l : Loc) (v : etcdserverpb.WatchResponse) (hc : EtcdPb.HdrC)
-    (m : WatchRespM) (hu : v.unknownFields' = slice.nil) (he : v.Events' = slice.nil) (hev : m.evs = [])
-    (hh : watchHdrToM hc = m.hdr) (hhu : hc.uf = [])
-    (h1 : v.WatchId' = m.watchId) (h2 : v.Created' = m.created) (h3 : v.Canceled' = m.canceled)
-    (h4 : v.CompactRevision' = m.compactRev) (h5 : v.CancelReason' = m.cancelReason)
-    (h6 : v.Fragment' = m.fragment) :
-    l ↦ v ∗ EtcdPb.hdrRoC v.Header' hc ⊢ |={⊤}=> (pbWatchResponse (GF := GF)).send l m := by
-  iintro ⟨Hl, #Hh⟩
-  iapply (pbWatchResponse_send_intro l v hc [] DFrac.discard m hu hh hhu h1 h2 h3 h4 h5 h6
-    (by rw [hev]; rfl))
-  iframe Hl Hh
-  rw [he, hev]
-  isplitl
-  · iapply ownSlice_nil
-  simp only [List.zip_nil_left]
-  iapply BigSepL.bigSepL_nil.2
-  iempintro
-
-/-- **(W2)** A sent reply is persistent. -/
-instance pbWatchResponse_send_persistent (l : Loc) (m : WatchRespM) :
-    Persistent ((pbWatchResponse (GF := GF)).send l m) :=
-  watchRespMsg_persistent l m
-
-/-- **(W3) Self-read**: what the send loop reads back of a reply it holds. -/
-theorem pbWatchResponse_send_fz (l : Loc) (m : WatchRespM) :
-    (pbWatchResponse (GF := GF)).send l m ⊢ watchRespFz l m := by
-  simp only [pbWatchResponse]
-  unfold watchRespMsg watchRespFz
-  iintro ⟨%Hn, %h, %sl, %ps, %hc, #H0, -, -, -, #H1, #H2, #H3, #H4, #H5, #H6, #H7, #H8, %Hlen, -⟩
-  isplitr
-  · ipureintro; exact Hn
-  iexists h, sl, ps
-  iframe #
-  ipureintro; exact Hlen
-
-/-- **(W4) Wire congruence**: a sent reply is the message at any model with the same wire part (the ghost
-`src` is not on the wire). -/
-theorem pbWatchResponse_send_wire (l : Loc) (m m' : WatchRespM) (h : watchRespWire m = watchRespWire m') :
-    (pbWatchResponse (GF := GF)).send l m ⊢ (pbWatchResponse (GF := GF)).send l m' := by
-  have hw : ∀ m0 : WatchRespM, watchRespMsg (GF := GF) l m0 = watchRespMsg l (watchRespWire m0) :=
-    fun _ => rfl
-  simp only [pbWatchResponse]
-  rw [hw m, h, ← hw m']
-
-/-- **(W5) Reader**: a received reply, its fields and events read-only, its header owned. -/
-theorem pbWatchResponse_recv_view (p : Loc) (m : WatchRespM) :
-    (pbWatchResponse (GF := GF)).recv p m ⊢ |={⊤}=> watchRespRd p m := by
-  simp only [pbWatchResponse]
-  unfold watchRespRecv watchRespRd
-  iintro ⟨%Hn, %h, %sl, %ps, H0, Hho, H1, H2, H3, H4, H5, H6, H7, #Hps, -, %Hlen, #Hevs⟩
-  ipersist H0; ipersist H1; ipersist H2; ipersist H3; ipersist H4; ipersist H5; ipersist H6
-  ipersist H7
-  imodintro
-  isplitr
-  · ipureintro; exact Hn
-  iexists h, sl, ps
-  iframe Hho
-  iframe #
-  isplitr
-  · ipureintro; exact Hlen
-  iapply (BigSepL.bigSepL_mono (fun _ => evIs_watchEvRd_old _ _)) $$ Hevs
 
 /-! ### The requests -/
 

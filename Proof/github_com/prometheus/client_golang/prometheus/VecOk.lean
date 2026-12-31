@@ -94,7 +94,7 @@ variable [sem : go.Semantics]
 /-- `counterVecOk` from the vector's label names and `WithLabelValues`' spec. -/
 theorem prometheus.counterVecOk_of
     (hs : prometheus.CounterVec.WithLabelValues.spec (GF := GF) (hG := hG))
-    {cv : Loc} {ls : List GoString} (h : prometheus.vecLabels cv ls) :
+    {cv : Loc} {ls : List GoString} (h : prometheus.vecLabels .counter cv ls) :
     prometheus.counterVecOk (GF := GF) cv ls := by
   intro lvs vs dq
   iintro %Φ ⟨Hpkg, %Hv, Hs⟩ HΦ
@@ -106,7 +106,7 @@ theorem prometheus.counterVecOk_of
 theorem prometheus.gaugeVecOk_of
     (hs : prometheus.GaugeVec.WithLabelValues.spec (GF := GF) (hG := hG))
     (hw : prometheus.GaugeVec.With.spec (GF := GF) (hG := hG))
-    {gv : Loc} {ls : List GoString} (h : prometheus.vecLabels gv ls) :
+    {gv : Loc} {ls : List GoString} (h : prometheus.vecLabels .gauge gv ls) :
     prometheus.gaugeVecOk (GF := GF) gv ls := by
   constructor
   · intro lvs vs dq
@@ -123,7 +123,7 @@ theorem prometheus.gaugeVecOk_of
 /-- `histVecOk` from the vector's label names and `WithLabelValues`' spec. -/
 theorem prometheus.histVecOk_of
     (hs : prometheus.HistogramVec.WithLabelValues.spec (GF := GF) (hG := hG))
-    {hv : Loc} {ls : List GoString} (h : prometheus.vecLabels hv ls) :
+    {hv : Loc} {ls : List GoString} (h : prometheus.vecLabels .histogram hv ls) :
     prometheus.histVecOk (GF := GF) hv ls := by
   intro lvs vs dq
   iintro %Φ ⟨Hpkg, %Hv, Hs⟩ HΦ

@@ -97,12 +97,25 @@ theorem pbWatchRespC_marshalFailOk_linked : PbMarshalFailOk (pbWatchRespC (GF :=
   pbWatchRespC_marshalFailOk WatchResponse.wp_PbModelSize WatchResponse.wp_PbModelAppendFail
     WatchResponse.PbModelIsInit.wp_proof
 
+open models_lab.pbcodec in
+theorem WatchResponse.wp_PbModelAppendExact : WatchResponse.PbModelAppend.specExact (GF := GF) (hG := hG) :=
+  WatchResponse.PbModelAppend.wp_proofExact AppendTag.wp AppendVarint.wp AppendString.wp ValidString.wp EncodeBool.wp
+    ResponseHeader.wp_PbModelSize ResponseHeader.wp_PbModelAppend Event.wp_PbModelSize Event.wp_PbModelAppendExact
+
+/-- **`etcdserverpb.WatchResponse`'s generated marshal writes the content's encoding at every size**
+(`PbExactSeqOk`), over the linked proofs. -/
+theorem pbWatchRespC_exactSeqOk_linked :
+    PbExactSeqOk (pbWatchRespC (GF := GF)) pbWatchRespO (fun _ => True) :=
+  pbWatchRespC_exactSeqOk WatchResponse.wp_PbModelSize WatchResponse.wp_PbModelSizeOwned
+    WatchResponse.wp_PbModelAppendExact
+
 end linked
 
 -- the axioms of the checks: Lean's only
 #print axioms pbWatchRespC_codecOk_linked
 #print axioms pbWatchRespC_ownedOk_linked
 #print axioms pbWatchRespC_marshalFailOk_linked
+#print axioms pbWatchRespC_exactSeqOk_linked
 
 end EtcdGrove
 end Perennial

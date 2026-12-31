@@ -9,6 +9,7 @@ module
 
 public import Proof.google_golang_org.protobuf.proto.PbCodecOk
 public import Proof.google_golang_org.protobuf.proto.PbOwned
+public import Proof.google_golang_org.protobuf.proto.PbExactSeqOk
 public import Spec.go_etcd_io.etcd.api.v3.etcdserverpb.RangeStreamResponse__PbModelSize
 public import Spec.go_etcd_io.etcd.api.v3.etcdserverpb.RangeStreamResponse__PbModelAppend
 public import Spec.go_etcd_io.etcd.api.v3.etcdserverpb.RangeStreamResponse__PbModelIsInit
@@ -117,7 +118,7 @@ theorem pbRangeStreamRespC_codecOk
     · ipureintro; exact Hn
     · iintro %h
       iapply Hfr
-      ipureintro; first | exact ⟨rfl, h⟩ | exact h
+      ipureintro; first | rfl | exact fun _ => trivial | trivial
   -- PbModelIsInit()
   · intro l (c : RangeStreamRespC)
     wp_start_folded as #Hro
@@ -256,7 +257,7 @@ theorem pbRangeStreamRespC_ownedOk
     unfold rangeStreamRespOwnFresh
     iexists ph
     iframe Hown
-    iapply Hsf; ipureintro; exact hsz
+    iexact Hsf
   -- PbModelSize(true) on a fresh owned message
   · intro l (c : RangeStreamRespC) hsz
     wp_start_folded as Hown
@@ -265,7 +266,7 @@ theorem pbRangeStreamRespC_ownedOk
     iunfold rangeStreamRespOwnFresh at Hown
     icases Hown with ⟨%ph, Hown, #Hsf⟩
     wp_apply (wp_SizeOwned l c _ ph true) $$ [$Hat $Hown] as %n ⟨%sc', Hown, %Hn, -⟩
-    · simp only [↓reduceIte]; iframe Hsf; try (ipureintro; rfl)
+    · simp only [↓reduceIte]; iframe Hsf; try (ipureintro; intro _; first | rfl | trivial)
     obtain ⟨Hn', Hsc⟩ := Hn hsz
     subst Hsc
     iapply HΦ
@@ -376,6 +377,139 @@ theorem pbRangeStreamRespC_ownedOk
     wp_apply (wp_Reset l) $$ [$Hany]
     iapply HΦ
     try iframe
+
+/-- An owned `*RangeStreamResponse` as its uncached `PbModelSize` leaves it, at every size: the cache `cacheStore` of the size
+when it fits an `int`, its sub-messages' witnesses guarded (`rangeStreamRespSubFresh`). -/
+def rangeStreamRespOwnSized (l : Loc) (c : RangeStreamRespC) : IProp GF :=
+  iprop(∃ (sc : w32) (ph : Loc), rangeStreamRespOwnP l c sc ph ∗
+    ⌜rangeStreamRespSize c < 2 ^ 63 → sc = cacheStore (rangeStreamRespSize c)⌝ ∗ rangeStreamRespSubFresh ph c)
+
+/-- A held `*RangeStreamResponse` as `PbModelSize(false)` leaves it (`PbExactSeqOk`'s state). -/
+def rangeStreamRespSized : PbHold → Loc → RangeStreamRespC → IProp GF
+  | .own, l, c => rangeStreamRespOwnSized l c
+  | .frozen, l, c => iprop(rangeStreamRespRoC l c ∗ rangeStreamRespFresh l c)
+
+set_option synthInstance.maxSize 512 in
+set_option synthInstance.maxHeartbeats 200000 in
+set_option maxHeartbeats 2000000 in
+/-- **`etcdserverpb.RangeStreamResponse`'s generated marshal writes the content's encoding at every size**
+(`PbExactSeqOk`). -/
+theorem pbRangeStreamRespC_exactSeqOk
+    (wp_Size : RangeStreamResponse.PbModelSize.spec (GF := GF) (hG := hG))
+    (wp_SizeOwned : RangeStreamResponse.PbModelSize.specOwned (GF := GF) (hG := hG))
+    (wp_Append : RangeStreamResponse.PbModelAppend.specExact (GF := GF) (hG := hG)) :
+    PbExactSeqOk (pbRangeStreamRespC (GF := GF)) pbRangeStreamRespO (fun _ => True) := by
+  refine ⟨rangeStreamRespSized, ?_, ?_, ?_, ?_⟩ <;> rintro (_ | _) l (c : RangeStreamRespC) <;>
+    simp only [pbHeld, rangeStreamRespSized, pbRangeStreamRespC_ty, pbRangeStreamRespC_roC, pbRangeStreamRespO_ownC,
+      pbEncC_pbRangeStreamRespC]
+  -- it is the message
+  · unfold rangeStreamRespOwnSized rangeStreamRespOwnC
+    iintro ⟨%sc, %ph, H, -⟩
+    iexists sc, ph; iexact H
+  · iintro ⟨H, -⟩; iexact H
+  -- PbModelSize(false), owned
+  · wp_start_folded as Hown
+    ihave #Hat : isPkgInit (PROP := IProp GF) pkg_id.sync.atomic $$ []
+    · iPkgInit
+    iunfold rangeStreamRespOwnC at Hown
+    icases Hown with ⟨%sc, %ph, Hown⟩
+    wp_apply (wp_SizeOwned l c sc ph false) $$ [$Hat $Hown] as %n ⟨%sc', Hown, %Hn, Hsf⟩
+    · simp only [Bool.false_eq_true, ↓reduceIte]; itrivial
+    iapply HΦ
+    unfold rangeStreamRespOwnSized
+    iexists sc', ph
+    iframe Hown Hsf
+    ipureintro; exact fun h => (Hn h).2
+  -- PbModelSize(false), frozen
+  · wp_start_folded as #Hro
+    ihave #Hat : isPkgInit (PROP := IProp GF) pkg_id.sync.atomic $$ []
+    · iPkgInit
+    wp_apply (wp_Size l c false false (fun h => by cases h)) $$ [$Hat $Hro] as %n ⟨-, Hfr⟩
+    · simp only [Bool.false_eq_true, ↓reduceIte]; itrivial
+    iapply HΦ
+    iframe Hro
+    iapply Hfr
+    ipureintro; first | rfl | trivial
+  -- PbModelSize(true), owned
+  · wp_start_folded as Hown
+    ihave #Hat : isPkgInit (PROP := IProp GF) pkg_id.sync.atomic $$ []
+    · iPkgInit
+    iunfold rangeStreamRespOwnSized at Hown
+    icases Hown with ⟨%sc, %ph, Hown, %Hsc, #Hsf⟩
+    wp_apply (wp_SizeOwned l c sc ph true) $$ [$Hat $Hown] as %n ⟨%sc', Hown, %Hn, -⟩
+    · simp only [↓reduceIte]; iframe Hsf; try (ipureintro; exact Hsc)
+    iapply HΦ
+    unfold rangeStreamRespOwnSized
+    iexists sc', ph
+    iframe Hown Hsf
+    ipureintro; exact fun h => (Hn h).2
+  -- PbModelSize(true), frozen
+  · wp_start_folded as ⟨#Hro, #Hfr⟩
+    ihave #Hat : isPkgInit (PROP := IProp GF) pkg_id.sync.atomic $$ []
+    · iPkgInit
+    ihave Hfr' : (if true = true then rangeStreamRespFresh (GF := GF) l c else True) $$ []
+    · simp only [↓reduceIte]; iexact Hfr
+    wp_apply (wp_Size l c true true (fun _ => rfl)) $$ [$Hat $Hro $Hfr'] as %n -
+    iapply HΦ
+    iframe Hro Hfr
+  -- PbModelAppend(b, true), owned
+  · intro b bs
+    wp_start_folded as ⟨Hown, Hb, Hcap⟩
+    ihave #Hat : isPkgInit (PROP := IProp GF) pkg_id.sync.atomic $$ []
+    · iPkgInit
+    iunfold rangeStreamRespOwnSized at Hown
+    icases Hown with ⟨%sc, %ph, Hown, -, #Hsf⟩
+    iunfold rangeStreamRespOwnP at Hown
+    icases Hown with ⟨%sv, Hl, %Hv, #Hh, ⟨%du, HUs⟩⟩
+    icases typedPointsto_not_null_dup _ _ _ $$ Hl with ⟨Hl, %Hl0⟩
+    obtain ⟨hph, hsc, Huf⟩ := Hv
+    rcases sv with ⟨st, PH, us, S⟩
+    simp only at hph hsc
+    subst PH S
+    iStructNamed Hl
+    wp_apply (wp_Append l (DFrac.own 1) du ph us c b bs true Hl0)
+      $$ [$Hat $RangeResponse $Hh $unknownFields $HUs $Hb $Hcap]
+      as %b' %err ⟨RangeResponse, HU, HUs, Hr⟩
+    · simp only [↓reduceIte]; iexact Hsf
+    iapply HΦ
+    isplitr [Hr]
+    · unfold rangeStreamRespOwnC rangeStreamRespOwnP
+      iexists sc, ph
+      iexists (etcdserverpb.RangeStreamResponse.mk st ph us sc)
+      isplitl [state RangeResponse HU sizeCache]
+      · iapply typedPointsto_combine _ _ _ Hl0
+        simp only [TypedPointsto.typedPointstoDef]
+        iframe
+      isplitr
+      · ipureintro; exact ⟨rfl, rfl, Huf⟩
+      iframe Hh
+      iexists du; iexact HUs
+    iintro %He
+    ihave ⟨Hb, Hcap⟩ := Hr $$ %He
+    iframe
+    try (ipureintro; trivial)
+  -- PbModelAppend(b, true), frozen
+  · intro b bs
+    wp_start_folded as ⟨⟨#Hro, #Hfr⟩, Hb, Hcap⟩
+    ihave #Hat : isPkgInit (PROP := IProp GF) pkg_id.sync.atomic $$ []
+    · iPkgInit
+    ihave #Hro' := Hro
+    iunfold rangeStreamRespRoC at Hro
+    icases Hro with ⟨%Hl, #Hsubs, #Hpb, -⟩
+    iunfold rangeStreamRespSubs at Hsubs
+    icases Hsubs with ⟨%ph, #HH, #Hh⟩
+    ihave #Hsf := rangeStreamRespFresh_sub l c ph $$ HH Hfr
+    iunfold pbMsg at Hpb
+    icases Hpb with ⟨-, ⟨%us, #HU, #HUs⟩, -⟩
+    wp_apply (wp_Append l DFrac.discard DFrac.discard ph us c b bs true Hl)
+      $$ [$Hat $HH $Hh $HU $HUs $Hb $Hcap] as %b' %err ⟨-, -, -, Hr⟩
+    · simp only [↓reduceIte]; iexact Hsf
+    iapply HΦ
+    iframe Hro'
+    iintro %He
+    ihave ⟨Hb, Hcap⟩ := Hr $$ %He
+    iframe
+    try (ipureintro; trivial)
 
 end proof
 

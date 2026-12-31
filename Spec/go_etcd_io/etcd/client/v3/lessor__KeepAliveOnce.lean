@@ -32,14 +32,14 @@ abbrev lessor.KeepAliveOnce.spec : Prop :=
     (Spec : GoString → GrpcMd → StreamSpec (GF := GF) pbLeaseKeepAliveResponse) (Φr : KaReqM → w64 × w64 → IProp GF)
     (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (id : w64),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗ (lessorRemoteAtC l conn addr ∗
-      isGrpcStreamsMd (Req := pbLeaseKeepAliveRequest) (Rep := pbLeaseKeepAliveResponse) addr
+      isGrpcStreamsMd (Req := pbLeaseKeepAliveRequestU) (Rep := pbLeaseKeepAliveResponse) addr
         go!"/etcdserverpb.Lease/LeaseKeepAlive" (fun _ => Up) Spec ∗
       -- the request it sends, `{ID: id}` at ghost bounds 0, has the
       -- client's content at the stream's first position
       □ Up 0 ⟨id, 0, 0⟩ ∗
       -- what the caller makes of a first response's content: it names the request (`upAt`)
       □ (∀ a md γs Dn, Spec a md γs Dn -∗ □ ∀ r, Dn 0 r -∗
-        ∃ q, upAt (Req := pbLeaseKeepAliveRequest) γs 0 q ∗ Φr q r) ∗
+        ∃ q, upAt (Req := pbLeaseKeepAliveRequestU) γs 0 q ∗ Φr q r) ∗
       -- (Session 57) `keepAliveOnce`'s `context.WithCancel(ctx)` needs it: its specs take `isContext`
       ctxOk ctx cd ∗ ctxErrClient ctx cd ∗ _root_.Perennial.context.isContext ctx cd ∗
       -- (Session 58) a `Recv` ending at `io.EOF` returns `ContextError(ctx, io.EOF)`, which takes its status fact

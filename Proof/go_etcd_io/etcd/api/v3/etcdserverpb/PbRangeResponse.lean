@@ -14,7 +14,7 @@ freeze the elements they build before handing the message out.
   holding the element pointers `ps` at some fraction (frozen elements), its unknown fields at some fraction.
 - **Decoding** (`rangeRespDecSt`): the struct, the `Header` and every element owned whole (`hdrDecSt`,
   `kvDecSt`), the slice owned with its capacity (the decoder appends to it).
-- **Decoded** (`rangeRespDecC`, the `decC`; 2026-12-04): owned as `rangeRespOwnP`, but the `Kvs` slice at the full
+- **Decoded** (`rangeRespDecW`, the `decC`, owned whole; `rangeRespDecC`, its sub-messages frozen; 2026-12-04): owned as `rangeRespOwnP`, but the `Kvs` slice at the full
   fraction; `rangeRespDecC_split` gives the client the slice's cells owned (`rangeRespKvsOwn`) and the rest
   frozen (`rangeRespRest`).
 -/
@@ -193,7 +193,7 @@ def rangeRespOwnP (l : Loc) (c : RangeRespC) (sc : w32) (ph : Loc) (ss : GoSlice
 def rangeRespOwnC (l : Loc) (c : RangeRespC) : IProp GF :=
   iprop(∃ (sc : w32) (ph : Loc) (ss : GoSlice) (ps : List Loc), rangeRespOwnP l c sc ph ss ps)
 
-/-- **The decoded `*RangeResponse` holding `c`** (`PbModelC`'s `decC`): an owned one (`rangeRespOwnP`) whose
+/-- **A decoded `*RangeResponse` holding `c`, its sub-messages frozen**: an owned one (`rangeRespOwnP`) whose
 `Kvs` slice is held at the full fraction (the decoder's and `Clone`'s own allocation), so that the receiver
 owns its cells (`rangeRespDecC_split`). -/
 def rangeRespDecC (l : Loc) (c : RangeRespC) : IProp GF :=
@@ -265,6 +265,30 @@ theorem rangeRespDecSt_freeze (l : Loc) (c : RangeRespC) (hu : rangeRespUfValid 
   imod (rangeRespDecSt_dec l c hu E) $$ H with H
   imodintro
   iapply rangeRespDecC_own; iexact H
+
+/-- **The decoded `*RangeResponse` holding `c`, owned whole** (`PbModelC`'s `decC`): the struct and its sub-messages as
+the decoder and `Clone` allocate them (`rangeRespDecSt`), every level's unknown fields valid. The receiver may keep its
+key-values' cells (`rangeRespKvsOwn` of the client's model). -/
+def rangeRespDecW (l : Loc) (c : RangeRespC) : IProp GF :=
+  iprop(rangeRespDecSt l c ∗ ⌜rangeRespUfValid c⌝)
+
+open Iris.ProofMode in
+/-- **The decoded object, its sub-messages frozen** (`rangeRespDecC`: its slice still whole). -/
+theorem rangeRespDecW_dec (l : Loc) (c : RangeRespC) (E : CoPset) :
+    rangeRespDecW (GF := GF) l c ⊢ |={E}=> rangeRespDecC l c := by
+  unfold rangeRespDecW
+  iintro ⟨H, %Hu⟩
+  iapply (rangeRespDecSt_dec l c Hu E)
+  iexact H
+
+open Iris.ProofMode in
+/-- **The decoded object, its sub-messages frozen, is an owned one** (`PbOwnedOk`'s first law). -/
+theorem rangeRespDecW_own (l : Loc) (c : RangeRespC) (E : CoPset) :
+    rangeRespDecW (GF := GF) l c ⊢ |={E}=> rangeRespOwnC l c := by
+  unfold rangeRespDecW
+  iintro ⟨H, %Hu⟩
+  iapply (rangeRespDecSt_freeze l c Hu E)
+  iexact H
 
 open Iris.ProofMode in
 theorem rangeRespDecSt_any (l : Loc) (c : RangeRespC) :
@@ -338,7 +362,7 @@ def pbRangeRespM : PbModelC GF where
   wire m bs := rangeRespDecodeC bs = some m
   eqv m m' := m = m'
   blank l := iprop(l ↦ (zero_val etcdserverpb.RangeResponse))
-  dec l m := iprop(∃ c, rangeRespOwnC l c ∗ ⌜id c = m⌝)
+  dec l m := iprop(∃ c, rangeRespDecW l c ∗ ⌜id c = m⌝)
   C := RangeRespC
   roC := rangeRespRoC
   roC_persistent _ _ := inferInstance
@@ -353,12 +377,11 @@ def pbRangeRespM : PbModelC GF where
     ihave %Hu := rangeRespRoC_valid l c $$ H
     ipureintro
     exact (rangeRespLevels_valid c).2 Hu
-  decC := rangeRespDecC
+  decC := rangeRespDecW
   decC_dec l c _ := by
     iintro H
     iexists c
-    isplitl [H]
-    · iapply rangeRespDecC_own; iexact H
+    iframe H
     ipureintro; rfl
 
 /-- **`RangeResponse`'s encoder**: `rangeRespEnc`, its `enc_ok` the round trip (a theorem). -/
@@ -381,7 +404,7 @@ def pbRangeRespO : PbOwned (pbRangeRespC (GF := GF)) where
 @[simp] theorem pbRangeRespC_roC : (pbRangeRespC (GF := GF)).data.roC = rangeRespRoC := rfl
 @[simp] theorem pbRangeRespC_size : (pbRangeRespC (GF := GF)).data.size = rangeRespSize := rfl
 @[simp] theorem pbRangeRespC_decC (l : Loc) (c : RangeRespC) :
-    (pbRangeRespC (GF := GF)).data.decC l c = rangeRespDecC l c := rfl
+    (pbRangeRespC (GF := GF)).data.decC l c = rangeRespDecW l c := rfl
 @[simp] theorem pbRangeRespC_blank (l : Loc) :
     (pbRangeRespC (GF := GF)).data.blank l = iprop(l ↦ (zero_val etcdserverpb.RangeResponse)) := rfl
 theorem pbRangeRespC_ufValid (c : RangeRespC) :
@@ -426,8 +449,7 @@ open Iris.ProofMode in
 owns the cells, Kubernetes writes `resp.Kvs[i] = nil`). The struct's fields other than `Kvs`'s cells are
 persisted; its unknown fields and size cache are dropped (the client calls no protobuf method on it). -/
 theorem rangeRespDecC_split (l : Loc) (c : RangeRespC) (E : CoPset) :
-    (pbRangeRespC (GF := GF)).data.decC l c ⊢ |={E}=> rangeRespRest l c ∗ rangeRespKvsOwn l c := by
-  rw [pbRangeRespC_decC]
+    rangeRespDecC (GF := GF) l c ⊢ |={E}=> rangeRespRest l c ∗ rangeRespKvsOwn l c := by
   unfold rangeRespDecC rangeRespRest rangeRespKvsOwn
   iintro ⟨%sc, %ph, %ss, %ps, %v, Hl, %Hv, #Hh, Hps, #Hks, -⟩
   ihave %Hnn := typedPointsto_not_null $$ Hl

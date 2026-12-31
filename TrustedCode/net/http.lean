@@ -108,10 +108,6 @@ opaque ServeMux.HandleFunc.impl [GooseExts] [GoGlobalContext] : val
 made about it is the trust-boundary axiom `ReqContext_implOk`. -/
 opaque Request.Context.impl [GooseExts] [GoGlobalContext] : val
 
-/-- `request.go` `func (r *Request) WithContext(ctx context.Context) *Request`: a shallow copy of `r` with `ctx` (panics on a nil `ctx`). **An `opaque` body, not a model**: pinned by its `_unfold` field of the `Assumptions`; the claim
-made about it is the trust-boundary axiom `WithContext_implOk`. -/
-opaque Request.WithContext.impl [GooseExts] [GoGlobalContext] : val
-
 /-- `client.go` `func (c *Client) Get(url string) (*Response, error)`: `NewRequest("GET", url, nil)` then `c.Do(req)`. **An `opaque` body, not a model**: pinned by its `_unfold` field of the `Assumptions`; the claim
 made about it is the trust-boundary axiom `ClientGet_implOk`. -/
 opaque Client.Get.impl [GooseExts] [GoGlobalContext] : val

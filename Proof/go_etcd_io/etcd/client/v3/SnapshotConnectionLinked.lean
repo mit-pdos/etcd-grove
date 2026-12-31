@@ -194,8 +194,8 @@ theorem connection_of_retry (conn : Loc) (addrs : List GoString) (ics : List GoF
     (d : GrpcConnOpts) (si : GoFunc) (hsi : d.streamIc = some si)
     (ci : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (om : GrpcMd)
     (accept : Data → Nat → Prop) (digest : List w8 → List w8)
-    (hreq : streamReqModelOf GF etcdserverpb.SnapshotRequest.ty = some pbSnapshotRequestT)
-    (hrep : streamRepModelOf GF etcdserverpb.SnapshotResponse.ty = some pbSnapshotResponseT)
+    (hreq : streamReqOk (pbSnapshotRequestT (GF := GF)))
+    (hrep : streamRepOk (pbSnapshotResponseT (GF := GF)))
     (finish : Completion GF := none) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗
       grpcConn conn addrs ics [] clientRes ∗ grpcConnOpts conn d ∗ retryInterceptor si ∗

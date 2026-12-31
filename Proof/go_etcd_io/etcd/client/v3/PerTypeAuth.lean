@@ -410,10 +410,13 @@ theorem pbAuthEnableRequestT_reqSat : (pbAuthEnableRequestT (GF := GF)).ReqSat :
     ipureintro; exact ⟨rfl, Nat.lt_of_le_of_lt (authEnableReqSize_le _ rfl) (by decide)⟩
   · ipureintro; trivial
 
-/-- **`pbAuthenticateRequest` with its store.** -/
+/-- **`pbAuthenticateRequestU` with its store.** -/
 def pbAuthenticateRequestT : ProtoMsgT GF :=
-  { pbAuthenticateRequest with }
+  { pbAuthenticateRequestU with }
 
+set_option synthInstance.maxSize 4096 in
+set_option synthInstance.maxHeartbeats 400000 in
+open Iris.ProofMode EtcdPb in
 theorem pbAuthenticateRequestT_reqSat : (pbAuthenticateRequestT (GF := GF)).ReqSat := by
   refine ⟨⟨etcdserverpb.AuthenticateRequest, inferInstance, inferInstance,
       (inferInstance : IntoValTyped etcdserverpb.AuthenticateRequest etcdserverpb.AuthenticateRequest.ty),
@@ -423,12 +426,17 @@ theorem pbAuthenticateRequestT_reqSat : (pbAuthenticateRequestT (GF := GF)).ReqS
       fun l => .rfl⟩,
     ?_, ?_⟩
   · intro m
-    simp only [pbAuthenticateRequestT, pbAuthenticateRequest]
-    iintro ⟨%req, Hp, -⟩
+    show authenticateReqSendU (GF := GF) null m ⊢ False
+    unfold authenticateReqSendU
+    simp only [pbAuthenticateReqO_ownC_eq]
+    iintro ⟨%c, Hc, -⟩
+    ihave Ha := authenticateReqOwnC_any null c $$ Hc
+    unfold authenticateReqAny
+    icases Ha with ⟨%v, Hp⟩
     ihave %H := typedPointsto_not_null $$ Hp
     exact absurd rfl H
   intro ls l m
-  simp only [pbAuthenticateRequestT, pbAuthenticateRequest]
+  simp only [pbAuthenticateRequestT, pbAuthenticateRequestU, pbAuthenticateRequest]
   iintro ⟨Hs, %Hw, Hl⟩
   iapply wp_fupd
   iapply (storeInto_wp_typed (V := etcdserverpb.AuthenticateRequest)
@@ -457,7 +465,7 @@ theorem pbAuthenticateRequestT_reqSat : (pbAuthenticateRequestT (GF := GF)).ReqS
 
 theorem pbAuthenticateRequestT_wireLen_ok :
     ∃ m, (pbAuthenticateRequestT (GF := GF)).wireLen m < grpcMsgMax :=
-  ⟨([], []), by simp [pbAuthenticateRequestT, pbAuthenticateRequest, wireSlack, grpcMsgMax]⟩
+  ⟨([], []), by simp [pbAuthenticateRequestT, pbAuthenticateRequestU, pbAuthenticateRequest, wireSlack, grpcMsgMax]⟩
 
 /-! ## Replies -/
 
@@ -675,89 +683,6 @@ theorem pbAuthenticateResponseT_repSat : (pbAuthenticateResponseT (GF := GF)).Re
   iframe HT
 
 /-! ## Registrations -/
-
-/-- **`AuthUserAddRequest`'s registration** (stage A: the one model of the Go type
-`AuthUserAddRequest` as a method's request).
-**Its bound** (landing B1 of #91): the received content's size below `grpcMsgMax` is its sender's, which `Invoke` asks of
-every request, so it covers messages sent by verified senders only; another client's uncompressed message has a content
-under `2 ^ 33`. -/
-axiom pbAuthUserAddRequestT_reg :
-    grpcReqModelOf GF etcdserverpb.AuthUserAddRequest.ty = some (pbAuthUserAddRequestT (GF := GF))
-
-/-- **`AuthUserGrantRoleRequest`'s registration** (stage A: the one model of the Go type
-`AuthUserGrantRoleRequest` as a method's request).
-**Its bound** (landing B1 of #91): the received content's size below `grpcMsgMax` is its sender's, which `Invoke` asks of
-every request, so it covers messages sent by verified senders only; another client's uncompressed message has a content
-under `2 ^ 33`. -/
-axiom pbAuthUserGrantRoleRequestT_reg :
-    grpcReqModelOf GF etcdserverpb.AuthUserGrantRoleRequest.ty =
-      some (pbAuthUserGrantRoleRequestT (GF := GF))
-
-/-- **`AuthRoleAddRequest`'s registration** (stage A: the one model of the Go type
-`AuthRoleAddRequest` as a method's request).
-**Its bound** (landing B1 of #91): the received content's size below `grpcMsgMax` is its sender's, which `Invoke` asks of
-every request, so it covers messages sent by verified senders only; another client's uncompressed message has a content
-under `2 ^ 33`. -/
-axiom pbAuthRoleAddRequestT_reg :
-    grpcReqModelOf GF etcdserverpb.AuthRoleAddRequest.ty = some (pbAuthRoleAddRequestT (GF := GF))
-
-/-- **`AuthRoleGrantPermissionRequest`'s registration** (stage A: the one model of the Go type
-`AuthRoleGrantPermissionRequest` as a method's request).
-**Its bound** (landing B1 of #91): the received content's size below `grpcMsgMax` is its sender's, which `Invoke` asks of
-every request, so it covers messages sent by verified senders only; another client's uncompressed message has a content
-under `2 ^ 33`. -/
-axiom pbAuthRoleGrantPermissionRequestT_reg :
-    grpcReqModelOf GF etcdserverpb.AuthRoleGrantPermissionRequest.ty =
-      some (pbAuthRoleGrantPermissionRequestT (GF := GF))
-
-/-- **`AuthEnableRequest`'s registration** (stage A: the one model of the Go type
-`AuthEnableRequest` as a method's request).
-**Its bound** (landing B1 of #91): the received content's size below `grpcMsgMax` is its sender's, which `Invoke` asks of
-every request, so it covers messages sent by verified senders only; another client's uncompressed message has a content
-under `2 ^ 33`. -/
-axiom pbAuthEnableRequestT_reg :
-    grpcReqModelOf GF etcdserverpb.AuthEnableRequest.ty = some (pbAuthEnableRequestT (GF := GF))
-
-/-- **`AuthenticateRequest`'s registration** (stage A: the one model of the Go type
-`AuthenticateRequest` as a method's request).
-**Its bound** (landing B1 of #91): the received content's size below `grpcMsgMax` is its sender's, which `Invoke` asks of
-every request, so it covers messages sent by verified senders only; another client's uncompressed message has a content
-under `2 ^ 33`. -/
-axiom pbAuthenticateRequestT_reg :
-    grpcReqModelOf GF etcdserverpb.AuthenticateRequest.ty = some (pbAuthenticateRequestT (GF := GF))
-
-/-- **`AuthUserAddResponse`'s registration** (stage A: the one model of the Go type
-`AuthUserAddResponse` as a method's reply). -/
-axiom pbAuthUserAddResponseT_reg :
-    grpcRepModelOf GF etcdserverpb.AuthUserAddResponse.ty = some (pbAuthUserAddResponseT (GF := GF))
-
-/-- **`AuthUserGrantRoleResponse`'s registration** (stage A: the one model of the Go type
-`AuthUserGrantRoleResponse` as a method's reply). -/
-axiom pbAuthUserGrantRoleResponseT_reg :
-    grpcRepModelOf GF etcdserverpb.AuthUserGrantRoleResponse.ty =
-      some (pbAuthUserGrantRoleResponseT (GF := GF))
-
-/-- **`AuthRoleAddResponse`'s registration** (stage A: the one model of the Go type
-`AuthRoleAddResponse` as a method's reply). -/
-axiom pbAuthRoleAddResponseT_reg :
-    grpcRepModelOf GF etcdserverpb.AuthRoleAddResponse.ty = some (pbAuthRoleAddResponseT (GF := GF))
-
-/-- **`AuthRoleGrantPermissionResponse`'s registration** (stage A: the one model of the Go type
-`AuthRoleGrantPermissionResponse` as a method's reply). -/
-axiom pbAuthRoleGrantPermissionResponseT_reg :
-    grpcRepModelOf GF etcdserverpb.AuthRoleGrantPermissionResponse.ty =
-      some (pbAuthRoleGrantPermissionResponseT (GF := GF))
-
-/-- **`AuthEnableResponse`'s registration** (stage A: the one model of the Go type
-`AuthEnableResponse` as a method's reply). -/
-axiom pbAuthEnableResponseT_reg :
-    grpcRepModelOf GF etcdserverpb.AuthEnableResponse.ty = some (pbAuthEnableResponseT (GF := GF))
-
-/-- **`AuthenticateResponse`'s registration** (stage A: the one model of the Go type
-`AuthenticateResponse` as a method's reply). -/
-axiom pbAuthenticateResponseT_reg :
-    grpcRepModelOf GF etcdserverpb.AuthenticateResponse.ty =
-      some (pbAuthenticateResponseT (GF := GF))
 
 end defs
 

@@ -1400,6 +1400,13 @@ partial def walk (cx : Ctx) (acc : IO.Ref DepSet) (seen : IO.Ref (Std.HashSet Se
       if bothWays.contains c then
         for a in args do walkAt pos (pushFlip fl 2) eqs gs a
         return
+      -- `∀ _ : φ, P` in the logic: its domain is an assumption, as `→`'s (`.forallE` above); an `∃`'s is claimed
+      if c == nForall && n == 4 then
+        walkAt (!pos) (pushFlip fl 0) eqs gs args[2]!
+        match args[3]!.consumeMData with
+        | .lam _ d b _ => go (← inst d b)
+        | p => go p
+        return
       if (c == nForall || c == nExists) then
         for a in args do go a
         return

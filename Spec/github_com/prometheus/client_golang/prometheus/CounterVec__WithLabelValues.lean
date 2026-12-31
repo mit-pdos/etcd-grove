@@ -45,7 +45,7 @@ initializer's fact; D19l (iii), 2026-10-18); the values are read at any fraction
 abbrev prometheus.CounterVec.WithLabelValues.spec : Prop :=
   ∀ (cv : Loc) (lvs : GoSlice) (ls vs : List GoString) (dq : DFrac),
   {{ isPkgInitSome (PROP := IProp GF) pkg_id.github_com.prometheus.client_golang.prometheus ∗
-      ⌜prometheus.vecLabels cv ls ∧ prometheus.labelValuesOk ls vs⌝ ∗ lvs ↦*{dq} vs }}
+      ⌜prometheus.vecLabels .counter cv ls ∧ prometheus.labelValuesOk ls vs⌝ ∗ lvs ↦*{dq} vs }}
     (App (Val (cv @!! go.GoType.PointerType github_com.prometheus.client_golang.prometheus.CounterVec.ty @!! go!"WithLabelValues"))
       (Val #lvs))
   {{ (c : GoInterface), RET #c; ∃ ci : GoInterfaceOk, ⌜c = GoInterface.ok ci⌝ ∗

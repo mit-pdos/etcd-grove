@@ -36,7 +36,7 @@ def kindNameList : List GoString :=
   [go!"kv", go!"watch", go!"cache", go!"compact", go!"putget", go!"auth", go!"authLease",
     go!"leaseRead", go!"leaseCatchup", go!"leaseExpiry", go!"durable", go!"maint",
     go!"authAdmin", go!"locks", go!"moveLeader", go!"naming", go!"mirror", go!"health",
-    go!"", go!"recipes", go!"stm", go!"leasing", go!"kube", go!"quota"]
+    go!"downgrade", go!"recipes", go!"stm", go!"leasing", go!"kube", go!"quota"]
 
 theorem kindNameList_length : kindNameList.length = 24 := rfl
 
@@ -52,7 +52,7 @@ def kindName (k : w64) : GoString :=
 
 /-- `writesKeys(k)`. -/
 def kindWritesKeys (k : w64) : Bool :=
-  decide (k ≠ W64 7 ∧ k ≠ W64 8 ∧ k ≠ W64 9 ∧ k ≠ W64 11 ∧ k ≠ W64 14 ∧ k ≠ W64 17)
+  decide (k ≠ W64 7 ∧ k ≠ W64 8 ∧ k ≠ W64 9 ∧ k ≠ W64 11 ∧ k ≠ W64 14 ∧ k ≠ W64 17 ∧ k ≠ W64 18)
 
 /-- `needsSoleWriter(k)`. -/
 def kindNeedsSoleWriter (k : w64) : Bool :=
@@ -79,6 +79,7 @@ def Workload.goBoundsOk (w : Workload) : Prop :=
     0 ≤ c ∧ c < 2 ^ 31 ∧ 0 ≤ o ∧ (c = 0 ∨ o ≤ (2 ^ 62 - 1) / c)
   else if w.kind = W64 10 then 0 ≤ c ∧ c ≤ 256
   else if w.kind = W64 11 ∨ w.kind = W64 14 ∨ w.kind = W64 17 ∨ w.kind = W64 20 ∨ w.kind = W64 21 then 0 ≤ c ∧ c < 2 ^ 31 ∧ 0 ≤ o
+  else if w.kind = W64 18 then 0 ≤ o
   else True
 
 instance (w : Workload) : Decidable w.goBoundsOk := by unfold Workload.goBoundsOk; infer_instance

@@ -11,23 +11,17 @@ in the stream's queue.
   wire part, with the shape the old model has (`watchRespShape`: a header; every event a put or a delete,
   with a key-value) and no unknown fields at any level (`watchRespNoUf`, C2b). The producer's route: `watchRespSendU_of_lit` (a struct literal with a frozen or nil
   header and frozen events is owned, `watchRespOwnC_intro`, then frozen, `watchRespOwnC_freeze`, #37's).
-- `recv` (`watchRespRecvU`): the decoded object split as the client takes it (`watchRespDecC_split`: the
-  rest frozen, the header **owned**), with the shape (step D, 2026-12-05; it was the instance's `ownC`).
+- `recv`: the old model's view `watchRespRecv` (`InvWatchStream.lean`: the fields, the header and the events'
+  slice with its spare capacity owned, the events read through `watchEvRd`), as the requests' `recv` is the
+  server's view; the decoded object gives it (`watchRespDecC_recv`, `WatchIfaceU.lean`).
 `own`, `tree` and `wireLen` (the default `grpcMsgMax`: no bound) stay the old model's; none reads `src`
 (`WireOnly`). The encodings `watchRespEnc` are heap-free (`ok`: valid unknown fields, the UTF-8 reason the
 codec's `marshals` asks, the shape).
 
-**What does not go through** (the compat lemmas; neither is stated):
-- *old `send` ⊢ new `send`*: false (frozen; the old `watchRespMsg` holds the reply's own fields `↦□`, with no
-  protobuf runtime). Not needed: since D-W (2026-12-05) mvcc's events are protobuf's frozen ones (`mvcc.evIs`
-  is `eventRoC` at `mvcc.evCOf`, `mvcc.evIs_roC`; `watchEvToM_evCOf`), so the send loop's producer law W1 holds
-  of the restated model too (`WatchIfaceU.lean`'s `pbWatchResponseU_send_intro`, through
-  `watchRespSendU_of_lit`).
-- *new `recv` ⊢ old `recv`* (`watchRespRecv`): false for the events in general (the old model's events are
-  `mvcc.evIs`, protobuf's frozen events with no unknown fields; the decoded ones are `eventRoC` with any valid
-  unknown fields). Not needed: since Watch's S-B the client reads a
-  received reply through the view `watchRespRd` (`WatchIface.lean`'s W5), which the restated `recv` gives
-  (`WatchIfaceU.lean`), its header owned (`watchRespHdrOwn`) and its events through `eventRoC_fields`.
+*Old `send` ⊢ new `send`* is false (frozen; the old `watchRespMsg` holds the reply's own fields `↦□`, with no
+protobuf runtime) and not needed: mvcc's events are protobuf's frozen ones (`mvcc.evIs_roC`, `watchEvToM_evCOf`),
+so the send loop's producer law holds of the restated model (`pbWatchResponseU_send_intro`). The codec bridge
+`pbWatchResponseU_codecAtW` is in `WatchIfaceU.lean`, beside the requests'.
 -/
 module
 
@@ -121,25 +115,22 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 
 /-- **A sender's watch response holding `m`** (S6's restated `send`): the instance's frozen message, of the
-old model's shape, reading as `m`'s wire part, with no unknown fields at any level (`watchRespNoUf`, C2b). -/
+old model's shape, reading as `m`'s wire part, with no unknown fields at any level (`watchRespNoUf`, C2b) and a valid UTF-8 reason, so that it marshals
+(the server's reasons are fixed texts, `v3rpc.watchReasons`). -/
 def watchRespSendU (l : Loc) (m : WatchRespM) : IProp GF :=
   iprop(∃ c : EtcdPb.WatchRespC, (EtcdPb.pbWatchRespC (GF := GF)).data.roC l c ∗
-    ⌜watchRespToW c = watchRespWire m ∧ watchRespShape c ∧ watchRespNoUf c⌝)
+    ⌜watchRespToW c = watchRespWire m ∧ watchRespShape c ∧ watchRespNoUf c ∧
+      models_lab.pbcodec.utf8Valid c.cancelReason = true⌝)
 
-/-- **A received watch response holding `m`** (S6's restated `recv`; step D of Watch's S-B, 2026-12-05): the
-decoded object split as the client takes it (the instance's `watchRespDecC_split`): its fields and events
-frozen (`watchRespRest`), its header owned (`watchRespHdrOwn`: the receiver's own allocation, which the
-client's users write, `Election.observe`), of the old model's shape, reading as `m`'s wire part. Until step D
-it was the instance's `ownC` (the header frozen), from which the client's view `watchRespRd` (`hdrOwn`) does
-not follow. -/
-def watchRespRecvU (l : Loc) (m : WatchRespM) : IProp GF :=
-  iprop(∃ c : EtcdPb.WatchRespC, EtcdPb.watchRespRest (GF := GF) l c ∗ EtcdPb.watchRespHdrOwn l c ∗
-    ⌜watchRespToW c = watchRespWire m ∧ watchRespShape c⌝)
+/-- **`pbWatchResponse` restated over the instance**: the sender's message `watchRespSendU`, the encodings of its
+wire part. The receiver's stays the client's view `watchRespRecv` (`InvWatchStream.lean`), which the decoded
+object gives (`watchRespDecC_recv`, `WatchIfaceU.lean`). -/
+@[reducible] def pbWatchResponseU : StreamMsg GF :=
+  { pbWatchResponse with enc := some (fun m => watchRespEnc (watchRespWire m)), send := watchRespSendU }
 
-/-- **`pbWatchResponse` restated over the instance** (`watchRespSendU`, `watchRespRecvU`; `WatchRespM`
-kept). -/
-def pbWatchResponseU : StreamMsg GF :=
-  { pbWatchResponse with send := watchRespSendU, recv := watchRespRecvU }
+/-- `downLbW` is grpc's `downLb` at the model in use, `pbWatchResponseU` (`downLb` reads only the message type). -/
+theorem downLbW_of_downLbU (γ : StreamNames) (L : List WatchRespM) :
+    downLb (GF := GF) (Rep := pbWatchResponseU) γ L ⊢ downLbW γ L := .rfl
 
 theorem pbWatchResponseU_send : (pbWatchResponseU (GF := GF)).send = watchRespSendU := rfl
 
@@ -159,7 +150,7 @@ theorem watchRespSendU_of_lit (l : Loc) (v : etcdserverpb.WatchResponse) (oh : O
     (hs : watchRespShape ⟨oh, v.WatchId', v.Created', v.Canceled', v.CompactRevision', v.CancelReason',
       v.Fragment', es, uf⟩)
     (hnu : watchRespNoUf ⟨oh, v.WatchId', v.Created', v.Canceled', v.CompactRevision', v.CancelReason',
-      v.Fragment', es, uf⟩) :
+      v.Fragment', es, uf⟩) (hu8 : models_lab.pbcodec.utf8Valid v.CancelReason' = true) :
     l ↦ v ∗ EtcdPb.optHdr v.Header' oh ∗ v.Events' ↦*{ds} ps ∗
       ([∗list] p;e ∈ ps;es, EtcdPb.eventRoC p e) ∗ v.unknownFields' ↦*{du} uf ⊢
       |={⊤}=> watchRespSendU (GF := GF) l m := by
@@ -175,66 +166,7 @@ theorem watchRespSendU_of_lit (l : Loc) (v : etcdserverpb.WatchResponse) (oh : O
   rw [EtcdPb.pbWatchRespC_roC]
   iexists _
   iframe Hr
-  ipureintro; exact ⟨hm, hs, hnu⟩
-
-open Iris.ProofMode in
-/-- **The restated watch response model is protobuf's codec at `pbWatchRespC` on its wire part** (no
-hypothesis: the sender's copy is frozen already, the receiver's is the decoded object). -/
-theorem pbWatchResponseU_codecAtW :
-    (pbWatchResponseU (GF := GF)).CodecAtW watchRespWire watchRespEnc EtcdPb.pbWatchRespC
-      EtcdPb.pbWatchRespO watchRespToW := by
-  refine ⟨rfl, ?_, ?_, ?_, ?_, ?_⟩
-  · -- soundness
-    rintro w bs ⟨c, rfl, ⟨hu, hm, -⟩, rfl⟩
-    exact ⟨c, rfl, (EtcdPb.pbWatchRespC_marshals c).2 hm, (EtcdPb.pbWatchRespC_ufValid c).2 hu, rfl⟩
-  · -- the sender's message: frozen, comes back
-    intro l m
-    rw [pbWatchResponseU_send]
-    unfold watchRespSendU
-    rw [EtcdPb.pbWatchRespC_roC]
-    iintro ⟨%c, #Hc, %Hm⟩
-    obtain ⟨hw, hs, hnu⟩ := Hm
-    ihave %Hu := EtcdPb.watchRespRoC_valid l c $$ Hc
-    iexists PbHold.frozen, c
-    simp only [pbHeld, EtcdPb.pbWatchRespC_roC]
-    isplitr
-    · ipureintro
-      exact ⟨hw, fun hmar => ⟨c, hw, ⟨Hu, (EtcdPb.pbWatchRespC_marshals c).1 hmar, hs⟩, rfl⟩,
-        fun h => absurd h (Nat.lt_irrefl _)⟩
-    isplitr
-    · iexact Hc
-    · iintro -
-      iexists c
-      isplitr
-      · iexact Hc
-      · ipureintro; exact ⟨hw, hs, hnu⟩
-  · -- an owned message is any owned message
-    intro l
-    exact .rfl
-  · -- the decoded message: split, its header owned, at every model of its wire part
-    intro l c _ huniq henc m hm
-    obtain ⟨c', hc', ⟨hu', hu8, hs'⟩, he⟩ := henc
-    have hcc : c' = c := huniq c' ((EtcdPb.pbWatchRespC_marshals c').2 hu8)
-      ((EtcdPb.pbWatchRespC_ufValid c').2 hu') he.symm
-    subst hcc
-    change (EtcdPb.pbWatchRespC (GF := GF)).data.decC l c' ⊢ |={⊤}=> watchRespRecvU l m
-    iintro H
-    imod (EtcdPb.watchRespDecC_split l c' ⊤) $$ H with ⟨Hr, Hh⟩
-    imodintro
-    unfold watchRespRecvU
-    iexists c'
-    iframe Hr Hh
-    ipureintro
-    exact ⟨hm.symm, hs'⟩
-  · -- the model reads only its wire part
-    intro m m' hm
-    refine ⟨?_, rfl, fun l => ?_, fun l => ?_⟩
-    · show watchRespTree m = watchRespTree m'
-      rw [← watchRespTree_wire m, ← watchRespTree_wire m', hm]
-    · show watchRespSendU l m ⊣⊢ watchRespSendU l m'
-      unfold watchRespSendU; rw [hm]; exact .rfl
-    · show watchRespRecvU l m ⊣⊢ watchRespRecvU l m'
-      unfold watchRespRecvU; rw [hm]; exact .rfl
+  ipureintro; exact ⟨hm, hs, hnu, hu8⟩
 
 end defs
 

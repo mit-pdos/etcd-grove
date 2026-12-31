@@ -39,9 +39,9 @@ theorem watchEnt_of_conv [HasExt reflectExt] (Γ : DistView) (mid : w64) (γa : 
     (P : IProp GF) [Persistent P]
     (hW : ∀ (mh : val) (srv : GoInterface) (sics : List GoFunc),
       P ∗ watchSrvAtVOn (memberView Γ γa) mid R (etcdstart.srvWOf R.E r true) ∗
-        grpcStreamRunOk (Req := v3rpc.pbWatchRequest) (Rep := v3rpc.pbWatchResponse) mh srv sics
+        grpcStreamRunOk (Req := v3rpc.pbWatchRequestU) (Rep := v3rpc.pbWatchResponseU) mh srv sics
           (v3rpc.watchUp R) (fun md => v3rpc.watchSpec R (etcdstart.srvWOf R.E r true) (auth.mdTokenOf md)) ⊢
-      grpcStreamRunOk (Req := v3rpc.pbWatchRequest) (Rep := v3rpc.pbWatchResponse) mh srv sics
+      grpcStreamRunOk (Req := v3rpc.pbWatchRequestU) (Rep := v3rpc.pbWatchResponseU) mh srv sics
         (watchUpVOn Γ mid) (watchSendSpec Γ mid)) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
         isServerReadM r.kv.au R.s R.E r ∗ v3rpc.isWatchServer pw R ∗ srvStreamInterceptorOk ims iprop(True) ∗
@@ -82,7 +82,7 @@ theorem watchEnt_of_conv [HasExt reflectExt] (Γ : DistView) (mid : w64) (γa : 
     etcdWatchDnVOn (GF := GF) Γ mid
   isplitr
   · ipureintro
-    exact ⟨v3rpc.pbWatchRequestT_reg, v3rpc.pbWatchResponseT_reg, rfl⟩
+    exact ⟨v3rpc.pbWatchRequestT_ok, v3rpc.pbWatchResponseT_ok, rfl, nofun⟩
   isplitr
   · iintro !> %i %m Hu; iexact Hu
   isplitr

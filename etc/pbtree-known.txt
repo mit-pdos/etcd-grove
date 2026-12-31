@@ -22,9 +22,9 @@ Proof/go_etcd_io/etcd/client/v3/InvAuthConn.lean | pbAuthRoleGrantPermissionResp
 Proof/go_etcd_io/etcd/client/v3/InvAuthConn.lean | pbAuthUserAddResponse via emptyRepTree | etcdserverpb.AuthUserAddResponse: fields left out: Header
 Proof/go_etcd_io/etcd/client/v3/InvAuthConn.lean | pbAuthUserGrantRoleResponse via emptyRepTree | etcdserverpb.AuthUserGrantRoleResponse: fields left out: Header
 
-# `authenticateRepTree` (client/v3/InvClientAuth.lean) stores Token only. Its docstring: "its `Header`
+# `authenticateRepTree` (client/v3/AuthenticateMsg.lean) stores Token only. Its docstring: "its `Header`
 # left `nil`: the model does not hold it". etcd's server sets Header in this reply.
-Proof/go_etcd_io/etcd/client/v3/InvClientAuth.lean | authenticateRepTree | etcdserverpb.AuthenticateResponse: fields left out: Header
+Proof/go_etcd_io/etcd/client/v3/AuthenticateMsg.lean | authenticateRepTree | etcdserverpb.AuthenticateResponse: fields left out: Header
 
 # The user addition's request (client/v3/InvAuthConn.lean). The docstrings say HashedPassword is empty and
 # NoPassword false, "as etcd's client sends it".

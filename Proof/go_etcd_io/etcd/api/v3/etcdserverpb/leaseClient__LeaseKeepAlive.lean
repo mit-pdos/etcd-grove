@@ -33,7 +33,8 @@ theorem leaseClient.LeaseKeepAlive.wp_proof
     (wp_Send : grpc.GenericClientStream.Send.spec (GF := GF) (hG := hG))
     (wp_Recv : grpc.GenericClientStream.Recv.spec (GF := GF) (hG := hG))
     (wp_CloseSend : grpc.GenericClientStream.CloseSend.spec (GF := GF) (hG := hG))
-    (wp_Context : grpc.GenericClientStream.Context.spec (GF := GF) (hG := hG)) :
+    (wp_Context : grpc.GenericClientStream.Context.spec (GF := GF) (hG := hG))
+    (hReq : streamReqOk (pbLeaseKeepAliveRequestT (GF := GF))) (hRep : streamRepOk (pbLeaseKeepAliveResponseT (GF := GF))) :
     leaseClient.LeaseKeepAlive.spec (GF := GF) (hG := hG) := by
   intro wc conn addr Up Spec ctx cd opts vs
   wp_start as ⟨Hlt, #Hstub, #Hconn, #Hstr, #Hdesc, #Hctx, #Hopts, #Hok⟩
@@ -89,8 +90,8 @@ theorem leaseClient.LeaseKeepAlive.wp_proof
   icases HctxO with ⟨%om, #Hom⟩
   have hNS := etcdNewStream_of wp_NewStream conn addr [ic]
     go!"/etcdserverpb.Lease/LeaseKeepAlive"
-    pbLeaseKeepAliveRequestT pbLeaseKeepAliveResponseT pbLeaseKeepAliveRequestT_reg
-    pbLeaseKeepAliveResponseT_reg Up Spec ctx cd om
+    pbLeaseKeepAliveRequestT pbLeaseKeepAliveResponseT hReq
+    hRep Up Spec ctx cd om
   simp only [pbLeaseKeepAliveRequestT, pbLeaseKeepAliveResponseT] at hNS
   iapply (hNS _ copts ([sm] ++ vs) (levelTok 0)) $$ [Hlt]
   · isplitr
@@ -115,7 +116,7 @@ theorem leaseClient.LeaseKeepAlive.wp_proof
     wp_auto
     iStructNamed «$r0»
     ipersist ClientStream
-    ihave #Hw := cliBidiStreamIs_of_raw (GF := GF) (Req := pbLeaseKeepAliveRequest)
+    ihave #Hw := cliBidiStreamIs_of_raw (GF := GF) (Req := pbLeaseKeepAliveRequestU)
       (Rep := pbLeaseKeepAliveResponse) etcdserverpb.LeaseKeepAliveRequest etcdserverpb.LeaseKeepAliveResponse
       wp_Send wp_Recv wp_CloseSend wp_Context «$r0_ptr» cs γ Up
       (fun a md => iprop(⌜a ∈ addr⌝ ∗ clientAttemptMd conn om md)) Dn cd' clientRes $$ [ClientStream]

@@ -633,7 +633,7 @@ variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 `etcdRangeSpecW`, over the models alone, what a service table holds; this is its form at the message
 types). -/
 def etcdRangeSpec (E : apply.AEnv GF) (γr : ReadNames) (cid mid : w64) :
-    GrpcSpec (GF := GF) pbRangeRequest pbRangeResponse :=
+    GrpcSpec (GF := GF) pbRangeRequestU pbRangeResponse :=
   etcdRangeSpecW E γr cid mid
 
 end defs
@@ -783,7 +783,7 @@ variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 `etcdRangeSpecEW`, over the models alone, what a service table holds; this is its form at the
 message types). -/
 def etcdRangeSpecE (E : apply.AEnv GF) (γr : ReadNames) (cid mid : w64) :
-    GrpcSpecMd (GF := GF) pbRangeRequest pbRangeResponse :=
+    GrpcSpecMd (GF := GF) pbRangeRequestU pbRangeResponse :=
   etcdRangeSpecEW E γr cid mid
 
 /-- `etcdRangeSpec`'s caller, giving the error outcome at every description, meets
@@ -1533,7 +1533,7 @@ def kvPutSpec (ms : List (SrvAt GF)) : GrpcSpec (GF := GF) pbPutRequestU pbPutRe
   anySpec ms fun x => etcdPutSpec x.E x.γr x.cid x.mid
 
 /-- **etcd's `Range` at a connection to the members `ms`**. -/
-def kvRangeSpec (ms : List (SrvAt GF)) : GrpcSpec (GF := GF) pbRangeRequest pbRangeResponse :=
+def kvRangeSpec (ms : List (SrvAt GF)) : GrpcSpec (GF := GF) pbRangeRequestU pbRangeResponse :=
   anySpec ms fun x => etcdRangeSpec x.E x.γr x.cid x.mid
 
 /-- **etcd's `DeleteRange` at a connection to the members `ms`**. -/
@@ -1749,7 +1749,7 @@ theorem isGrpcRpcsMd_anySpecMd {Req Rep : ProtoMsg GF} {α : Type _} (ms : List 
     unfold anySpecMd; exact BigAndL.bigAndL_mem (Φ := fun y => S y md m Φ Ψe) hx
 
 /-- **etcd's `Range` with the error outcome at a connection to the members `ms`**. -/
-def kvRangeSpecE (ms : List (SrvAt GF)) : GrpcSpecMd (GF := GF) pbRangeRequest pbRangeResponse :=
+def kvRangeSpecE (ms : List (SrvAt GF)) : GrpcSpecMd (GF := GF) pbRangeRequestU pbRangeResponse :=
   anySpecMd ms fun x => etcdRangeSpecE x.E x.γr x.cid x.mid
 
 /-- The members' registrations of `Range`, with the error outcome, register the conjunction. -/
@@ -3393,7 +3393,7 @@ compacting cluster (`γ.cmp`) `Compact`. -/
 def kvRegsV (a : GoString) (γ : KVNames) : IProp GF :=
   iprop(isGrpcRpcMd (Req := pbPutRequestU) (Rep := pbPutResponse) a go!"/etcdserverpb.KV/Put"
       (etcdPutSpecV γ) ∗
-    isGrpcRpcMd (Req := pbRangeRequest) (Rep := pbRangeResponse) a go!"/etcdserverpb.KV/Range"
+    isGrpcRpcMd (Req := pbRangeRequestU) (Rep := pbRangeResponse) a go!"/etcdserverpb.KV/Range"
       (etcdRangeSpecV γ) ∗
     isGrpcRpcMd (Req := pbDeleteRangeRequestU) (Rep := pbDeleteRangeResponse) a
       go!"/etcdserverpb.KV/DeleteRange" (etcdDeleteSpecV γ) ∗
@@ -3405,7 +3405,7 @@ def kvRegsV (a : GoString) (γ : KVNames) : IProp GF :=
 instance kvRegsV_persistent (a : GoString) (γ : KVNames) : Persistent (kvRegsV (GF := GF) a γ) := by
   have := isGrpcRpcMd_persistent (Req := pbPutRequestU (GF := GF)) (Rep := pbPutResponse (GF := GF)) a
     go!"/etcdserverpb.KV/Put" (etcdPutSpecV (GF := GF) γ)
-  have := isGrpcRpcMd_persistent (Req := pbRangeRequest (GF := GF)) (Rep := pbRangeResponse (GF := GF)) a
+  have := isGrpcRpcMd_persistent (Req := pbRangeRequestU (GF := GF)) (Rep := pbRangeResponse (GF := GF)) a
     go!"/etcdserverpb.KV/Range" (etcdRangeSpecV (GF := GF) γ)
   have := isGrpcRpcMd_persistent (Req := pbDeleteRangeRequestU (GF := GF)) (Rep := pbDeleteRangeResponse (GF := GF)) a
     go!"/etcdserverpb.KV/DeleteRange" (etcdDeleteSpecV (GF := GF) γ)
@@ -3431,7 +3431,7 @@ instance isKv_persistent (api : Loc) (γ : KVNames) (dup : Bool) :
 def kvRegsVW (a : GoString) (γ : KVNames) (wl : Option KVWl) : IProp GF :=
   iprop(isGrpcRpcMd (Req := pbPutRequestU) (Rep := pbPutResponse) a go!"/etcdserverpb.KV/Put"
       (etcdPutSpecVW γ wl) ∗
-    isGrpcRpcMd (Req := pbRangeRequest) (Rep := pbRangeResponse) a go!"/etcdserverpb.KV/Range"
+    isGrpcRpcMd (Req := pbRangeRequestU) (Rep := pbRangeResponse) a go!"/etcdserverpb.KV/Range"
       (etcdRangeSpecV γ) ∗
     isGrpcRpcMd (Req := pbDeleteRangeRequestU) (Rep := pbDeleteRangeResponse) a
       go!"/etcdserverpb.KV/DeleteRange" (etcdDeleteSpecVW γ wl) ∗
@@ -3444,7 +3444,7 @@ instance kvRegsVW_persistent (a : GoString) (γ : KVNames) (wl : Option KVWl) :
     Persistent (kvRegsVW (GF := GF) a γ wl) := by
   have := isGrpcRpcMd_persistent (Req := pbPutRequestU (GF := GF)) (Rep := pbPutResponse (GF := GF)) a
     go!"/etcdserverpb.KV/Put" (etcdPutSpecVW (GF := GF) γ wl)
-  have := isGrpcRpcMd_persistent (Req := pbRangeRequest (GF := GF)) (Rep := pbRangeResponse (GF := GF)) a
+  have := isGrpcRpcMd_persistent (Req := pbRangeRequestU (GF := GF)) (Rep := pbRangeResponse (GF := GF)) a
     go!"/etcdserverpb.KV/Range" (etcdRangeSpecV (GF := GF) γ)
   have := isGrpcRpcMd_persistent (Req := pbDeleteRangeRequestU (GF := GF)) (Rep := pbDeleteRangeResponse (GF := GF)) a
     go!"/etcdserverpb.KV/DeleteRange" (etcdDeleteSpecVW (GF := GF) γ wl)
@@ -3543,7 +3543,7 @@ theorem kvRegsV_rpcPut (addrs : List GoString) (γ : KVNames) :
 
 theorem kvRegsV_rpcRange (addrs : List GoString) (γ : KVNames) :
     ([∗list] a ∈ addrs, kvRegsV (GF := GF) a γ) ⊢
-      isGrpcRpcsMd (Req := pbRangeRequest) (Rep := pbRangeResponse) addrs
+      isGrpcRpcsMd (Req := pbRangeRequestU) (Rep := pbRangeResponse) addrs
         go!"/etcdserverpb.KV/Range" (etcdRangeSpecV γ) :=
   isGrpcRpcsMd_of_each _ _ _ (fun a => by unfold kvRegsV; iintro ⟨-, H, -, -, -⟩; iexact H) addrs
 
@@ -3650,7 +3650,7 @@ theorem delPre_V (conn : Loc) (om : GrpcMd) (γ : KVNames) (o : OpFull) (Q : KVS
 
 /-- A range's update at `γ` is the view's `Range` precondition at every attempt. -/
 theorem rangePre_V (conn : Loc) (om : GrpcMd) (γ : KVNames) (o : OpFull) (Q : KVState → IProp GF) :
-    rangeUpdK γ o Q ⊢ attemptPre (Req := pbRangeRequest) (Rep := pbRangeResponse) conn om
+    rangeUpdK γ o Q ⊢ attemptPre (Req := pbRangeRequestU) (Rep := pbRangeResponse) conn om
       (etcdRangeSpecV γ) o (rangeStOk γ o Q) := by
   iintro Hu
   unfold attemptPre etcdRangeSpecV
@@ -3744,7 +3744,7 @@ theorem kvRegsVW_rpcPut (addrs : List GoString) (γ : KVNames) (wl : Option KVWl
 
 theorem kvRegsVW_rpcRange (addrs : List GoString) (γ : KVNames) (wl : Option KVWl) :
     ([∗list] a ∈ addrs, kvRegsVW (GF := GF) a γ wl) ⊢
-      isGrpcRpcsMd (Req := pbRangeRequest) (Rep := pbRangeResponse) addrs
+      isGrpcRpcsMd (Req := pbRangeRequestU) (Rep := pbRangeResponse) addrs
         go!"/etcdserverpb.KV/Range" (etcdRangeSpecV γ) :=
   isGrpcRpcsMd_of_each _ _ _ (fun a => by unfold kvRegsVW; iintro ⟨-, H, -, -, -⟩; iexact H) addrs
 
@@ -4041,7 +4041,7 @@ theorem kvRegsV_of_regsAt (x : SrvAt GF) (γk : KVNames) (hk : kvSame x.γr.kv �
   · iapply (isGrpcRpcMd_mono_upd (Req := pbPutRequestU) (Rep := pbPutResponse) _ _ _ _ (etcdPutSpecV_E x.E x.γr x.cid x.mid γk hk hrb))
     iexact Hp
   isplitr
-  · iapply (isGrpcRpcMd_mono_upd (Req := pbRangeRequest) (Rep := pbRangeResponse) _ _ _ _ (etcdRangeSpecV_E x.E x.γr x.cid x.mid γk hk hrb))
+  · iapply (isGrpcRpcMd_mono_upd (Req := pbRangeRequestU) (Rep := pbRangeResponse) _ _ _ _ (etcdRangeSpecV_E x.E x.γr x.cid x.mid γk hk hrb))
     iexact Hr
   isplitr
   · iapply (isGrpcRpcMd_mono_upd (Req := pbDeleteRangeRequestU) (Rep := pbDeleteRangeResponse) _ _ _ _ (etcdDeleteSpecV_plain x.E x.γr x.cid x.mid γk hk hrb))

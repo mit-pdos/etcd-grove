@@ -108,9 +108,11 @@ theorem mvccpb.Event.PbModelMergeFrom.wp_proof
               isplitr
               · iapply ownSlice_nil
               isplitr
-              · ipureintro; exact ⟨rfl, rfl, rfl, rfl⟩
+              · ipureintro; exact ⟨rfl, rfl, rfl, rfl, fun _ => rfl⟩
               isplitr
               · iapply ownSlice_nil
+              isplitr
+              · iapply ownSliceCap_nil
               · iapply ownSliceCap_nil
             try wp_auto
             wp_apply (wp_KvMerge «$r0_ptr» kvEmpty sph _) $$ [Hh] as Hh
@@ -150,9 +152,11 @@ theorem mvccpb.Event.PbModelMergeFrom.wp_proof
               isplitr
               · iapply ownSlice_nil
               isplitr
-              · ipureintro; exact ⟨rfl, rfl, rfl, rfl⟩
+              · ipureintro; exact ⟨rfl, rfl, rfl, rfl, fun _ => rfl⟩
               isplitr
               · iapply ownSlice_nil
+              isplitr
+              · iapply ownSliceCap_nil
               · iapply ownSliceCap_nil
             try wp_auto
             wp_apply (wp_KvMerge «$r0_ptr» kvEmpty spk _) $$ [Hk] as Hk
