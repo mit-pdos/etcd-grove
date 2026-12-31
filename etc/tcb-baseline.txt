@@ -51,12 +51,6 @@ axiom Perennial.net.http.init_1_implOk 1149701615966632341
 axiom Perennial.os.signal.Notify.implOkQuietSigs 15031936761476073901
 axiom Perennial.os.signal.Notify.implOkUsr1Sigs 3350816600206183594
 axiom Perennial.raxos.hyp.fmt.Println.implOk 7764335270726963595
-axiom Perennial.raxos.msg.pbDecideRequestT_reqReg 10741311479279704286
-axiom Perennial.raxos.msg.pbDecideResponseT_repReg 17506804832648523928
-axiom Perennial.raxos.msg.pbDecisionsT_reqReg 14119439337877451137
-axiom Perennial.raxos.msg.pbEmptyT_repReg 11745230483808601157
-axiom Perennial.raxos.msg.pbProposerMessageT_reqReg 14647456267732396243
-axiom Perennial.raxos.msg.pbRecorderResponseT_repReg 2186442787992946861
 axiom Perennial.runtime.GOARCH_amd64 4174748864417189199
 axiom Perennial.runtime.GOOS_linux 7995385772255439103
 axiom Perennial.runtime.init_0_implOk 3768994200788232767
@@ -148,10 +142,6 @@ axiom metrics.RecordListLatency.implOk 8919698494237301275
 axiom metrics.RecordStorageListMetrics.implOk 829147270448694441
 axiom netutil.GetDefaultHost.implOk 17624275456524619544
 axiom os.Getpagesize.implOk 5786832145342143509
-axiom pbStringValueRT_repReg 16279361790815325024
-axiom pbStringValueST_repReg 16621416825224805136
-axiom pbStringValueST_reqReg 6357793109912997455
-axiom pbStringValueT_reqReg 16329118872700820657
 axiom probing.NewHandler.implOk 5678241980530654641
 axiom prometheus.CounterVec.With.implOk 13299991360714890621
 axiom prometheus.CounterVec.WithLabelValues.implOk 7091826011545417373
@@ -368,7 +358,6 @@ opaque Perennial.os.checkPidfd.impl
 opaque Perennial.os.setStickyBit.impl
 opaque Perennial.os.signal.Notify.impl
 opaque Perennial.raxos.msg.clientMI
-opaque Perennial.raxos.msg.replicaMI
 opaque Perennial.syscall.Accept.impl
 opaque Perennial.syscall.Accept4.impl
 opaque Perennial.syscall.Close.impl
