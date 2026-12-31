@@ -1,0 +1,99 @@
+land03-klogerr closures: lean 2936070cedb (before) vs merge land03-klogerr/2026-12-31 @ e057989000c (after).
+Method: etc/tcb-report.py --reuse --roots '(^|\.)<thm>$' on the merge's build: /shared/tmp/land03/klogerr/roots-<thm>.md;
+before: /shared/tmp/land03/strval/roots-<thm>.md (the strval merge's reports = lean 2936070cedb's code; 2936070cedb only adds baselines).
+Compared with /shared/tmp/land03/httpreq/cmp.py.
+Statement -> root: etcd_robust=etcd_safe, etcd_robust_nocrash=etcd_safe_nocrash, k8s_robust=k8s_robust, k8s_robust_nocrash=k8s_safe_nocrash,
+  k8s_robust_single_process=k8s_robust_single_process, etcd_wal_safe=etcd_wal_safe.
+
+== etcd_safe
+  axioms 98 -> 98
+  axioms removed: none
+  axioms added:   none
+  trusted opaques 145 -> 145
+  opaques removed: none
+  opaques added:   none
+  sorries: 0 before, 0 after (each report: '1 of them reach no sorry')
+== etcd_safe_nocrash
+  axioms 98 -> 98
+  axioms removed: none
+  axioms added:   none
+  trusted opaques 145 -> 145
+  opaques removed: none
+  opaques added:   none
+  sorries: 0 before, 0 after (each report: '1 of them reach no sorry')
+== k8s_robust
+  axioms 116 -> 116
+  axioms removed: klog.Errorf.implOk klog.Warningf.implOk
+  axioms added:   klog.Buffer.FormatHeader.implOk klog.loggingT.output.implOk
+  trusted opaques 176 -> 176
+  opaques removed: Perennial.k8s_io.klog.v2.Errorf.impl Perennial.k8s_io.klog.v2.Warningf.impl
+  opaques added:   Perennial.k8s_io.klog.v2.internal.buffer.Buffer.FormatHeader.impl Perennial.k8s_io.klog.v2.loggingT.output.impl
+  sorries: 0 before, 0 after (each report: '1 of them reach no sorry')
+== k8s_safe_nocrash
+  axioms 116 -> 116
+  axioms removed: klog.Errorf.implOk klog.Warningf.implOk
+  axioms added:   klog.Buffer.FormatHeader.implOk klog.loggingT.output.implOk
+  trusted opaques 176 -> 176
+  opaques removed: Perennial.k8s_io.klog.v2.Errorf.impl Perennial.k8s_io.klog.v2.Warningf.impl
+  opaques added:   Perennial.k8s_io.klog.v2.internal.buffer.Buffer.FormatHeader.impl Perennial.k8s_io.klog.v2.loggingT.output.impl
+  sorries: 0 before, 0 after (each report: '1 of them reach no sorry')
+== k8s_robust_single_process
+  axioms 117 -> 117
+  axioms removed: klog.Errorf.implOk klog.Warningf.implOk
+  axioms added:   klog.Buffer.FormatHeader.implOk klog.loggingT.output.implOk
+  trusted opaques 172 -> 172
+  opaques removed: Perennial.k8s_io.klog.v2.Errorf.impl Perennial.k8s_io.klog.v2.Warningf.impl
+  opaques added:   Perennial.k8s_io.klog.v2.internal.buffer.Buffer.FormatHeader.impl Perennial.k8s_io.klog.v2.loggingT.output.impl
+  sorries: 0 before, 0 after (each report: '1 of them reach no sorry')
+== etcd_wal_safe
+  axioms 15 -> 15
+  axioms removed: none
+  axioms added:   none
+  trusted opaques 37 -> 37
+  opaques removed: none
+  opaques added:   none
+  sorries: 0 before, 0 after (each report: '1 of them reach no sorry')
+
+Hand-written definitions in the statement closures (each root's 'defs' list in .lake/tcb.json; before = /shared/tmp/land03/klogerr-before-tcbfull.json,
+lean's .lake/tcb.json; 'changed' = a differing dh hash, or a git diff -U0 2936070cedb..HEAD hunk overlapping the definition).
+Script: /shared/tmp/land03/strval/defs2.py.
+== etcd_safe (root records 1/1): definitions 337 -> 337; hand-written 337 -> 337
+  entered: 0 (0 generated); hand-written: none
+  left: 0 (0 generated); hand-written: none
+  changed (hash or diff hunk): 0 (0 generated); hand-written: none  (defs without hash: 294)
+== etcd_safe_nocrash (root records 1/1): definitions 337 -> 337; hand-written 337 -> 337
+  entered: 0 (0 generated); hand-written: none
+  left: 0 (0 generated); hand-written: none
+  changed (hash or diff hunk): 0 (0 generated); hand-written: none  (defs without hash: 294)
+== k8s_robust (root records 1/1): definitions 344 -> 344; hand-written 344 -> 344
+  entered: 0 (0 generated); hand-written: none
+  left: 0 (0 generated); hand-written: none
+  changed (hash or diff hunk): 0 (0 generated); hand-written: none  (defs without hash: 301)
+== k8s_safe_nocrash (root records 1/1): definitions 342 -> 342; hand-written 342 -> 342
+  entered: 0 (0 generated); hand-written: none
+  left: 0 (0 generated); hand-written: none
+  changed (hash or diff hunk): 0 (0 generated); hand-written: none  (defs without hash: 299)
+== k8s_robust_single_process (root records 1/1): definitions 320 -> 320; hand-written 320 -> 320
+  entered: 0 (0 generated); hand-written: none
+  left: 0 (0 generated); hand-written: none
+  changed (hash or diff hunk): 0 (0 generated); hand-written: none  (defs without hash: 272)
+== etcd_wal_safe (root records 1/1): definitions 113 -> 113; hand-written 113 -> 113
+  entered: 0 (0 generated); hand-written: none
+  left: 0 (0 generated); hand-written: none
+  changed (hash or diff hunk): 0 (0 generated); hand-written: none  (defs without hash: 96)
+
+klogInit (hand-written, Proof/k8s_io/apiserver/pkg/storage/etcd3/Base.lean, changes: seven new conjuncts):
+  in NO statement closure of the six (defs2: no hand-written definition enters, leaves or changes; klogInit's hash changed, so it would show).
+  Reached only in the axioms' meaning (deep-fingerprint graph; /shared/tmp/land03/klogerr/klogreach.py), by:
+    k8s_robust, k8s_robust_nocrash (k8s_safe_nocrash), k8s_robust_single_process:
+      before: klog.Errorf.implOk, klog.Warningf.implOk, tracing.Span.AddEvent.implOk, tracing.Span.End.implOk, tracing.Start.implOk
+      after:  klog.loggingT.output.implOk, tracing.Span.AddEvent.implOk, tracing.Span.End.implOk, tracing.Start.implOk
+      (klog.Buffer.FormatHeader.implOk reaches internal/buffer's isPkgInit, not klog's.)
+    etcd_robust, etcd_robust_nocrash, etcd_wal_safe: not reached, before or after.
+
+Verdict: the etcd statements and etcd_wal_safe: closures unchanged. The three k8s statements: same axiom and opaque counts, the approved swap
+(klog.Errorf/Warningf.implOk and their opaques out; klog.loggingT.output/Buffer.FormatHeader.implOk and their opaques in); no hand-written
+statement definition enters, leaves or changes; klogInit changes only inside the axioms' meaning. 0 sorries throughout.
+
+HEAD after the fix commit: 9e102602193 (renames klog.wp_Bytes_raw -> bytes.Buffer.Bytes.wp_proofRaw for the proof-names gate; a proof name only).
+Rerun of etc/gates.sh at 9e102602193: the tcb/collection lines are identical to these.

@@ -1,0 +1,51 @@
+land03-klogerr tcb check: merge land03-klogerr/2026-12-31 @ e057989000c (= zp3-ax-klogerr/2026-12-28 a3234b9bccb + lean 2936070cedb;
+one conflict, issues/INDEX.md, regenerated; no fix commits) vs lean 2936070cedb's baselines. Pins (lake-manifest.json; etc/goose.py's pins) identical
+to lean's; etc/goose.py's only change is the k8s-apiserver package-list entry for k8s.io/klog/v2/internal/buffer.
+Method: LAKE_OPTS/LAKE_PACKAGES=/shared/tmp/manifest-land03.json etc/tcb-report.py --check (main); --reuse --collection C --check for all 92 collections.
+Before-state JSON kept: /shared/tmp/land03/klogerr-before-tcb.json (.lake/tcb.prev.json), /shared/tmp/land03/klogerr-before-tcbfull.json (.lake/tcb.json, lean's).
+Logs: /shared/tmp/land03/klogerr/{tcbcheck.log,coll.log,coll-<name>.log,fpdiff.txt}.
+
+== Added/removed (main baseline, etc/tcb-baseline.txt) -- all expected
+  axioms removed: klog.Errorf.implOk 6861170859095501556, klog.Warningf.implOk 17883860396216375809
+  opaques removed: Perennial.k8s_io.klog.v2.Errorf.impl, Perennial.k8s_io.klog.v2.Warningf.impl
+  axioms added:  klog.loggingT.output.implOk 16691480819471919726
+                 klog.Buffer.FormatHeader.implOk 6940843801015973844
+                 (each a single fingerprint: one declaring module, Proof.k8s_io.klog.v2.ImplOk)
+  opaques added: Perennial.k8s_io.klog.v2.loggingT.output.impl, Perennial.k8s_io.klog.v2.internal.buffer.Buffer.FormatHeader.impl
+  sorries added/removed: none
+
+== Moved fingerprint rows (4); causes from fpdiff (before = lean's tcb.json, after = the merge's)
+  trace.Trace.LogIfLong.implOk   698633995319916415 -> 7498383485748126970   collections: main, clientgo-cache, clientgo-informers
+     changed: klog.v2.Assumptions, klog.v2.Errorf.impl, klog.v2.Warningf.impl, klog.v2.loggingT.TypeAssumptions
+     now reached (23, all k8s_io.klog.v2.*): internal.buffer.{Assumptions,Buffer + its fields/ty/zero_val/mk,GetBuffer(.impl),PutBuffer(.impl),buffers,
+       Buffer.FormatHeader.impl}, loggingT.{formatHeader,header,output,printf,printfDepth}.impl, timeNow, ... (full: fpdiff.txt)
+     cause: translated klog code (klog's Assumptions pin the table: Errorf/Warningf now translated bodies, output.impl swapped in). No klogInit.
+  tracing.Span.AddEvent.implOk   10999422704624246625 -> 1894037580565644203   collections: main, cacher, k8s, k8s-all-single-process, k8s-dist, k8s-robust
+  tracing.Span.End.implOk   16247526628891175832 -> 567559001135193382   collections: main, k8s, k8s-all-single-process, k8s-dist, k8s-robust
+  tracing.Start.implOk   13073427360949591533 -> 10716928441346805431   collections: main, k8s, k8s-all-single-process, k8s-dist, k8s-robust
+     (the three tracing rows, same causes) changed: storage.etcd3.klogInit, storage.etcd3.k8s_io_klog_v2_is_pkg_init_inst, klog.v2.Assumptions,
+       klog.v2.Errorf.impl, klog.v2.Warningf.impl, klog.v2.loggingT.TypeAssumptions
+     now reached (33): storage.etcd3.{klogBufferInit,klogBufferOwn,klogPooled,k8s_io_klog_v2_internal_buffer_is_pkg_init_inst}, pkg_id.k8s_io.klog.v2.internal.buffer,
+       internal.buffer.* (as above), loggingT.*.impl (as above), timeNow, traceLocation_typed_pointsto (+ _proof_1..3), loggerOptions_typed_pointsto._proof_4
+     cause: klogInit's seven facts (filter, skipHeaders, addDirHeader, toStderr, legacyStderrThresholdBehavior, traceLocation, timeNow), the buffer
+       package's init fact (klog's isPkgInit now includes internal/buffer's), and the translated klog code.
+  (No 'no longer reached' constants in any of the four.)
+
+== The two NEW axioms and the collections they enter
+  klog.loggingT.output.implOk     16691480819471919726  main, k8s, k8s-all-single-process, k8s-compactor, k8s-dist, k8s-robust
+  klog.Buffer.FormatHeader.implOk 6940843801015973844   main, k8s, k8s-all-single-process, k8s-compactor, k8s-dist, k8s-robust
+  (k8s-compactor had only klog.Errorf.implOk of the two old ones; the others had both.)
+
+== Collections: 83 of 92 pass. The 9 failing ones fail only on the rows above:
+  axioms swap + opaques swap (+ tracing rows): k8s, k8s-all-single-process, k8s-dist, k8s-robust (AddEvent, End, Start moved)
+  axioms swap + opaques swap: k8s-compactor (Errorf only out)
+  opaques swap only (no klog axiom; opaques reached through klog's Assumptions): cacher (+AddEvent moved), clientgo-cache (+LogIfLong),
+    clientgo-informers (+LogIfLong), clientgo-workqueue
+
+== Flags: NONE beyond the expected categories (Errorf/Warningf axiom+opaque removals, output/FormatHeader additions, rows moved by
+  klogInit's seven facts, the buffer init and the translated klog code). Note: the opaque swap enters four collections with no klog axiom
+  (cacher, clientgo-cache/-informers/-workqueue): the opaques are reached through klog's Assumptions (via the trace/tracing axioms), as
+  Errorf/Warningf.impl were before.
+
+HEAD after the fix commit: 9e102602193 (renames klog.wp_Bytes_raw -> bytes.Buffer.Bytes.wp_proofRaw for the proof-names gate; a proof name only).
+Rerun of etc/gates.sh at 9e102602193: the tcb/collection lines are identical to these.
