@@ -24,7 +24,7 @@
 # `roots PATTERN`: regular expressions selecting roots (etc/tcb-report.py --help);
 # `axiom X`/`sorry X`: the baseline, written by --check --update.
 roots ^Proof/go_etcd_io/etcd/server/v3/etcdserver/(Link|Results)\.lean$
-axiom auth.authStore.AuthInfoFromTLS.implOk 4034811326309541904
+axiom auth.authStore.AuthInfoFromTLS.implOk 14939319183601235717
 axiom auth.tokenSimple.genTokenPrefix.implOk 13785360651275242253
 axiom bcrypt.CompareHashAndPassword.implOk 1290256866603610096
 axiom bcrypt.GenerateFromPassword.implOk 5432595893155064016
