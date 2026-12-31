@@ -1,0 +1,64 @@
+land03-kloginit tcb check: merge land03-kloginit/2026-12-31 @ 4c4e8902a9d (9ba59e1cb6c = zp3-ax-kloginit/2026-12-28 60cf29f3846 + lean c613c109678,
+plus 4c4e8902a9d: gen-init allocates klog internal/clock's var _ so its Init builds) vs lean c613c109678's baselines.
+Method: LAKE_OPTS=... etc/tcb-report.py --check (main); --reuse --collection C --check for all 92 collections.
+Full lists: /shared/tmp/land03/kloginit/{tcbcheck.log,coll.log,fpdiff.txt}; before JSON /shared/tmp/land03/kloginit-before-tcb.json (head c613c109678).
+
+== Added/removed (main baseline)
+  axioms removed: klog.Background.implOk, klog.Verbose.InfoS.implOk, klog.Verbose.Infof.implOk   (expected)
+  opaques removed: Perennial.k8s_io.klog.v2.{Background,Verbose.InfoS,Verbose.Infof}.impl   (the three trusted opaque bodies those axioms were about; follows from the removals)
+  axioms added: none (no k8s_io.klog.v2.internal.clock.opaqueInitsOk, no other)
+  opaques added: none;  sorries added/removed: none
+
+== Fingerprint rows that moved (6, exactly E's list)
+  name | lean FP | new FP | collections
+  klog.Errorf.implOk | 10174484596664770838 | 6861170859095501556 | k8s k8s-all-single-process k8s-compactor k8s-dist k8s-robust
+  klog.Warningf.implOk | 9858358432592503483 | 17883860396216375809 | k8s k8s-all-single-process k8s-dist k8s-robust
+  tracing.Start.implOk | 9384687473910671770 | 13073427360949591533 | k8s k8s-all-single-process k8s-dist k8s-robust
+  tracing.Span.AddEvent.implOk | 5335967823829226015 | 10999422704624246625 | cacher k8s k8s-all-single-process k8s-dist k8s-robust
+  tracing.Span.End.implOk | 8298176701941336550 | 16247526628891175832 | k8s k8s-all-single-process k8s-dist k8s-robust
+  trace.Trace.LogIfLong.implOk | 17640128130954467092 | 698633995319916415 | clientgo-cache clientgo-informers (+ main)
+  No axiom's own statement text changed: git diff c613c109678..HEAD touches no axiom declaration (TrustedCode diff only removes opaques/the init.0 model; ImplOk axioms of the 6 rows unchanged).
+
+== Causes, per row (dh_graph diff of before vs after JSON)
+  Errorf, Warningf, Start, AddEvent, End: 22 changed, ~2085 newly reached, 1 no longer reached.
+    changed: logr.Assumptions, logr.Logger.TypeAssumptions, etcd3.github_com_go_logr_logr_is_pkg_init_inst, etcd3.k8s_io_klog_v2_is_pkg_init_inst,
+      etcd3.klogInit, klog.v2.Assumptions, klog.v2.{Background,Verbose.InfoS,Verbose.Infof,init.«0»}.impl (now translated bodies),
+      klog.v2.{Level,ObjectRef,klogger,kobjSlice,loggingT,moduleSpec,severityValue,traceLocation}.TypeAssumptions, klog.v2.flushDaemon{,.TypeAssumptions,.underlying,.zero_val}
+    no longer reached: klog.v2.flushDaemon.nonempty_type
+    newly reached by Go package: syscall 1085, os 460, flag 150, internal.poll 104, io.fs 97, klog/internal/clock 46, internal.filepathlite 41,
+      internal.syscall.unix 32, the file extension Fs 24, klog.v2 20, logr 13; plus pkg_id.* of those, and hand-written:
+      etcd3.logrInit, etcd3.k8s_io_klog_v2_internal_clock_is_pkg_init_inst (new with the branch), EtcdGrove.fmtErrorOk(+match_1), EtcdGrove.noArgStringSig
+      (existing, unchanged: reached through io.fs's/os's init facts, Proof/os/Init.lean, Proof/io/fs/Init.lean). (Start lacks noArgStringSig.)
+  LogIfLong: 19 changed (the same minus the three etcd3 pkg-init/klogInit names), 2046 newly reached (same packages; logr 4; no hand-written).
+  Verdict: matches E's causes: klog's init premise grows by flag and its imports incl. os with the file extension; translated klog/logr
+  code; klogInit/logrInit for the first five (LogIfLong reaches neither, as E said).
+
+== Collections
+  FAILED (expected rows only): cacher, clientgo-cache, clientgo-informers, clientgo-workqueue, k8s, k8s-all-single-process, k8s-compactor, k8s-dist, k8s-robust.
+  Removals per collection: InfoS.implOk gone in k8s, k8s-all-single-process, k8s-dist, k8s-robust; Infof.implOk gone in those + k8s-compactor;
+    Background.implOk gone in clientgo-workqueue; the three .impl opaques gone in all nine.
+  All other 83 collections match.
+
+== FLAG (outside the expected three removals and six rows)
+  clientgo-workqueue: 16 opaques NEW to the collection (already in the main baseline, so not new to the repository):
+    opaque Perennial.internal.poll.CopyFileRange.impl
+    opaque Perennial.internal.poll.FD.SetBlocking.impl
+    opaque Perennial.internal.poll.Splice.impl
+    opaque Perennial.internal.poll.newPoolPipe.impl
+    opaque Perennial.internal.syscall.unix.KernelVersionGE.impl
+    opaque Perennial.os.Getpagesize.impl
+    opaque Perennial.os.Getwd.impl
+    opaque Perennial.os.checkPidfd.impl
+    opaque Perennial.os.setStickyBit.impl
+    opaque Perennial.syscall.Accept.impl
+    opaque Perennial.syscall.Accept4.impl
+    opaque Perennial.syscall.Close.impl
+    opaque Perennial.syscall.Faccessat.impl
+    opaque Perennial.syscall.Getpagesize.impl
+    opaque Perennial.syscall.mmap.impl
+    opaque Perennial.syscall.munmap.impl
+  Likely cause (inferred, not traced constant by constant): the workqueue roots used Background.implOk; Background is now translated and its proof needs klog's isPkgInit (klogInit), whose
+  initializer reaches flag -> os -> syscall/internal.poll; their trusted .impl opaques now enter this collection. This is E's stated cause
+  (init premise grows by flag and os), but it is a collection-baseline move E did not list.
+
+== gates.sh (LAKE_PACKAGES/LAKE_OPTS=--packages=/shared/tmp/manifest-land03.json, PERENNIAL_CHECKOUT=/shared/perennial-8054856292): FAILED only on tcb (the 3 removals + 3 opaques + 6 rows above) and 'collections: 83 match, 9 differ' (the 9 above). build, links, goose, gen-init, issues, axiom-tok, tier, proof-names, bounds and the other checks are ok. Log: /shared/tmp/land03/kloginit/gates.log

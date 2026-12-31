@@ -1,0 +1,93 @@
+land03-kloginit closures: lean c613c109678 (before) vs merge land03-kloginit/2026-12-31 @ 4c4e8902a9d (after)
+Method: etc/tcb-report.py --reuse --roots '(^|\.)<thm>$' on the merge's build: /shared/tmp/land03/kloginit/roots-<thm>.md.
+before: /shared/tmp/land03/dgwlc/roots-<thm>.md (= lean c613c109678). Compared with /shared/tmp/land03/httpreq/cmp.py.
+Statement -> root: etcd_robust=etcd_safe, etcd_robust_nocrash=etcd_safe_nocrash, k8s_robust=k8s_robust, k8s_robust_nocrash=k8s_safe_nocrash,
+  k8s_robust_single_process=k8s_robust_single_process, etcd_wal_safe=etcd_wal_safe.
+
+== etcd_safe
+  axioms 98 -> 98
+  axioms removed: none
+  axioms added:   none
+  trusted opaques 145 -> 145
+  opaques removed: none
+  opaques added:   none
+  before etcd_safe.md:Unfinished proofs (`sorry`) they reach: 0
+  after etcd_safe.md:Unfinished proofs (`sorry`) they reach: 0
+== etcd_safe_nocrash
+  axioms 98 -> 98
+  axioms removed: none
+  axioms added:   none
+  trusted opaques 145 -> 145
+  opaques removed: none
+  opaques added:   none
+  before etcd_safe_nocrash.md:Unfinished proofs (`sorry`) they reach: 0
+  after etcd_safe_nocrash.md:Unfinished proofs (`sorry`) they reach: 0
+== k8s_robust
+  axioms 118 -> 116
+  axioms removed: klog.Verbose.InfoS.implOk klog.Verbose.Infof.implOk
+  axioms added:   none
+  trusted opaques 179 -> 176
+  opaques removed: Perennial.k8s_io.klog.v2.Background.impl Perennial.k8s_io.klog.v2.Verbose.InfoS.impl Perennial.k8s_io.klog.v2.Verbose.Infof.impl
+  opaques added:   none
+  before k8s_robust.md:Unfinished proofs (`sorry`) they reach: 0
+  after k8s_robust.md:Unfinished proofs (`sorry`) they reach: 0
+== k8s_safe_nocrash
+  axioms 118 -> 116
+  axioms removed: klog.Verbose.InfoS.implOk klog.Verbose.Infof.implOk
+  axioms added:   none
+  trusted opaques 179 -> 176
+  opaques removed: Perennial.k8s_io.klog.v2.Background.impl Perennial.k8s_io.klog.v2.Verbose.InfoS.impl Perennial.k8s_io.klog.v2.Verbose.Infof.impl
+  opaques added:   none
+  before k8s_safe_nocrash.md:Unfinished proofs (`sorry`) they reach: 0
+  after k8s_safe_nocrash.md:Unfinished proofs (`sorry`) they reach: 0
+== k8s_robust_single_process
+  axioms 119 -> 117
+  axioms removed: klog.Verbose.InfoS.implOk klog.Verbose.Infof.implOk
+  axioms added:   none
+  trusted opaques 175 -> 172
+  opaques removed: Perennial.k8s_io.klog.v2.Background.impl Perennial.k8s_io.klog.v2.Verbose.InfoS.impl Perennial.k8s_io.klog.v2.Verbose.Infof.impl
+  opaques added:   none
+  before k8s_robust_single_process.md:Unfinished proofs (`sorry`) they reach: 0
+  after k8s_robust_single_process.md:Unfinished proofs (`sorry`) they reach: 0
+== etcd_wal_safe
+  axioms 15 -> 15
+  axioms removed: none
+  axioms added:   none
+  trusted opaques 37 -> 37
+  opaques removed: none
+  opaques added:   none
+  before etcd_wal_safe.md:Unfinished proofs (`sorry`) they reach: 0
+  after etcd_wal_safe.md:Unfinished proofs (`sorry`) they reach: 0
+
+Hand-written definitions in the statements' closures (each root's 'defs' list in .lake/tcb.json, before = /shared/tmp/land03/kloginit-before-tcb.json
+at head c613c109678; 'changed' = a differing dh hash where one exists, or a git diff c613c109678..HEAD hunk overlapping the definition's lines):
+== etcd_safe: definitions 337 -> 337; hand-written 337 -> 337
+  entered: 0 (0 generated Code/GeneratedProof); hand-written: none
+  left: 0 (0 generated Code/GeneratedProof); hand-written: none
+  changed hash: 0 (0 generated); hand-written: none  (defs without hash: 311)
+== etcd_safe_nocrash: definitions 337 -> 337; hand-written 337 -> 337
+  entered: 0 (0 generated Code/GeneratedProof); hand-written: none
+  left: 0 (0 generated Code/GeneratedProof); hand-written: none
+  changed hash: 0 (0 generated); hand-written: none  (defs without hash: 311)
+== k8s_robust: definitions 344 -> 344; hand-written 344 -> 344
+  entered: 0 (0 generated Code/GeneratedProof); hand-written: none
+  left: 0 (0 generated Code/GeneratedProof); hand-written: none
+  changed hash: 0 (0 generated); hand-written: none  (defs without hash: 318)
+== k8s_safe_nocrash: definitions 342 -> 342; hand-written 342 -> 342
+  entered: 0 (0 generated Code/GeneratedProof); hand-written: none
+  left: 0 (0 generated Code/GeneratedProof); hand-written: none
+  changed hash: 0 (0 generated); hand-written: none  (defs without hash: 316)
+== k8s_robust_single_process: definitions 320 -> 320; hand-written 320 -> 320
+  entered: 0 (0 generated Code/GeneratedProof); hand-written: none
+  left: 0 (0 generated Code/GeneratedProof); hand-written: none
+  changed hash: 0 (0 generated); hand-written: none  (defs without hash: 289)
+== etcd_wal_safe: definitions 113 -> 113; hand-written 113 -> 113
+  entered: 0 (0 generated Code/GeneratedProof); hand-written: none
+  left: 0 (0 generated Code/GeneratedProof); hand-written: none
+  changed hash: 0 (0 generated); hand-written: none  (defs without hash: 113)
+
+Verdict: no hand-written definition enters, leaves or changes in any of the six statements' closures. The six statements' axioms and
+opaques change only in k8s's three: -2 axioms (klog.Verbose.InfoS/Infof.implOk) and -3 opaques (klog Background/InfoS/Infof .impl); no additions,
+0 sorries before and after. (klog.Background.implOk was in none of the six; it leaves clientgo-workqueue only.)
+Beneath the axioms (not the statements): hand-written klogInit changes and logrInit enters, as do the k8s_io_klog_v2/logr pkg-init instances,
+through the fingerprints of the five moved k8s rows (see /shared/tmp/coord-03/kloginit-tcb-check.txt); the approved causes.
