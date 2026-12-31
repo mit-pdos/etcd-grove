@@ -11,6 +11,7 @@ module
 
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbRangeStreamResponseWire
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbTxnResponse
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbSizeGuard
 
 @[expose] public section
 
@@ -176,7 +177,7 @@ instance rangeStreamRespRoC_persistent (l : Loc) (c : RangeStreamRespC) :
 
 /-- The present sub-message's size caches fresh, for good (I-N). -/
 def rangeStreamRespSubFresh (pr : Loc) (c : RangeStreamRespC) : IProp GF :=
-  match c.resp with | none => iprop(True) | some r => rangeRespFresh pr r
+  match c.resp with | none => iprop(True) | some r => guardF (rangeRespSize r) (rangeRespFresh pr r)
 
 instance rangeStreamRespSubFresh_persistent (pr : Loc) (c : RangeStreamRespC) :
     Persistent (rangeStreamRespSubFresh (GF := GF) pr c) := by
@@ -186,7 +187,7 @@ instance rangeStreamRespSubFresh_persistent (pr : Loc) (c : RangeStreamRespC) :
 /-- **The size caches of the frozen message and its sub-message fresh, for good** (`pbRangeStreamRespC`'s
 `PbCodecOk` witness; I-N). -/
 def rangeStreamRespFresh (l : Loc) (c : RangeStreamRespC) : IProp GF :=
-  iprop(pbFresh etcdserverpb.RangeStreamResponse l c.uf (rangeStreamRespSize c) ∗
+  iprop(guardF (rangeStreamRespSize c) (pbFresh etcdserverpb.RangeStreamResponse l c.uf (rangeStreamRespSize c)) ∗
     ∃ pr : Loc, l.[etcdserverpb.RangeStreamResponse, go!"RangeResponse"] ↦□ pr ∗ rangeStreamRespSubFresh pr c)
 
 instance rangeStreamRespFresh_persistent (l : Loc) (c : RangeStreamRespC) :

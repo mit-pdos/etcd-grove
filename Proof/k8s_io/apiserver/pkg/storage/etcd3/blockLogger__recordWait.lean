@@ -74,15 +74,9 @@ theorem blockLogger.recordWait.wp_proof
       · ipureintro; rfl
       iintro %sl ⟨Hsl, -⟩
       (try wp_auto)
-      wp_apply wp_V as %v -
+      wp_apply wp_V (W32 3) as %v %hv
       (try wp_auto)
-      wp_apply wp_InfoS v msg _ _ _ ?_ $$ [$Hsl] as -
-      · intro x hx
-        rw [show sint.nat (W64 (0 + 1)) = 1 by rfl, show sint.nat (W64 (0 + 1 + 1)) = 2 by rfl, show sint.nat (W64 (0 + 1 + 1 + 1)) = 3 by rfl, show sint.nat (W64 (0 + 1 + 1 + 1 + 1)) = 4 by rfl, show sint.nat (W64 (0 + 1 + 1 + 1 + 1 + 1)) = 5 by rfl, show sint.nat (W64 (0 + 1 + 1 + 1 + 1 + 1 + 1)) = 6 by rfl, show sint.nat (W64 (0 + 1 + 1 + 1 + 1 + 1 + 1 + 1)) = 7 by rfl, show sint.nat (W64 (0 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1)) = 8 by rfl, show sint.nat (W64 (0 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1)) = 9 by rfl] at hx
-        simp only [List.set_cons_succ, List.set_cons_zero, List.mem_cons, List.not_mem_nil,
-          or_false] at hx
-        rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
-          exact ⟨_, rfl, by simp⟩
+      wp_apply wp_InfoS v _ _ (hv (by decide))
       (try wp_auto)
       wp_apply (sync.Mutex.wp_Unlock _ _ (blockLoggerInv l)) $$ [Hlocked Hlt Hec Htw]
       · iframe #

@@ -68,6 +68,25 @@ abbrev QpxDecisions.PbModelAppend.specFail : Prop :=
       (∃ (bs' : List w8), b' ↦* bs' ∗ ownSliceCap w8 b' (DFrac.own 1)) ∗ sliceKeep w8 b b' ∗
       ⌜err = GoInterface.nil → ∀ k ∈ c.slots, ∀ s ∈ k.ids, models_lab.pbcodec.utf8Valid s = true⌝ }}
 
+/-- `specExact`: at every size and content, with no freshness: if the method returns `nil`, `b'` is `b` with exactly
+`qpDecsEnc c` appended (its size check compares what a sub-message appended with the size it wrote) and `c` marshals. -/
+abbrev QpxDecisions.PbModelAppend.specExact : Prop :=
+  ∀ (l : Loc) (dq ds du : DFrac) (ss : GoSlice) (ps : List Loc) (us : GoSlice) (c : QpDecsC)
+    (b : GoSlice) (bs : List w8) (cached : Bool),
+  l ≠ null →
+  {{ isPkgInit (PROP := IProp GF) pkg_id.sync.atomic ∗
+      l.[raxos.replica.src.Decisions, go!"DecidedSlots"] ↦{dq} ss ∗ ss ↦*{ds} ps ∗
+      ([∗list] p;k ∈ ps;c.slots, qpDecSlotRoC p k) ∗
+      l.[raxos.replica.src.Decisions, go!"unknownFields"] ↦{dq} us ∗ us ↦*{du} c.uf ∗
+      b ↦* bs ∗ ownSliceCap w8 b (DFrac.own 1) }}
+    (App (App (Val (l @!! go.GoType.PointerType raxos.replica.src.Decisions.ty @!! go!"PbModelAppend"))
+      (Val #b)) (Val #cached))
+  {{ (b' : GoSlice) (err : GoInterface), RET (PairV #b' #err);
+      l.[raxos.replica.src.Decisions, go!"DecidedSlots"] ↦{dq} ss ∗ ss ↦*{ds} ps ∗
+      l.[raxos.replica.src.Decisions, go!"unknownFields"] ↦{dq} us ∗ us ↦*{du} c.uf ∗
+      (⌜err = GoInterface.nil⌝ -∗
+        b' ↦* (bs ++ qpDecsEnc c) ∗ ownSliceCap w8 b' (DFrac.own 1) ∗ ⌜∀ k ∈ c.slots, ∀ s ∈ k.ids, models_lab.pbcodec.utf8Valid s = true⌝) }}
+
 end spec
 
 end EtcdGrove

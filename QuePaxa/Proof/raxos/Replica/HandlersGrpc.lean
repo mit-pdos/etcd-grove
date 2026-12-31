@@ -42,10 +42,6 @@ variable [raxos.replica.src.Assumptions] [raxos.proto.client.Assumptions]
 
 set_option goose.wp.extras true
 
-theorem rrIn_of_rrOk (rr : RR) (h : rrOk rr) : rrIn rr :=
-  ⟨h.1, fun p hp => ⟨(h.2.1 p hp).1, (h.2.1 p hp).2.1, (h.2.1 p hp).2.2.1⟩,
-    fun p hp => ⟨(h.2.2 p hp).1, (h.2.2 p hp).2.1, (h.2.2 p hp).2.2.1⟩⟩
-
 /-- **`GRPCConnection.ESP` meets `/Consensus/ESP`'s spec at recorder `k`** (any resource `S`). -/
 theorem esp_handlerOkG (γ : QNames) (k : Nat) (gc re : Loc) (S : IProp GF) :
     isPkgInit (PROP := IProp GF) pkg_id.raxos.replica.src ∗
@@ -113,7 +109,7 @@ theorem fetch_handlerOkG (γ : QNames) (k : Nat) (gc re : Loc) (S : IProp GF) :
   iintro %resp %err ⟨%Herr, %x, %qs, %bs, Hx, %Hlit, #Hqs, #Hbs, %Hfit, %Hbl, #Hregs⟩
   subst Herr
   ihave %Hsz := fetchReply_wire γ bs (by omega) $$ Hregs
-  imod pbDecideResponseT_send_intro resp x qs bs Hlit Hsz $$ [$Hpkg $Hx $Hqs $Hbs] with #Hsend
+  imod pbDecideResponseT_send_intro resp x qs bs Hlit Hsz (fun b hb => (Hfit b hb).1) $$ [$Hpkg $Hx $Hqs $Hbs] with #Hsend
   imodintro
   iapply HΨ
   iframe HS

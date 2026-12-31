@@ -1,22 +1,19 @@
 /-
-**`DecideRequest`'s grpc request model as protobuf's codec** (#81 K-a2, step S6 preparation, 2026-12-04;
-survey row 40, blockers E, B): `pbDecideRequestT` (`PerTypeConsensus.lean`, `FetchBatches`' request) restated
-over its instance `pbQpDecReqC`/`pbQpDecReqO` (`PbDecideRequest.lean`), with the bridge `CodecAtE`, read
-through the content's `ids`.
+**`DecideRequest`'s grpc request model** (`FetchBatches`' request), `pbDecideRequestT`: protobuf's codec at the
+instance `pbQpDecReqC`/`pbQpDecReqO` of its generated `PbModel*` methods (`PbDecideRequest.lean`), read through the
+content's `ids` (`pbDecideRequestT_codecAt`).
 
-- `send = recv` (a frozen request, as the old one, `repDReq l .discard ids`): the instance's frozen message
-  (`roC`) holding `ids`, with no unknown fields (`dReqMsgU`). No UTF-8 conjunct (question B, answer (ii): the
-  encodings `dReqReqEnc` carry `marshals`); no `isPkgInit` (see `EmptyCodec.lean`).
-- The instance's freeze law is #37's, to come (#81 7421134676): a hypothesis (`qpDecReqFreezeLaw`) of the
-  receive clause and of the producer's route (`dReqMsgU_of_lit`).
-- **The old `recv` does not follow** (blocker E, as `EmptyCodec.lean`): `ptDReq l .discard x`'s `inv pbRtN
-  (rtDReq l)` is QuePaxa's own sealed invariant, which no `roC` gives. What follows is the fields part
-  (`dReqMsgU_fields`: the `Ids` and unknown-fields cells frozen, the elements `↦*□ ids`, no unknown field).
+- `send = recv` (`dReqMsgU`, a frozen request): the instance's frozen message (`roC`) holding `ids`, with no unknown
+  fields. No string is pinned to valid UTF-8: the encodings `dReqReqEnc` carry it, and the marshal of a message with
+  an invalid string fails (`PbExactOk`), which the gRPC specs let fail the call.
+- The freeze law `qpDecReqFreezeLaw` (`qpDecReqOwnC_freeze`, `PbOwnFreeze.lean`) is a hypothesis of the receive
+  clause and of `dReqMsgU_of_lit` (a struct literal is a message to send); `dReqMsgU_fields`: the program's fields of
+  a received request.
 -/
 module
 
 public import Proof.google_golang_org.grpc.InvGrpcCodec
-public import QuePaxa.Proof.raxos.replica.src.PerTypeConsensus
+public import QuePaxa.Proof.raxos.replica.src.PerTypeConsensusDefs
 public import QuePaxa.Proof.raxos.replica.src.PbDecideRequest
 public import QuePaxa.Proof.raxos.replica.src.ConsensusCodecBase
 
@@ -44,7 +41,7 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 
-/-- **A `*DecideRequest` holding `ids`** (S6's restated `send` and `recv`, a frozen request): the instance's
+/-- **A `*DecideRequest` holding `ids`** (`send` and `recv`, a frozen request): the instance's
 frozen message holding `ids`, with no unknown fields. -/
 def dReqMsgU (l : Loc) (ids : List GoString) : IProp GF :=
   iprop(∃ c : QpDecReqC, (pbQpDecReqC (GF := GF)).data.roC l c ∗ ⌜c.ids = ids ∧ c.uf = []⌝)
@@ -52,22 +49,31 @@ def dReqMsgU (l : Loc) (ids : List GoString) : IProp GF :=
 instance dReqMsgU_persistent (l : Loc) (ids : List GoString) : Persistent (dReqMsgU (GF := GF) l ids) := by
   unfold dReqMsgU; rw [pbQpDecReqC_roC]; infer_instance
 
-/-- **`pbDecideRequestT` restated over the instance** (`dReqMsgU` its `send` and `recv`). -/
-def pbDecideRequestTU : ProtoMsg GF :=
-  { (pbDecideRequestT (GF := GF)).toProtoMsg with
-    send := dReqMsgU, recv := dReqMsgU, recv_persistent := fun l m => dReqMsgU_persistent l m }
+/-- **The message model of `*DecideRequest`, `FetchBatches`' request, over its instance**: protobuf's codec (`pbDecideRequestT_codecAt`),
+`enc` the encodings of its values. -/
+def pbDecideRequestT : ProtoMsgT GF where
+  ty := raxos.replica.src.DecideRequest.ty
+  M := List GoString
+  tree := dReqTree
+  enc := some dReqReqEnc
+  send := dReqMsgU
+  wireLen := fun ids => (encDReq ids).length
+  recv := dReqMsgU
+  recv_persistent := fun l m => dReqMsgU_persistent l m
+  blank l := iprop(l ↦ (zero_val raxos.replica.src.DecideRequest))
+  own l := iprop(∃ v : raxos.replica.src.DecideRequest, l ↦ v)
+  blank_own l := by iintro H; iexists _; iexact H
 
-theorem pbDecideRequestTU_send : (pbDecideRequestTU (GF := GF)).send = dReqMsgU := rfl
+theorem pbDecideRequestT_send : (pbDecideRequestT (GF := GF)).send = dReqMsgU := rfl
 
-/-- **The instance's freeze law** (#37's, to come: #81 7421134676): an owned `DecideRequest` can be frozen.
-A hypothesis until it lands. -/
+/-- **The instance's freeze law**: an owned `DecideRequest` can be frozen.
+A hypothesis here. -/
 abbrev qpDecReqFreezeLaw : Prop :=
   ∀ (l : Loc) (c : QpDecReqC),
     (pbQpDecReqO (GF := GF)).ownC l c ⊢ |={⊤}=> (pbQpDecReqC (GF := GF)).data.roC l c
 
 open Iris.ProofMode in
-/-- **What of the old `recv` the restated one gives** (`repDReq l .discard ids` without QuePaxa's runtime
-invariant `inv pbRtN (rtDReq l)`, which no `roC` gives: see the file header). -/
+/-- **The program's fields of a received message.** -/
 theorem dReqMsgU_fields (l : Loc) (ids : List GoString) :
     dReqMsgU (GF := GF) l ids ⊢
       ∃ x : raxos.replica.src.DecideRequest, fieldsDReq l .discard x ∗ ⌜x.unknownFields'.len = W64 0⌝ ∗
@@ -98,7 +104,7 @@ theorem dReqMsgU_fields (l : Loc) (ids : List GoString) :
   · iexact HIs
 
 open Iris.ProofMode in
-/-- **The producer's route to the restated message**: a struct literal (its unknown fields `nil`, so
+/-- **The producer's route to a message to send**: a struct literal (its unknown fields `nil`, so
 `↦* []` by `ownSlice_nil`) is an owned `DecideRequest` (the instance's intro law), frozen by the instance's
 freeze law. -/
 theorem dReqMsgU_of_lit (hfz : qpDecReqFreezeLaw (GF := GF)) (l : Loc) (v : raxos.replica.src.DecideRequest)
@@ -117,10 +123,10 @@ theorem dReqMsgU_of_lit (hfz : qpDecReqFreezeLaw (GF := GF)) (l : Loc) (v : raxo
   ipureintro; exact ⟨rfl, rfl⟩
 
 open Iris.ProofMode in
-/-- **The restated `pbDecideRequestT` is protobuf's codec at `pbQpDecReqC`** (given the instance's freeze
+/-- **`pbDecideRequestT` is protobuf's codec at `pbQpDecReqC`** (given the instance's freeze
 law). -/
-theorem pbDecideRequestTU_codecAt (hfz : qpDecReqFreezeLaw (GF := GF)) :
-    (pbDecideRequestTU (GF := GF)).CodecAtE dReqReqEnc pbQpDecReqC pbQpDecReqO (fun c => c.ids) := by
+theorem pbDecideRequestT_codecAt (hfz : qpDecReqFreezeLaw (GF := GF)) :
+    (pbDecideRequestT (GF := GF)).toProtoMsg.CodecAtE dReqReqEnc pbQpDecReqC pbQpDecReqO (fun c => c.ids) := by
   refine ⟨rfl, ?_, ?_, ?_, ?_, ?_⟩
   · -- soundness
     rintro m bs ⟨c, rfl, ⟨hm, hu⟩, rfl⟩
@@ -128,7 +134,7 @@ theorem pbDecideRequestTU_codecAt (hfz : qpDecReqFreezeLaw (GF := GF)) :
     rw [hu]; exact ufWire_nil _
   · -- the sender's message: frozen, comes back
     intro l m
-    rw [pbDecideRequestTU_send]
+    rw [pbDecideRequestT_send]
     unfold dReqMsgU
     rw [pbQpDecReqC_roC]
     iintro ⟨%c, #Hc, %Hm⟩

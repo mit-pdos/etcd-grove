@@ -1355,3 +1355,24 @@ spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/RequestOp__PbModelAppend.lean Requ
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/ResponseOp__PbModelAppend.lean ResponseOp.PbModelAppend.specExact 1
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/TxnRequest__PbModelAppend.lean TxnRequest.PbModelAppend.specExact 1
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/TxnResponse__PbModelAppend.lean TxnResponse.PbModelAppend.specExact 1
+# StatusResponse, RangeStreamResponse and WatchResponse, the same kind (#102 8160808684).
+spec Proof/go_etcd_io/etcd/api/v3/etcdserverpb/RangeStreamResponse__PbModelAppend.lean rangeStreamResp_rrAppendRoX 1
+spec Proof/go_etcd_io/etcd/api/v3/etcdserverpb/WatchResponse__PbModelAppend.lean watchRespEventAppendRoX 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/DowngradeInfo__PbModelAppend.lean DowngradeInfo.PbModelAppend.specExact 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/RangeStreamResponse__PbModelAppend.lean RangeStreamResponse.PbModelAppend.specExact 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/StatusResponse__PbModelAppend.lean StatusResponse.PbModelAppend.specExact 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/WatchResponse__PbModelAppend.lean WatchResponse.PbModelAppend.specExact 1
+spec Spec/go_etcd_io/etcd/api/v3/mvccpb/Event__PbModelAppend.lean mvccpb.Event.PbModelAppend.specExact 1
+# DowngradeRequest and DowngradeResponse, the same kind (#102 8161148914).
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/DowngradeRequest__PbModelAppend.lean DowngradeRequest.PbModelAppend.specExact 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/DowngradeResponse__PbModelAppend.lean DowngradeResponse.PbModelAppend.specExact 1
+# An owned KeyValue's size: cached, its own cache holds its content's stored size (#102 8160808684).
+spec Spec/go_etcd_io/etcd/api/v3/mvccpb/KeyValue__PbModelSize.lean mvccpb.KeyValue.PbModelSize.specOwned 1
+# QuePaxa's RecorderResponse, Decisions, DecideResponse and ProposerMessage and their sub-messages, the same kind.
+spec QuePaxa/Spec/raxos/replica/src/DecideResponse_ClientBatch__PbModelAppend.lean QpxDecideResponse_ClientBatch.PbModelAppend.specExact 1
+spec QuePaxa/Spec/raxos/replica/src/DecideResponse__PbModelAppend.lean QpxDecideResponse.PbModelAppend.specExact 1
+spec QuePaxa/Spec/raxos/replica/src/Decisions__PbModelAppend.lean QpxDecisions.PbModelAppend.specExact 1
+spec QuePaxa/Spec/raxos/replica/src/ProposerMessage_ClientBatch__PbModelAppend.lean QpxProposerMessage_ClientBatch.PbModelAppend.specExact 1
+spec QuePaxa/Spec/raxos/replica/src/ProposerMessage_Proposal__PbModelAppend.lean QpxProposerMessage_Proposal.PbModelAppend.specExact 1
+spec QuePaxa/Spec/raxos/replica/src/ProposerMessage__PbModelAppend.lean QpxProposerMessage.PbModelAppend.specExact 1
+spec QuePaxa/Spec/raxos/replica/src/RecorderResponse__PbModelAppend.lean QpxRecorderResponse.PbModelAppend.specExact 1

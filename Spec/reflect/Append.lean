@@ -5,10 +5,17 @@ slice with the object appended, as its `Value`, consuming the old slice's elemen
 (as Perennial's `slice.append`: with spare capacity the result shares the backing array); the
 variable is unchanged until `Set`.
 
+The length needs no premise: `Append` panics ("reflect.Value.Grow: slice overflow") when `len + 1`
+overflows an `int`, but the slice is owned in full and an `Obj` has heap cells, so it has fewer than
+`maxAddr = 2^47` elements (`objSlice_length_lt`, `Proof/reflect/Append.lean`;
+`notes/axiom-review/reflect-append.md`).
+
 Faithful: `Append` grows by `growslice` and copies the element, as `append` does
 (`reflect/value.go`; `TestAppendSet`).
 
-The trust boundary: an axiom, `Proof/reflect/Append.lean` (`reflect` is names-only; the reasoning principles of `Proof/reflect/Values.lean`; stage 7e-2, `notes/k8s-7e-2-draft.md` §5.2, attacked in `notes/k8s-7e-2-attack.md`). Lean-first (no Rocq counterpart).
+Proved from Perennial's spec of the translated body (`Proof/reflect/Append.lean`; an axiom until
+2026-12-28, over an opaque predicate; stage 7e-2, `notes/k8s-7e-2-draft.md` §5.2). Lean-first (no Rocq
+counterpart).
 -/
 module
 
@@ -48,7 +55,8 @@ abbrev reflect.Append.spec : Prop :=
       p ↦{dq} s ∗ s ↦* os ∗ ownSliceCap github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Obj s (DFrac.own 1) ∗
       q ↦{dq'} o }}
     (App (App (Val (@! _root_.Perennial.reflect.Append)) (Val #v)) (Val #esl))
-  {{ (w : _root_.Perennial.reflect.Value), RET #w; ∃ s', ⌜reflSliceV w github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Obj.ty s'⌝ ∗
+  {{ (w : _root_.Perennial.reflect.Value), RET #w; ∃ s',
+      w.holds (go.GoType.SliceType github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Obj.ty) (DFrac.own 1) s' ∗ ⌜w.flag' &&& W64 96 = W64 0⌝ ∗
       esl ↦*{dqe} [e] ∗
       s' ↦* (os ++ [o]) ∗ ownSliceCap github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Obj s' (DFrac.own 1) ∗
       p ↦{dq} s ∗ q ↦{dq'} o }}

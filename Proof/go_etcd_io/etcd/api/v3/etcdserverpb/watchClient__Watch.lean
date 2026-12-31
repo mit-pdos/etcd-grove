@@ -99,7 +99,7 @@ theorem watchClient.Watch.wp_proof
     iStructNamed «$r0»
     ipersist ClientStream
     ihave #Hw := cliBidiStreamIs_of_raw (GF := GF) (Req := v3rpc.pbWatchRequestU)
-      (Rep := v3rpc.pbWatchResponse) etcdserverpb.WatchRequest etcdserverpb.WatchResponse
+      (Rep := v3rpc.pbWatchResponseU) etcdserverpb.WatchRequest etcdserverpb.WatchResponse
       wp_Send wp_Recv wp_CloseSend wp_Context «$r0_ptr» cs γ Up
       (fun a md => iprop(⌜a ∈ addrs⌝ ∗ clientAttemptMd conn om md)) Dn cd' clientRes $$ [ClientStream]
     · iframe #

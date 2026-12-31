@@ -3,6 +3,7 @@ closes done, broadcasting the receipt for the reader's deposit to both ends. -/
 module
 
 public import Proof.io.PipeChannels
+public import Proof.io.PipeEnds
 public import Proof.io.ReaderStream
 public import Proof.io.Defs
 public import Perennial.Proof.sync.Link
@@ -79,13 +80,6 @@ theorem onceError.Store.wp_proofExact (a : Loc) (E : GoInterface → IProp GF) (
       iframe He
       first | iexact HE | (iright; imodintro; iexact Hnew)
     iapply HΦ; itrivial
-
-/-- Errors visible from Write and Read respectively. -/
-def writeErr (E : GoInterface → IProp GF) (e : GoInterface) : IProp GF :=
-  iprop(⌜e ≠ GoInterface.nil⌝ ∗ fmtErrorOkOrNil e ∗ E e)
-
-abbrev readErr (F : GoInterface → IProp GF) (e : GoInterface) : IProp GF :=
-  io.errAt (fun _ => F) [] e
 
 def errors (p : Loc) (E F : GoInterface → IProp GF) : IProp GF :=
   iprop(isPkgInit (PROP := IProp GF) pkg_id.sync ∗
@@ -246,14 +240,6 @@ theorem PipeWriter.Close.wp_proofExact (pw : Loc) (γ : Names) (T : IProp GF)
   · iapply io.errAt_nil
   iapply HΦ; itrivial
 
-/-- Evidence about the two possible default errors, shared between all pipes. -/
-def defaults (E F : GoInterface → IProp GF) : IProp GF :=
-  iprop((∃ e : GoInterface, globalAddr ErrClosedPipe ↦□ e ∗ □ writeErr E e ∗ readErr F e) ∗
-    ∃ e : GoInterface, globalAddr EOF ↦□ e ∗ readErr F e)
-
-instance defaults_persistent (E F : GoInterface → IProp GF) :
-    Persistent (defaults E F) := by unfold defaults; infer_instance
-
 /-- The pending permission for done goes to sync.Once. Both mutexes start
 with an empty error cell. -/
 theorem init_closeState (p : Loc) (γ : Names) (T : IProp GF) (E F : GoInterface → IProp GF)
@@ -280,66 +266,6 @@ theorem init_closeState (p : Loc) (γ : Names) (T : IProp GF) (E F : GoInterface
   iexists done, γd
   iframe Hd Honce
 
-omit [_root_.Perennial.io.Assumptions] in
-/-- The tree property of a snapshot error supplies the typing evidence for Read.
-Choose a pointer target of the error's own dynamic type when that type is a pointer. -/
-theorem readErr_errStrOk (e : GoInterface) :
-    http.errStrOk (GF := GF) e ⊢ readErr http.errStrOk e := by
-  iintro #He
-  unfold readErr io.errAt
-  isplitr
-  · iright; imodintro; iexact He
-  iunfold http.errStrOk at He
-  icases He with (%hn | ⟨%ei, %he, -, #Ht, -⟩)
-  · subst e
-    ipureintro; exact _root_.Perennial.io.ptrTyped_nil
-  subst e
-  by_cases h : ∃ t, ei.ty = go.GoType.PointerType t
-  · obtain ⟨t, ht⟩ := h
-    let i : GoInterfaceOk := ⟨go.GoType.PointerType t, #null⟩
-    have hp : ∀ j, GoInterface.ok i = GoInterface.ok j →
-        _root_.Perennial.errors.IsPointerError j := by
-      intro j hj
-      cases hj
-      exact ⟨t, null, rfl, rfl⟩
-    iunfold http.errTreeOk at Ht
-    icases Ht $$ %(GoInterface.ok i) %hp with ⟨%S, %M, %hs, -⟩
-    ipureintro
-    intro j _ hj _
-    cases hj
-    exact hs.2 ei i hs.1 rfl ht
-  ipureintro
-  intro j t hj ht
-  cases hj
-  exact (h ⟨t, ht⟩).elim
-
-theorem defaults_errStrOk :
-    isPkgInit (PROP := IProp GF) pkg_id.io ⊢ defaults http.errStrOk http.errStrOk := by
-  iintro #Hinit
-  ihave #Hi := _root_.Perennial.io.isInit_access $$ Hinit
-  icases Hi with ⟨-, -, -, -, #HEOF, -, -, -, -, #HCP, -⟩
-  iunfold _root_.Perennial.errors.newVar at HEOF HCP
-  icases HEOF with ⟨%x, #Hg, -, #HM⟩
-  icases HCP with ⟨%y, #Hg', -, #HM'⟩
-  ihave #Heof := http.errorString_errStrOk x _ $$ HM
-  ihave #Hclosed := http.errorString_errStrOk y _ $$ HM'
-  unfold defaults
-  isplitr
-  · iexists _
-    iframe Hg'
-    isplitr
-    · imodintro
-      unfold writeErr
-      isplitr
-      · ipureintro; simp [interface.mkOk]
-      iframe Hclosed
-      simp only [fmtErrorOkOrNil, interface.mkOk]
-      iapply EtcdGrove.errorString_fmtErrorOk y _ $$ HM'
-    iapply readErr_errStrOk $$ Hclosed
-  iexists _
-  iframe Hg
-  iapply readErr_errStrOk $$ Heof
-
 theorem reader_close_ok (pr : Loc) (γ : Names) (T : IProp GF) (E F : GoInterface → IProp GF) :
     closeState (structFieldRef PipeReader go!"pipe" pr) γ T E F ∗ ready γ T ⊢
       io.rcCloseOk (interface.mkOk (go.GoType.PointerType PipeReader.ty) #pr) := by
@@ -350,21 +276,6 @@ theorem reader_close_ok (pr : Loc) (γ : Names) (T : IProp GF) (E F : GoInterfac
   · ipureintro; rfl
   iintro !> %Φ !> - HΦ
   wp_apply PipeReader.Close.wp_proofExact pr γ T E F $$ [$Hcl $Hi]
-  iapply HΦ; ipureintro; rfl
-
-theorem reader_close_with_error_ok (pr : Loc) (γ : Names) (T : IProp GF)
-    (E F : GoInterface → IProp GF) (R : GoInterface → Prop) :
-    closeState (structFieldRef PipeReader go!"pipe" pr) γ T E F ∗ ready γ T ∗
-    □ (∀ e, ⌜R e⌝ -∗ ⌜e = GoInterface.nil⌝ ∨ □ writeErr E e) ⊢
-      io.rcCloseWithErrOk (interface.mkOk (go.GoType.PointerType PipeReader.ty) #pr) R := by
-  iintro ⟨#Hcl, #Hi, #HR⟩
-  unfold io.rcCloseWithErrOk
-  iexists ⟨go.GoType.PointerType PipeReader.ty, #pr⟩
-  isplitr
-  · ipureintro; rfl
-  iintro !> %e %Φ !> %h HΦ
-  ihave He := HR $$ %e %h
-  wp_apply PipeReader.CloseWithError.wp_proofExact pr γ T E F e $$ [$Hcl $Hi $He]
   iapply HΦ; ipureintro; rfl
 
 end Perennial.EtcdGrove.io.PipeExact

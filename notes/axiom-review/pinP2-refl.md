@@ -48,7 +48,7 @@ Perennial branch `pinP2-refl` (off the pinP2 batch, `859c606ed` + the lead's `79
 | axiom | outcome | evidence |
 |---|---|---|
 | `EtcdGrove.sort.SliceIsSorted.implOk` | **proved** (retired): `sort.SliceIsSorted.wp_proof` over the translated body, from Perennial's `internal.reflectlite.ValueOf.spec` and `Value.Len.spec` | `sort/slice.go:52-61` |
-| `EtcdGrove.reflect.Copy.implOk` | **partial**: the body is now the translated model (no opaque); the axiom stays, a statement about that body (true of it: the model copies `min(len)` elements of `v`'s slice into `w`'s and returns the count) | `reflect/value.go:2820` |
+| `EtcdGrove.reflect.Copy.implOk` | **proved 2026-12-28** (`Value.holds` in place of the opaque `reflSliceV`; Perennial's `reflect.wp_Copy`). At the time, partial: the body is now the translated model (no opaque); the axiom stays, a statement about that body (true of it: the model copies `min(len)` elements of `v`'s slice into `w`'s and returns the count) | `reflect/value.go:2820` |
 | `EtcdGrove.reflect.DeepEqual.implOk_pgidSet` | **option (a)**, unchanged: needs map primitives in reflectcore (above) | `reflect/deepequal.go` |
 | `EtcdGrove.reflect.DeepEqual.implOk_k8s` | **option (a)**, unchanged: needs map and struct-field primitives | `reflect/deepequal.go` |
 

@@ -6,8 +6,8 @@ panic: an argument whose `Error()` panics with a value whose `String()` panics t
 `catchPanic`, and a map written concurrently makes the runtime throw
 (`examples/premisefix/klogargs`). Until then both specs took any arguments.
 
-An argument is `fmt.argOkAt` its directive (`Spec/fmt/Errorf.lean`, `fmt`'s method verbs: what
-`Printf` needs), or a `[]string` the caller owns, at any fraction (`klog.strSliceArg`: `fmt` prints
+An argument is `fmt.argOkAtBase` its directive (`Spec/fmt/Errorf.lean`, `fmt`'s method verbs: what
+`Printf` needs), or a `[]string` the caller owns whole (`klog.strSliceArg`: `fmt` prints
 it by reflection, reading its elements and calling no method, under any verb; the compactor's
 `c.client.Endpoints()`, a fresh copy). Lean-first (no Rocq counterpart).
 -/
@@ -32,20 +32,20 @@ variable [go_gctx : GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 
-/-- **A `[]string` argument the caller owns**, at fraction `dq`: the interface holding the slice
+/-- **A `[]string` argument the caller owns** (whole, since 2026-12-28; until then at a fraction): the interface holding the slice
 `sl`, whose elements `ss` the caller reads. `fmt` prints a `[]string` by reflection under any verb,
 calling no method (a `[]string` has none; `string` neither), reading the elements, which the
 ownership keeps from being written meanwhile. -/
 def klog.strSliceArg (a : GoInterface) : IProp GF :=
-  iprop(∃ (sl : GoSlice) (ss : List GoString) (dq : DFrac),
-    ⌜a = interface.mkOk (go.GoType.SliceType go.string) #sl⌝ ∗ sl ↦*{dq} ss)
+  iprop(∃ (sl : GoSlice) (ss : List GoString),
+    ⌜a = interface.mkOk (go.GoType.SliceType go.string) #sl⌝ ∗ sl ↦* ss)
 
 /-- **One argument of a klog `printf`-style call under the directive `d`**: one `fmt` formats
-returning (`fmt.argOkAt` under `fmt`'s method verbs: `nil`, a predeclared basic value, an integer
+returning (`fmt.argOkAtBase` under `fmt`'s method verbs: `nil`, a predeclared basic value, an integer
 under a non-method verb, an error or `Stringer` whose method returns under a method verb other
 than `%#v`), or a `[]string` the caller owns (`klog.strSliceArg`). -/
 def klog.argOkAt (d : fmt.Directive) (a : GoInterface) : IProp GF :=
-  iprop(fmt.argOkAt fmt.methodVerbs d a ∨ klog.strSliceArg a)
+  iprop(fmt.argOkAtBase fmt.methodVerbs d a ∨ klog.strSliceArg a)
 
 /-- The arguments under the directives: one each, in order; those left over are printed under
 `%v` (`EXTRA`), as in `fmt.argsOkAt`. -/
@@ -71,9 +71,9 @@ theorem klog.argsOk_intro {format : GoString} {ds : List fmt.Directive} {xs : Li
   · ipureintro; exact h
   · iexact H
 
-/-- An argument `fmt.argOkAt` its directive is `klog.argOkAt` it. -/
+/-- An argument `fmt.argOkAtBase` its directive is `klog.argOkAt` it. -/
 theorem klog.argOkAt_of_fmt {d : fmt.Directive} {a : GoInterface} :
-    fmt.argOkAt (GF := GF) fmt.methodVerbs d a ⊢ klog.argOkAt d a := by
+    fmt.argOkAtBase (GF := GF) fmt.methodVerbs d a ⊢ klog.argOkAt d a := by
   unfold klog.argOkAt
   iintro H
   ileft
@@ -84,11 +84,11 @@ directive other than `%#v`/`%#w` (`%v`, `%s`). -/
 theorem klog.argOkAt_of_argOk {d : fmt.Directive} {a : GoInterface} :
     ⌜d.verb ∈ fmt.methodVerbs ∧ d.sharpV = false⌝ ∗ fmt.argOk (GF := GF) a ⊢ klog.argOkAt d a := by
   cases a with
-  | nil => unfold klog.argOkAt fmt.argOkAt; iintro _; ileft; itrivial
+  | nil => unfold klog.argOkAt fmt.argOkAtBase; iintro _; ileft; itrivial
   | ok ii =>
-    unfold klog.argOkAt fmt.argOkAt
+    unfold klog.argOkAt fmt.argOkAtBase
     iintro ⟨%h, H⟩
-    ileft; iright; iright; ileft
+    ileft; iright; iright
     isplitr
     · ipureintro
       refine ⟨h.1, h.2, fun hw => ?_⟩
@@ -101,7 +101,7 @@ theorem klog.argOkAt_of_argOk {d : fmt.Directive} {a : GoInterface} :
 theorem klog.argOkAt_string {d : fmt.Directive} (s : GoString) :
     ⊢ klog.argOkAt (GF := GF) d (interface.mkOk go.string #s) := by
   iapply klog.argOkAt_of_fmt
-  unfold fmt.argOkAt
+  unfold fmt.argOkAtBase
   ileft
   ipureintro
   exact (show _root_.Perennial.fmt.ArgsWf [interface.mkOk go.string #s] from
@@ -111,19 +111,19 @@ theorem klog.argOkAt_string {d : fmt.Directive} (s : GoString) :
 theorem klog.argOkAt_int64 {d : fmt.Directive} (n : w64) :
     ⊢ klog.argOkAt (GF := GF) d (interface.mkOk go.int64 #n) := by
   iapply klog.argOkAt_of_fmt
-  unfold fmt.argOkAt
+  unfold fmt.argOkAtBase
   ileft
   ipureintro
   exact (show _root_.Perennial.fmt.ArgsWf [interface.mkOk go.int64 #n] from
     .cons_int _ _ _ (.int64 _) .nil) _ (List.mem_singleton_self _)
 
 /-- A `[]string` the caller owns is `klog.argOkAt` any directive. -/
-theorem klog.argOkAt_strSlice {d : fmt.Directive} (sl : GoSlice) (ss : List GoString) (dq : DFrac) :
-    sl ↦*{dq} ss ⊢ klog.argOkAt (GF := GF) d (interface.mkOk (go.GoType.SliceType go.string) #sl) := by
+theorem klog.argOkAt_strSlice {d : fmt.Directive} (sl : GoSlice) (ss : List GoString) :
+    sl ↦* ss ⊢ klog.argOkAt (GF := GF) d (interface.mkOk (go.GoType.SliceType go.string) #sl) := by
   iintro H
   unfold klog.argOkAt klog.strSliceArg
   iright
-  iexists sl, ss, dq
+  iexists sl, ss
   isplitr
   · ipureintro; rfl
   · iexact H

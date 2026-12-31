@@ -113,17 +113,17 @@ theorem growSlice.wp_proof
           · ipureintro
             refine ⟨hrt, ?_, ?_, ?_, ?_⟩ <;> word
           inext
-          iintro %w %s' %hw Hcopy
+          iintro %w %s' Hw %hro Hcopy
           (try wp_auto)
           wp_bind
-          iapply Hcopy $$ %v %p %(DFrac.own 1) %s %_ %hv Hp Hit
+          iapply Hcopy $$ %v %p %(DFrac.own 1) %s %_ %hv Hw Hp Hit
           inext
-          iintro %r Hp Hit'
+          iintro %r Hw Hp Hit'
           (try wp_auto)
-          wp_apply (wp_Set v w (go.GoType.SliceType S.objTy) p GoSlice s s' rfl
-            (Or.inr ⟨S.objTy, rfl, hid⟩)) $$ [$Hp]
-            as Hp
-          · ipureintro; exact ⟨hv, Or.inr ⟨S.objTy, s', rfl, hw, HEq.rfl⟩⟩
+          wp_apply (wp_Set v w (go.GoType.SliceType S.objTy) p GoSlice s s' (DFrac.own 1) rfl
+            (reflectM.slice_not_interface _) (Or.inr ⟨S.objTy, rfl, hid⟩)) $$ [$Hp $Hw]
+            as ⟨Hp, -⟩
+          · ipureintro; exact ⟨hv, hro⟩
           iapply HΦ
           iexists s'
           iframe
@@ -139,12 +139,12 @@ theorem growSlice.wp_proof
           · ipureintro
             refine ⟨hrt, ?_, ?_⟩ <;> word
           inext
-          iintro %w %s' %hw %_ Hit'
+          iintro %w %s' Hw %hro %_ Hit'
           (try wp_auto)
-          wp_apply (wp_Set v w (go.GoType.SliceType S.objTy) p GoSlice s s' rfl
-            (Or.inr ⟨S.objTy, rfl, hid⟩)) $$ [$Hp]
-            as Hp
-          · ipureintro; exact ⟨hv, Or.inr ⟨S.objTy, s', rfl, hw, HEq.rfl⟩⟩
+          wp_apply (wp_Set v w (go.GoType.SliceType S.objTy) p GoSlice s s' (DFrac.own 1) rfl
+            (reflectM.slice_not_interface _) (Or.inr ⟨S.objTy, rfl, hid⟩)) $$ [$Hp $Hw]
+            as ⟨Hp, -⟩
+          · ipureintro; exact ⟨hv, hro⟩
           iapply HΦ
           iexists s'
           iframe

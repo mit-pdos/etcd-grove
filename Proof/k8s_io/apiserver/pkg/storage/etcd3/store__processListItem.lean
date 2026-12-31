@@ -109,12 +109,12 @@ theorem store.processListItem.wp_proof
     iapply HApp $$ %v %p %(DFrac.own 1) %s %os %e %_ %(DFrac.own 1) %q %o %_ [] Hp Hit Hesl Hobj
     · ipureintro; exact ⟨hv, he⟩
     inext
-    iintro %w %s' %hw Hp Hit' Hesl Hobj
+    iintro %w %s' Hw %hro Hp Hit' Hesl Hobj
     (try wp_auto)
-    wp_apply (wp_Set v w (go.GoType.SliceType c.S.objTy) p GoSlice s s' rfl
-      (Or.inr ⟨c.S.objTy, rfl, hid⟩)) $$ [$Hp]
-      as Hp
-    · ipureintro; exact ⟨hv, Or.inr ⟨c.S.objTy, s', rfl, hw, HEq.rfl⟩⟩
+    wp_apply (wp_Set v w (go.GoType.SliceType c.S.objTy) p GoSlice s s' (DFrac.own 1) rfl
+      (reflectM.slice_not_interface _) (Or.inr ⟨c.S.objTy, rfl, hid⟩)) $$ [$Hp $Hw]
+      as ⟨Hp, -⟩
+    · ipureintro; exact ⟨hv, hro⟩
     (try wp_auto)
     iapply HΦ
     iexists s'

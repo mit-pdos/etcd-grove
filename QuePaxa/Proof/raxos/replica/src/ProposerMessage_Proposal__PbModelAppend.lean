@@ -20,6 +20,7 @@ public import QuePaxa.Spec.raxos.replica.src.ProposerMessage_ClientBatch__PbMode
 public import QuePaxa.Spec.raxos.replica.src.ProposerMessage_ClientBatch__PbModelAppend
 public import Proof.go_etcd_io.raft.v3.PbEncLoop
 public import Proof.github_com.mit_pdos.etcd_grove.OmegaOnly
+public import Proof.github_com.mit_pdos.etcd_grove.ClearPropsLenient
 
 @[expose] public section
 
@@ -50,17 +51,24 @@ variable [models_lab.pbcodec.Assumptions]
 
 theorem qpPmPropSubFresh_kv2 (ps : List Loc) (c : QpPmPropC) (j : Nat) (p : Loc) (k : QpPmBatchC)
     (hp : ps[j]? = some p) (hk : c.batches[j]? = some k) (fr : Bool) :
-    (if fr then qpPmPropSubFresh (GF := GF) ps c else True) ⊢ (if fr then qpPmBatchFresh p k else True) := by
+    (if fr then qpPmPropSubFresh (GF := GF) ps c else True) ⊢ (if fr then guardF (qpPmBatchSize k) (qpPmBatchFresh p k) else True) := by
   cases fr
   · simp only [Bool.false_eq_true, ↓reduceIte]; iintro -; itrivial
   · simp only [↓reduceIte]; unfold qpPmPropSubFresh
     iintro #H
-    iapply (BigSepL2.bigSepL2_lookup (Φ := fun _ a b => qpPmBatchFresh (GF := GF) a b) hp hk)
+    iapply (BigSepL2.bigSepL2_lookup (Φ := fun _ a b => guardF (qpPmBatchSize b) (qpPmBatchFresh (GF := GF) a b)) hp hk)
     iexact H
 
 instance qpPmProp_ite_persistent2 (P Q : IProp GF) [Persistent P] [Persistent Q] (b : Bool) :
     Persistent (if b = true then P else Q) := by
   cases b <;> simp only [Bool.false_eq_true, ↓reduceIte] <;> infer_instance
+
+theorem qpPmBatchGuard_elim (p : Loc) (k : QpPmBatchC) (fr : Bool) (h : qpPmBatchSize k < 2 ^ 63) :
+    (if fr then guardF (qpPmBatchSize k) (qpPmBatchFresh (GF := GF) p k) else True) ⊢
+      (if fr then qpPmBatchFresh p k else True) := by
+  cases fr
+  · exact .rfl
+  · simp only [↓reduceIte]; exact guardF_elim _ _ h
 
 theorem qpPmProp_uint_nat_of_sint (X : w64) (n : Nat) (h : sint.Z X = n) : uint.nat X = n := by word
 
@@ -162,27 +170,82 @@ theorem QpxProposerMessage_Proposal.PbModelAppend.wp_proof
   have hbnd' := hbnd
   rcases c with ⟨x, y, z, kl, ks, u⟩
   simp only at hutf1 hutf Hsl1 Hll hbnd ⊢
-  -- `Priority`
-  wp_if_destruct
-  all_goals (try (wp_apply (wp_AppendTag _ _ _ _ (by decide) (by decide)) $$ [$Hb $Hcap] as %b4 ⟨Hb, Hcap, Hk4⟩
-                  ihave Hkp := sliceKeep_trans b _ b4 Hwf.1 $$ [$Hkp $Hk4]
-                  wp_apply wp_AppendVarint $$ [$Hb $Hcap] as %b5 ⟨Hb, Hcap, Hk5⟩
-                  ihave Hkp := sliceKeep_trans b _ b5 Hwf.1 $$ [$Hkp $Hk5]
-                  try wp_auto))
-  -- `ProposerId`
-  all_goals wp_if_destruct
-  all_goals (try (wp_apply (wp_AppendTag _ _ _ _ (by decide) (by decide)) $$ [$Hb $Hcap] as %b4 ⟨Hb, Hcap, Hk4⟩
-                  ihave Hkp := sliceKeep_trans b _ b4 Hwf.1 $$ [$Hkp $Hk4]
-                  wp_apply wp_AppendVarint $$ [$Hb $Hcap] as %b5 ⟨Hb, Hcap, Hk5⟩
-                  ihave Hkp := sliceKeep_trans b _ b5 Hwf.1 $$ [$Hkp $Hk5]
-                  try wp_auto))
-  -- `ThreadId`
-  all_goals wp_if_destruct
-  all_goals (try (wp_apply (wp_AppendTag _ _ _ _ (by decide) (by decide)) $$ [$Hb $Hcap] as %b4 ⟨Hb, Hcap, Hk4⟩
-                  ihave Hkp := sliceKeep_trans b _ b4 Hwf.1 $$ [$Hkp $Hk4]
-                  wp_apply wp_AppendVarint $$ [$Hb $Hcap] as %b5 ⟨Hb, Hcap, Hk5⟩
-                  ihave Hkp := sliceKeep_trans b _ b5 Hwf.1 $$ [$Hkp $Hk5]
-                  try wp_auto))
+  -- `Priority`, `ProposerId`, `ThreadId`, each joined at the bytes so far (`qpPmPropPreB` after the
+  -- three): the cases do not multiply, and the rest of the function is proved once
+  wp_join iprop(∃ bc : GoSlice, b_ptr ↦ bc ∗
+      bc ↦* (bs ++ (if x = 0 then [] else Wire.tag 1 0 ++ varintEnc (uint.nat x))) ∗
+      ownSliceCap w8 bc (DFrac.own 1) ∗ sliceKeep w8 b bc ∗ m_ptr ↦ l ∗
+      l.[raxos.replica.src.ProposerMessage_Proposal, go!"Priority"] ↦{dq} x) at next
+      with [b Hb Hcap Hkp m HF1] as ⟨%bc0, b, Hb, Hcap, Hkp, m, HF1⟩
+  · wp_if_destruct
+    all_goals (try (wp_apply (wp_AppendTag _ _ _ _ (by decide) (by decide)) $$ [$Hb $Hcap] as %b4 ⟨Hb, Hcap, Hk4⟩
+                    ihave Hkp := sliceKeep_trans b _ b4 Hwf.1 $$ [$Hkp $Hk4]
+                    wp_apply wp_AppendVarint $$ [$Hb $Hcap] as %b5 ⟨Hb, Hcap, Hk5⟩
+                    ihave Hkp := sliceKeep_trans b _ b5 Hwf.1 $$ [$Hkp $Hk5]
+                    try wp_auto))
+    all_goals
+      wp_join_done
+      iexists _
+      try simp only [show (W64 0 : w64) = 0 from rfl] at *
+      try (have hx : ¬ x = 0 := by assumption
+           rw [if_neg hx])
+      try (have hx : x = 0 := by assumption
+           rw [if_pos hx])
+      try simp only [ite_true, ↓reduceIte]
+      try simp only [Wire.FVal.payload, List.append_assoc, List.nil_append, List.append_nil,
+        show uint.nat (W64 1) = 1 from rfl, show uint.nat (W64 0) = 0 from rfl]
+      iframe
+      try iexact Hkp
+  wp_join iprop(∃ bc : GoSlice, b_ptr ↦ bc ∗
+      bc ↦* (bs ++ (if x = 0 then [] else Wire.tag 1 0 ++ varintEnc (uint.nat x)) ++ (if y = 0 then [] else Wire.tag 2 0 ++ varintEnc (uint.nat y))) ∗
+      ownSliceCap w8 bc (DFrac.own 1) ∗ sliceKeep w8 b bc ∗ m_ptr ↦ l ∗
+      l.[raxos.replica.src.ProposerMessage_Proposal, go!"ProposerId"] ↦{dq} y) at next
+      with [b Hb Hcap Hkp m HF2] as ⟨%bc1, b, Hb, Hcap, Hkp, m, HF2⟩
+  · wp_if_destruct
+    all_goals (try (wp_apply (wp_AppendTag _ _ _ _ (by decide) (by decide)) $$ [$Hb $Hcap] as %b4 ⟨Hb, Hcap, Hk4⟩
+                    ihave Hkp := sliceKeep_trans b _ b4 Hwf.1 $$ [$Hkp $Hk4]
+                    wp_apply wp_AppendVarint $$ [$Hb $Hcap] as %b5 ⟨Hb, Hcap, Hk5⟩
+                    ihave Hkp := sliceKeep_trans b _ b5 Hwf.1 $$ [$Hkp $Hk5]
+                    try wp_auto))
+    all_goals
+      wp_join_done
+      iexists _
+      try simp only [show (W64 0 : w64) = 0 from rfl] at *
+      try (have hy : ¬ y = 0 := by assumption
+           rw [if_neg hy])
+      try (have hy : y = 0 := by assumption
+           rw [if_pos hy])
+      try simp only [ite_true, ↓reduceIte]
+      try simp only [Wire.FVal.payload, List.append_assoc, List.nil_append, List.append_nil,
+        show uint.nat (W64 2) = 2 from rfl, show uint.nat (W64 0) = 0 from rfl]
+      iframe
+      try iexact Hkp
+  wp_join iprop(∃ bc : GoSlice, b_ptr ↦ bc ∗
+      bc ↦* (bs ++ qpPmPropPreB rc) ∗
+      ownSliceCap w8 bc (DFrac.own 1) ∗ sliceKeep w8 b bc ∗ m_ptr ↦ l ∗
+      l.[raxos.replica.src.ProposerMessage_Proposal, go!"ThreadId"] ↦{dq} z) at next
+      with [b Hb Hcap Hkp m HF3] as ⟨%bc2, b, Hb, Hcap, Hkp, m, HF3⟩
+  · wp_if_destruct
+    all_goals (try (wp_apply (wp_AppendTag _ _ _ _ (by decide) (by decide)) $$ [$Hb $Hcap] as %b4 ⟨Hb, Hcap, Hk4⟩
+                    ihave Hkp := sliceKeep_trans b _ b4 Hwf.1 $$ [$Hkp $Hk4]
+                    wp_apply wp_AppendVarint $$ [$Hb $Hcap] as %b5 ⟨Hb, Hcap, Hk5⟩
+                    ihave Hkp := sliceKeep_trans b _ b5 Hwf.1 $$ [$Hkp $Hk5]
+                    try wp_auto))
+    all_goals
+      wp_join_done
+      iexists _
+      subst hrc
+      simp only [qpPmPropPreB, List.append_assoc]
+      try simp only [show (W64 0 : w64) = 0 from rfl] at *
+      try (have hz : ¬ z = 0 := by assumption
+           rw [if_neg hz])
+      try (have hz : z = 0 := by assumption
+           rw [if_pos hz])
+      try simp only [ite_true, ↓reduceIte]
+      try simp only [Wire.FVal.payload, List.append_assoc, List.nil_append, List.append_nil,
+        show uint.nat (W64 3) = 3 from rfl, show uint.nat (W64 0) = 0 from rfl]
+      iframe
+      try iexact Hkp
   -- `Ids`
   all_goals
     ihave HI : (∃ (j : Nat) (bc : GoSlice) (ev : GoString), "i1" ∷ i_ptr ↦ W64 j ∗ "b" ∷ b_ptr ↦ bc ∗
@@ -286,12 +349,13 @@ theorem QpxProposerMessage_Proposal.PbModelAppend.wp_proof
       have hen' : rc.batches[j]? = some en := by subst hrc; exact hen
       have hkb : qpPmBatchSize en < 2 ^ 48 := qpPmBatchRecSize_bound rc j en hen' bs.length (by subst hrc; exact hbnd')
       ihave #Hx := BigSepL2.bigSepL2_lookup (Φ := fun _ a b => qpPmBatchRoC (GF := GF) a b) hp hen $$ Hks
-      ihave #Hxf := qpPmPropSubFresh_kv2 ps rc j p en hp hen' cached $$ [Hsf]
+      ihave #Hxg := qpPmPropSubFresh_kv2 ps rc j p en hp hen' cached $$ [Hsf]
       · subst hrc; iexact Hsf
+      ihave #Hxf := qpPmBatchGuard_elim p en cached (by omega) $$ Hxg
       wp_apply (wp_load_slice_index (V := Loc) ss (sint.Z (W64 (j : Int))) ps ds p h0) $$ [HS] as HS
       · iframe; ipureintro; rw [hsj]; exact hp
       try wp_auto
-      wp_apply (wp_SlotSize p en cached cached id) $$ [$Hpkg $Hx $Hxf] as %kw ⟨%Hkw, -⟩
+      wp_apply (wp_SlotSize p en cached cached (fun h _ => h)) $$ [$Hpkg $Hx $Hxf] as %kw ⟨%Hkw, -⟩
       have hkw : sint.Z kw = qpPmBatchSize en := Hkw (by omega)
       try wp_auto
       wp_apply (wp_AppendTag _ _ _ _ (by assumption) (by assumption)) $$ [$Hb $Hcap] as %b1 ⟨Hb, Hcap, Hk1⟩
@@ -393,27 +457,82 @@ theorem QpxProposerMessage_Proposal.PbModelAppend.wp_proofFail
   have hbnd' := hbnd
   rcases c with ⟨x, y, z, kl, ks, u⟩
   simp only at Hsl1 Hll hbnd ⊢
-  -- `Priority`
-  wp_if_destruct
-  all_goals (try (wp_apply (wp_AppendTag _ _ _ _ (by decide) (by decide)) $$ [$Hb $Hcap] as %b4 ⟨Hb, Hcap, Hk4⟩
-                  ihave Hkp := sliceKeep_trans b _ b4 Hwf.1 $$ [$Hkp $Hk4]
-                  wp_apply wp_AppendVarint $$ [$Hb $Hcap] as %b5 ⟨Hb, Hcap, Hk5⟩
-                  ihave Hkp := sliceKeep_trans b _ b5 Hwf.1 $$ [$Hkp $Hk5]
-                  try wp_auto))
-  -- `ProposerId`
-  all_goals wp_if_destruct
-  all_goals (try (wp_apply (wp_AppendTag _ _ _ _ (by decide) (by decide)) $$ [$Hb $Hcap] as %b4 ⟨Hb, Hcap, Hk4⟩
-                  ihave Hkp := sliceKeep_trans b _ b4 Hwf.1 $$ [$Hkp $Hk4]
-                  wp_apply wp_AppendVarint $$ [$Hb $Hcap] as %b5 ⟨Hb, Hcap, Hk5⟩
-                  ihave Hkp := sliceKeep_trans b _ b5 Hwf.1 $$ [$Hkp $Hk5]
-                  try wp_auto))
-  -- `ThreadId`
-  all_goals wp_if_destruct
-  all_goals (try (wp_apply (wp_AppendTag _ _ _ _ (by decide) (by decide)) $$ [$Hb $Hcap] as %b4 ⟨Hb, Hcap, Hk4⟩
-                  ihave Hkp := sliceKeep_trans b _ b4 Hwf.1 $$ [$Hkp $Hk4]
-                  wp_apply wp_AppendVarint $$ [$Hb $Hcap] as %b5 ⟨Hb, Hcap, Hk5⟩
-                  ihave Hkp := sliceKeep_trans b _ b5 Hwf.1 $$ [$Hkp $Hk5]
-                  try wp_auto))
+  -- `Priority`, `ProposerId`, `ThreadId`, each joined at the bytes so far (`qpPmPropPreB` after the
+  -- three): the cases do not multiply, and the rest of the function is proved once
+  wp_join iprop(∃ bc : GoSlice, b_ptr ↦ bc ∗
+      bc ↦* (bs ++ (if x = 0 then [] else Wire.tag 1 0 ++ varintEnc (uint.nat x))) ∗
+      ownSliceCap w8 bc (DFrac.own 1) ∗ sliceKeep w8 b bc ∗ m_ptr ↦ l ∗
+      l.[raxos.replica.src.ProposerMessage_Proposal, go!"Priority"] ↦{dq} x) at next
+      with [b Hb Hcap Hkp m HF1] as ⟨%bc0, b, Hb, Hcap, Hkp, m, HF1⟩
+  · wp_if_destruct
+    all_goals (try (wp_apply (wp_AppendTag _ _ _ _ (by decide) (by decide)) $$ [$Hb $Hcap] as %b4 ⟨Hb, Hcap, Hk4⟩
+                    ihave Hkp := sliceKeep_trans b _ b4 Hwf.1 $$ [$Hkp $Hk4]
+                    wp_apply wp_AppendVarint $$ [$Hb $Hcap] as %b5 ⟨Hb, Hcap, Hk5⟩
+                    ihave Hkp := sliceKeep_trans b _ b5 Hwf.1 $$ [$Hkp $Hk5]
+                    try wp_auto))
+    all_goals
+      wp_join_done
+      iexists _
+      try simp only [show (W64 0 : w64) = 0 from rfl] at *
+      try (have hx : ¬ x = 0 := by assumption
+           rw [if_neg hx])
+      try (have hx : x = 0 := by assumption
+           rw [if_pos hx])
+      try simp only [ite_true, ↓reduceIte]
+      try simp only [Wire.FVal.payload, List.append_assoc, List.nil_append, List.append_nil,
+        show uint.nat (W64 1) = 1 from rfl, show uint.nat (W64 0) = 0 from rfl]
+      iframe
+      try iexact Hkp
+  wp_join iprop(∃ bc : GoSlice, b_ptr ↦ bc ∗
+      bc ↦* (bs ++ (if x = 0 then [] else Wire.tag 1 0 ++ varintEnc (uint.nat x)) ++ (if y = 0 then [] else Wire.tag 2 0 ++ varintEnc (uint.nat y))) ∗
+      ownSliceCap w8 bc (DFrac.own 1) ∗ sliceKeep w8 b bc ∗ m_ptr ↦ l ∗
+      l.[raxos.replica.src.ProposerMessage_Proposal, go!"ProposerId"] ↦{dq} y) at next
+      with [b Hb Hcap Hkp m HF2] as ⟨%bc1, b, Hb, Hcap, Hkp, m, HF2⟩
+  · wp_if_destruct
+    all_goals (try (wp_apply (wp_AppendTag _ _ _ _ (by decide) (by decide)) $$ [$Hb $Hcap] as %b4 ⟨Hb, Hcap, Hk4⟩
+                    ihave Hkp := sliceKeep_trans b _ b4 Hwf.1 $$ [$Hkp $Hk4]
+                    wp_apply wp_AppendVarint $$ [$Hb $Hcap] as %b5 ⟨Hb, Hcap, Hk5⟩
+                    ihave Hkp := sliceKeep_trans b _ b5 Hwf.1 $$ [$Hkp $Hk5]
+                    try wp_auto))
+    all_goals
+      wp_join_done
+      iexists _
+      try simp only [show (W64 0 : w64) = 0 from rfl] at *
+      try (have hy : ¬ y = 0 := by assumption
+           rw [if_neg hy])
+      try (have hy : y = 0 := by assumption
+           rw [if_pos hy])
+      try simp only [ite_true, ↓reduceIte]
+      try simp only [Wire.FVal.payload, List.append_assoc, List.nil_append, List.append_nil,
+        show uint.nat (W64 2) = 2 from rfl, show uint.nat (W64 0) = 0 from rfl]
+      iframe
+      try iexact Hkp
+  wp_join iprop(∃ bc : GoSlice, b_ptr ↦ bc ∗
+      bc ↦* (bs ++ qpPmPropPreB rc) ∗
+      ownSliceCap w8 bc (DFrac.own 1) ∗ sliceKeep w8 b bc ∗ m_ptr ↦ l ∗
+      l.[raxos.replica.src.ProposerMessage_Proposal, go!"ThreadId"] ↦{dq} z) at next
+      with [b Hb Hcap Hkp m HF3] as ⟨%bc2, b, Hb, Hcap, Hkp, m, HF3⟩
+  · wp_if_destruct
+    all_goals (try (wp_apply (wp_AppendTag _ _ _ _ (by decide) (by decide)) $$ [$Hb $Hcap] as %b4 ⟨Hb, Hcap, Hk4⟩
+                    ihave Hkp := sliceKeep_trans b _ b4 Hwf.1 $$ [$Hkp $Hk4]
+                    wp_apply wp_AppendVarint $$ [$Hb $Hcap] as %b5 ⟨Hb, Hcap, Hk5⟩
+                    ihave Hkp := sliceKeep_trans b _ b5 Hwf.1 $$ [$Hkp $Hk5]
+                    try wp_auto))
+    all_goals
+      wp_join_done
+      iexists _
+      subst hrc
+      simp only [qpPmPropPreB, List.append_assoc]
+      try simp only [show (W64 0 : w64) = 0 from rfl] at *
+      try (have hz : ¬ z = 0 := by assumption
+           rw [if_neg hz])
+      try (have hz : z = 0 := by assumption
+           rw [if_pos hz])
+      try simp only [ite_true, ↓reduceIte]
+      try simp only [Wire.FVal.payload, List.append_assoc, List.nil_append, List.append_nil,
+        show uint.nat (W64 3) = 3 from rfl, show uint.nat (W64 0) = 0 from rfl]
+      iframe
+      try iexact Hkp
   -- `Ids`
   all_goals
     ihave HI : (∃ (j : Nat) (bc : GoSlice) (ev : GoString), "i1" ∷ i_ptr ↦ W64 j ∗ "b" ∷ b_ptr ↦ bc ∗
@@ -534,12 +653,13 @@ theorem QpxProposerMessage_Proposal.PbModelAppend.wp_proofFail
       have hen' : rc.batches[j]? = some en := by subst hrc; exact hen
       have hkb : qpPmBatchSize en < 2 ^ 48 := qpPmBatchRecSize_bound rc j en hen' bs.length (by subst hrc; exact hbnd')
       ihave #Hx := BigSepL2.bigSepL2_lookup (Φ := fun _ a b => qpPmBatchRoC (GF := GF) a b) hp hen $$ Hks
-      ihave #Hxf := qpPmPropSubFresh_kv2 ps rc j p en hp hen' cached $$ [Hsf]
+      ihave #Hxg := qpPmPropSubFresh_kv2 ps rc j p en hp hen' cached $$ [Hsf]
       · subst hrc; iexact Hsf
+      ihave #Hxf := qpPmBatchGuard_elim p en cached (by omega) $$ Hxg
       wp_apply (wp_load_slice_index (V := Loc) ss (sint.Z (W64 (j : Int))) ps ds p h0) $$ [HS] as HS
       · iframe; ipureintro; rw [hsj]; exact hp
       try wp_auto
-      wp_apply (wp_SlotSize p en cached cached id) $$ [$Hpkg $Hx $Hxf] as %kw ⟨%Hkw, -⟩
+      wp_apply (wp_SlotSize p en cached cached (fun h _ => h)) $$ [$Hpkg $Hx $Hxf] as %kw ⟨%Hkw, -⟩
       have hkw : sint.Z kw = qpPmBatchSize en := Hkw (by omega)
       try wp_auto
       wp_apply (wp_AppendTag _ _ _ _ (by assumption) (by assumption)) $$ [$Hb $Hcap] as %b1 ⟨Hb, Hcap, Hk1⟩
@@ -627,6 +747,323 @@ theorem QpxProposerMessage_Proposal.PbModelAppend.wp_proofFail
       iframe
       ipureintro
       intro _
+      exact ⟨Hok1, Hok⟩
+
+/-! ## At every size (`specExact`): the same path, a sub-message's size known only once compared with what was appended -/
+
+set_option maxHeartbeats 400000000 in
+theorem QpxProposerMessage_Proposal.PbModelAppend.wp_proofExact
+    (wp_AppendTag : models_lab.pbcodec.AppendTag.spec (GF := GF) (hG := hG))
+    (wp_AppendString : models_lab.pbcodec.AppendString.spec (GF := GF) (hG := hG))
+    (wp_ValidString : models_lab.pbcodec.ValidString.spec (GF := GF) (hG := hG))
+    (wp_AppendVarint : models_lab.pbcodec.AppendVarint.spec (GF := GF) (hG := hG))
+    (wp_SlotSize : QpxProposerMessage_ClientBatch.PbModelSize.spec (GF := GF) (hG := hG))
+    (wp_SlotAppend : QpxProposerMessage_ClientBatch.PbModelAppend.specExact (GF := GF) (hG := hG)) :
+    QpxProposerMessage_Proposal.PbModelAppend.specExact (GF := GF) (hG := hG) := by
+  intro l dq d1 ds du s1 ss ps us c b bs cached Hl
+  wp_start as ⟨Hf, HS1, HP, HS, #Hks, #Hsf, HU, HUs, Hb, Hcap⟩
+  ihave %Hwf := ownSlice_wf _ _ _ $$ Hb
+  ihave Hkp := sliceKeep_refl (V := w8) b Hwf
+  iunfold qpPmPropFields at Hf
+  icases Hf with ⟨HF1, HF2, HF3, HF4⟩
+  ihave %Hsl1 := ownSlice_len _ _ _ $$ HS1
+  ihave %Hbl := ownSlice_len _ _ _ $$ Hb
+  ihave %Hsl := ownSlice_len _ _ _ $$ HS
+  ihave %Hll := BigSepL2.bigSepL2_length $$ Hks
+  have hn1 : uint.nat (W64 1) < 2 ^ 61 := by decide
+  have hn2 : uint.nat (W64 2) < 2 ^ 61 := by decide
+  have hn3 : uint.nat (W64 3) < 2 ^ 61 := by decide
+  have hn4 : uint.nat (W64 4) < 2 ^ 61 := by decide
+  have hn5 : uint.nat (W64 5) < 2 ^ 61 := by decide
+  have ht0 : uint.nat (W64 0) < 8 := by decide
+  have ht2 : uint.nat (W64 2) < 8 := by decide
+  wp_auto
+  simp only [decide_eq_false Hl]
+  wp_auto
+  obtain ⟨rc, hrc⟩ : ∃ rc, rc = c := ⟨c, rfl⟩
+  rcases c with ⟨x, y, z, kl, ks, u⟩
+  simp only at Hsl1 Hll ⊢
+  -- `Priority`, `ProposerId`, `ThreadId`, each joined at the bytes so far (`qpPmPropPreB` after the
+  -- three): the cases do not multiply, and the rest of the function is proved once
+  wp_join iprop(∃ bc : GoSlice, b_ptr ↦ bc ∗
+      bc ↦* (bs ++ (if x = 0 then [] else Wire.tag 1 0 ++ varintEnc (uint.nat x))) ∗
+      ownSliceCap w8 bc (DFrac.own 1) ∗ sliceKeep w8 b bc ∗ m_ptr ↦ l ∗
+      l.[raxos.replica.src.ProposerMessage_Proposal, go!"Priority"] ↦{dq} x) at next
+      with [b Hb Hcap Hkp m HF1] as ⟨%bc0, b, Hb, Hcap, Hkp, m, HF1⟩
+  · wp_if_destruct
+    all_goals (try (wp_apply (wp_AppendTag _ _ _ _ (by decide) (by decide)) $$ [$Hb $Hcap] as %b4 ⟨Hb, Hcap, Hk4⟩
+                    ihave Hkp := sliceKeep_trans b _ b4 Hwf.1 $$ [$Hkp $Hk4]
+                    wp_apply wp_AppendVarint $$ [$Hb $Hcap] as %b5 ⟨Hb, Hcap, Hk5⟩
+                    ihave Hkp := sliceKeep_trans b _ b5 Hwf.1 $$ [$Hkp $Hk5]
+                    try wp_auto))
+    all_goals
+      wp_join_done
+      iexists _
+      try simp only [show (W64 0 : w64) = 0 from rfl] at *
+      try (have hx : ¬ x = 0 := by assumption
+           rw [if_neg hx])
+      try (have hx : x = 0 := by assumption
+           rw [if_pos hx])
+      try simp only [ite_true, ↓reduceIte]
+      try simp only [Wire.FVal.payload, List.append_assoc, List.nil_append, List.append_nil,
+        show uint.nat (W64 1) = 1 from rfl, show uint.nat (W64 0) = 0 from rfl]
+      iframe
+      try iexact Hkp
+  wp_join iprop(∃ bc : GoSlice, b_ptr ↦ bc ∗
+      bc ↦* (bs ++ (if x = 0 then [] else Wire.tag 1 0 ++ varintEnc (uint.nat x)) ++ (if y = 0 then [] else Wire.tag 2 0 ++ varintEnc (uint.nat y))) ∗
+      ownSliceCap w8 bc (DFrac.own 1) ∗ sliceKeep w8 b bc ∗ m_ptr ↦ l ∗
+      l.[raxos.replica.src.ProposerMessage_Proposal, go!"ProposerId"] ↦{dq} y) at next
+      with [b Hb Hcap Hkp m HF2] as ⟨%bc1, b, Hb, Hcap, Hkp, m, HF2⟩
+  · wp_if_destruct
+    all_goals (try (wp_apply (wp_AppendTag _ _ _ _ (by decide) (by decide)) $$ [$Hb $Hcap] as %b4 ⟨Hb, Hcap, Hk4⟩
+                    ihave Hkp := sliceKeep_trans b _ b4 Hwf.1 $$ [$Hkp $Hk4]
+                    wp_apply wp_AppendVarint $$ [$Hb $Hcap] as %b5 ⟨Hb, Hcap, Hk5⟩
+                    ihave Hkp := sliceKeep_trans b _ b5 Hwf.1 $$ [$Hkp $Hk5]
+                    try wp_auto))
+    all_goals
+      wp_join_done
+      iexists _
+      try simp only [show (W64 0 : w64) = 0 from rfl] at *
+      try (have hy : ¬ y = 0 := by assumption
+           rw [if_neg hy])
+      try (have hy : y = 0 := by assumption
+           rw [if_pos hy])
+      try simp only [ite_true, ↓reduceIte]
+      try simp only [Wire.FVal.payload, List.append_assoc, List.nil_append, List.append_nil,
+        show uint.nat (W64 2) = 2 from rfl, show uint.nat (W64 0) = 0 from rfl]
+      iframe
+      try iexact Hkp
+  wp_join iprop(∃ bc : GoSlice, b_ptr ↦ bc ∗
+      bc ↦* (bs ++ qpPmPropPreB rc) ∗
+      ownSliceCap w8 bc (DFrac.own 1) ∗ sliceKeep w8 b bc ∗ m_ptr ↦ l ∗
+      l.[raxos.replica.src.ProposerMessage_Proposal, go!"ThreadId"] ↦{dq} z) at next
+      with [b Hb Hcap Hkp m HF3] as ⟨%bc2, b, Hb, Hcap, Hkp, m, HF3⟩
+  · wp_if_destruct
+    all_goals (try (wp_apply (wp_AppendTag _ _ _ _ (by decide) (by decide)) $$ [$Hb $Hcap] as %b4 ⟨Hb, Hcap, Hk4⟩
+                    ihave Hkp := sliceKeep_trans b _ b4 Hwf.1 $$ [$Hkp $Hk4]
+                    wp_apply wp_AppendVarint $$ [$Hb $Hcap] as %b5 ⟨Hb, Hcap, Hk5⟩
+                    ihave Hkp := sliceKeep_trans b _ b5 Hwf.1 $$ [$Hkp $Hk5]
+                    try wp_auto))
+    all_goals
+      wp_join_done
+      iexists _
+      subst hrc
+      simp only [qpPmPropPreB, List.append_assoc]
+      try simp only [show (W64 0 : w64) = 0 from rfl] at *
+      try (have hz : ¬ z = 0 := by assumption
+           rw [if_neg hz])
+      try (have hz : z = 0 := by assumption
+           rw [if_pos hz])
+      try simp only [ite_true, ↓reduceIte]
+      try simp only [Wire.FVal.payload, List.append_assoc, List.nil_append, List.append_nil,
+        show uint.nat (W64 3) = 3 from rfl, show uint.nat (W64 0) = 0 from rfl]
+      iframe
+      try iexact Hkp
+  -- `Ids`
+  all_goals
+    ihave HI : (∃ (j : Nat) (bc : GoSlice) (ev : GoString), "i1" ∷ i_ptr ↦ W64 j ∗ "b" ∷ b_ptr ↦ bc ∗
+        "e1" ∷ e_ptr ↦ ev ∗ "HS1" ∷ s1 ↦*{d1} kl ∗ "%Hj" ∷ ⌜j ≤ kl.length⌝ ∗
+        "%Hok1" ∷ ⌜∀ k ∈ kl.take j, models_lab.pbcodec.utf8Valid k = true⌝ ∗
+        "Hb" ∷ bc ↦* (bs ++ qpPmPropPreB rc ++ (kl.take j).flatMap (bytesRec 4)) ∗
+        "Hcap" ∷ ownSliceCap w8 bc (DFrac.own 1) : IProp GF)
+        $$ [i b e HS1 Hb Hcap]
+    · iexists 0, _, _
+      subst hrc
+      simp only [qpPmPropPreB, List.take_zero, List.flatMap_nil, List.append_nil, List.append_assoc]
+      try simp only [show (W64 0 : w64) = 0 from rfl] at *
+      try (have hx : ¬ x = 0 := by assumption
+           rw [if_neg hx])
+      try (have hx : x = 0 := by assumption
+           rw [if_pos hx])
+      try (have hy : ¬ y = 0 := by assumption
+           rw [if_neg hy])
+      try (have hy : y = 0 := by assumption
+           rw [if_pos hy])
+      try (have hz : ¬ z = 0 := by assumption
+           rw [if_neg hz])
+      try (have hz : z = 0 := by assumption
+           rw [if_pos hz])
+      try simp only [ite_true, ↓reduceIte]
+      try simp only [Wire.FVal.payload, List.append_assoc, List.nil_append, List.append_nil,
+        show uint.nat (W64 1) = 1 from rfl, show uint.nat (W64 2) = 2 from rfl,
+        show uint.nat (W64 3) = 3 from rfl, show uint.nat (W64 0) = 0 from rfl]
+      iframe
+      ipureintro
+      simp
+    wp_for HI
+    by_cases hj : j < kl.length
+    · obtain ⟨hc, h0, hsj, hw⟩ := rangeIdx_lt j s1.len Hsl1.2 (by omega)
+      try simp only [decide_eq_true hc, ↓reduceIte]
+      try simp only [_root_.decide_true, ↓reduceIte]
+      wp_auto
+      simp only [h0, hc, _root_.and_self, ↓reduceIte]
+      obtain ⟨en, hen⟩ : ∃ en, kl[j]? = some en := ⟨_, List.getElem?_eq_getElem hj⟩
+      wp_apply (wp_load_slice_index (V := GoString) s1 (sint.Z (W64 (j : Int))) kl d1 en h0) $$ [HS1] as HS1
+      · iframe; ipureintro; rw [hsj]; exact hen
+      try wp_auto
+      wp_apply (wp_AppendTag _ _ _ _ (by assumption) (by assumption)) $$ [$Hb $Hcap] as %b1 ⟨Hb, Hcap, Hk1⟩
+      wp_apply wp_AppendString $$ [$Hb $Hcap] as %b2 ⟨Hb, Hcap, Hk1⟩
+      wp_apply wp_ValidString
+      cases hv : models_lab.pbcodec.utf8Valid en
+      · -- a failing check: the error, from inside the loop at once
+        try rw [hv]
+        try wp_auto
+        wp_alloc pe as Hpe
+        try wp_auto
+        wp_for_post
+        iapply HΦ
+        iunfold qpPmPropFields
+        iframe
+        iintro %h
+        simp [interface.mkOk] at h
+      try rw [hv]
+      try wp_auto
+      wp_for_post
+      iframe
+      iexists (j + 1), _, en
+      rw [hw]
+      have hlist : bs ++ qpPmPropPreB rc ++ (kl.take (j + 1)).flatMap (bytesRec 4) =
+          bs ++ qpPmPropPreB rc ++ (kl.take j).flatMap (bytesRec 4) ++ Wire.tag 4 2 ++ Wire.FVal.payload (.len en) := by
+        rw [flatMap_bytesRec_take_succ 4 kl j en hen]
+        simp only [bytesRec, Wire.FVal.payload, List.append_assoc]
+      rw [hlist]
+      try simp only [show uint.nat (W64 4) = 4 from rfl, show uint.nat (W64 2) = 2 from rfl]
+      iframe
+      ipureintro
+      refine ⟨hj, ?_⟩
+      rw [List.take_succ, hen]
+      intro s hs
+      simp only [Option.toList_some, List.mem_append, List.mem_singleton] at hs
+      rcases hs with hs | rfl
+      · exact Hok1 s hs
+      · exact hv
+    have hc := rangeIdx_end j s1.len Hsl1.2 (by omega) (by omega)
+    simp only [decide_eq_false hc, Bool.false_eq_true, ↓reduceIte]
+    have hft : (#false : val) ≠ #true := fun h => absurd (GoGlobalContext.intoVal_inj_bool h) (by decide)
+    try simp only [hft, _root_.decide_false, Bool.false_eq_true, ↓reduceIte, _root_.decide_true]
+    have hjl : j = kl.length := by omega
+    subst hjl
+    rw [List.take_length] at Hok1 ⊢
+    have e0 : bs ++ qpPmPropPreB rc ++ kl.flatMap (bytesRec 4) =
+        bs ++ qpPmPropPreBI rc ++ (ks.take 0).flatMap (qpPmBatchRec 5) := by
+      subst hrc; simp [qpPmPropPreBI, List.append_assoc]
+    rw [e0]
+    clear Hj hj hc
+    try wp_auto
+  -- the elements
+  all_goals
+    ihave HI : (∃ (j : Nat) (bc : GoSlice) (ev : Loc), "i" ∷ i_ptr ↦ W64 j ∗ "b" ∷ b_ptr ↦ bc ∗
+        "e" ∷ e_ptr ↦ ev ∗ "HS" ∷ ss ↦*{ds} ps ∗ "%Hj" ∷ ⌜j ≤ ks.length⌝ ∗
+        "%Hok" ∷ ⌜∀ k ∈ ks.take j, (models_lab.pbcodec.utf8Valid k.id = true ∧ ∀ s ∈ k.msgs, models_lab.pbcodec.utf8Valid s.name = true)⌝ ∗
+        "Hb" ∷ bc ↦* (bs ++ qpPmPropPreBI rc ++ (ks.take j).flatMap (qpPmBatchRec 5)) ∗
+        "Hcap" ∷ ownSliceCap w8 bc (DFrac.own 1) : IProp GF)
+        $$ [i b e HS Hb Hcap]
+    · iexists 0, _, _
+      iframe
+      ipureintro
+      simp
+    wp_for HI
+    by_cases hj : j < ks.length
+    · obtain ⟨hc, h0, hsj, hw⟩ := rangeIdx_lt j ss.len Hsl.2 (by omega)
+      try simp only [decide_eq_true hc, ↓reduceIte]
+      try simp only [_root_.decide_true, ↓reduceIte]
+      wp_auto
+      simp only [h0, hc, _root_.and_self, ↓reduceIte]
+      obtain ⟨p, hp⟩ : ∃ p, ps[j]? = some p := ⟨_, List.getElem?_eq_getElem (by omega)⟩
+      obtain ⟨en, hen⟩ : ∃ en, ks[j]? = some en := ⟨_, List.getElem?_eq_getElem hj⟩
+      have hen' : rc.batches[j]? = some en := by subst hrc; exact hen
+      ihave #Hx := BigSepL2.bigSepL2_lookup (Φ := fun _ a b => qpPmBatchRoC (GF := GF) a b) hp hen $$ Hks
+      ihave #Hxg := qpPmPropSubFresh_kv2 ps rc j p en hp hen' cached $$ [Hsf]
+      · subst hrc; iexact Hsf
+      ihave #Hxf := guardF_ite cached (qpPmBatchSize en) (qpPmBatchFresh p en) $$ Hxg
+      wp_apply (wp_load_slice_index (V := Loc) ss (sint.Z (W64 (j : Int))) ps ds p h0) $$ [HS] as HS
+      · iframe; ipureintro; rw [hsj]; exact hp
+      try wp_auto
+      wp_apply (wp_SlotSize p en cached (cached && decide (qpPmBatchSize en < 2 ^ 63)) (fun h h' => guardFr h h'))
+        $$ [$Hpkg $Hx $Hxf] as %kw ⟨-, -⟩
+      obtain ⟨kwv, hkwv⟩ : ∃ x, x = kw := ⟨_, rfl⟩
+      try wp_auto
+      wp_apply (wp_AppendTag _ _ _ _ (by assumption) (by assumption)) $$ [$Hb $Hcap] as %b1 ⟨Hb, Hcap, Hk1⟩
+      wp_apply wp_AppendVarint $$ [$Hb $Hcap] as %b2 ⟨Hb, Hcap, Hk1⟩
+      ihave %Hb2l := ownSlice_len _ _ _ $$ Hb
+      try wp_auto
+      ihave #Hx2 := Hx
+      iunfold qpPmBatchRoC at Hx2
+      icases Hx2 with ⟨%Hpn, #Hkc, #Hkpb, -⟩
+      iunfold qpPmBatchSubs at Hkc
+      icases Hkc with ⟨%kss, %kps, #HkSn, #HkId, #HkMs, #HkSs, #HkEl⟩
+      iunfold pbMsg at Hkpb
+      icases Hkpb with ⟨-, ⟨%kus, #HkU, #HkUs⟩, -⟩
+      wp_apply (wp_SlotAppend p DFrac.discard DFrac.discard DFrac.discard kss kps kus en b2 _ cached Hpn) $$ [$Hpkg $HkSn $HkId $HkMs $HkSs $HkEl $HkU $HkUs $Hb $Hcap]
+        as %b3 %err ⟨-, -, -, -, -, -, Hr⟩
+      rcases err with ei | _
+      · try simp only
+        try wp_auto
+        wp_for_post
+        iapply HΦ
+        iunfold qpPmPropFields
+        iframe
+        iintro %h
+        cases h
+      ihave ⟨Hb, Hcap, %hutfk⟩ := Hr $$ []
+      · ipureintro; rfl
+      ihave %Hb3l := ownSlice_len _ _ _ $$ Hb
+      try wp_auto
+      have hlen : (qpPmBatchEnc en).length = qpPmBatchSize en := qpPmBatchEnc_length _
+      simp only [List.length_append, hlen] at Hb2l Hb3l
+      wp_if_destruct
+      rotate_left
+      · wp_alloc pe as Hpe
+        try wp_auto
+        wp_for_post
+        iapply HΦ
+        iunfold qpPmPropFields
+        iframe
+        iintro %He
+        simp [interface.mkOk] at He
+      have hkw : sint.Z kwv = qpPmBatchSize en := by
+        clear_props_except? [hkwv, Hwf, hlen, Hb2l, Hb3l, Hif]; word
+      rw [← hkwv, qpPmProp_uint_nat_of_sint _ _ hkw]
+      try wp_auto
+      wp_for_post
+      iframe
+      iexists (j + 1), _, p
+      rw [hw]
+      have hlist : bs ++ qpPmPropPreBI rc ++ (ks.take (j + 1)).flatMap (qpPmBatchRec 5) =
+          bs ++ qpPmPropPreBI rc ++ (ks.take j).flatMap (qpPmBatchRec 5) ++ Wire.tag 5 2 ++
+            varintEnc (qpPmBatchSize en) ++ qpPmBatchEnc en := by
+        rw [flatMap_qpPmBatchRec_take_succ 5 ks j en hen]
+        simp only [qpPmBatchRec, List.append_assoc]
+      rw [hlist]
+      iframe
+      ipureintro
+      refine ⟨hj, ?_⟩
+      rw [List.take_succ, hen]
+      intro k hk
+      simp only [Option.toList_some, List.mem_append, List.mem_singleton] at hk
+      rcases hk with hk | rfl
+      · exact Hok k hk
+      · exact hutfk
+    · have hc := rangeIdx_end j ss.len Hsl.2 (by omega) (by omega)
+      simp only [decide_eq_false hc, Bool.false_eq_true, ↓reduceIte]
+      have hft : (#false : val) ≠ #true := fun h => absurd (GoGlobalContext.intoVal_inj_bool h) (by decide)
+      try simp only [hft, _root_.decide_false, Bool.false_eq_true, ↓reduceIte, _root_.decide_true]
+      have hjl : j = ks.length := by omega
+      subst hjl
+      rw [List.take_length] at Hok ⊢
+      try wp_auto
+      -- the unknown fields, then the result
+      wp_apply wp_slice_append_keep $$ [$Hb $Hcap $HUs] as %b7 ⟨Hb, Hcap, HUs, Hk1'⟩
+      try wp_auto
+      iapply HΦ
+      iunfold qpPmPropFields
+      iframe HF1 HF2 HF3 HF4 HS1 HP HS HU HUs
+      iintro -
+      subst hrc
+      rw [qpPmPropEnc_unfold]
+      simp only [qpPmPropPreBI, qpPmPropPreB, List.append_assoc]
+      iframe
+      ipureintro
       exact ⟨Hok1, Hok⟩
 
 end proof

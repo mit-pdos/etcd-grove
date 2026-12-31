@@ -1,19 +1,22 @@
 /-
-The trust boundary (etcd-grove#94 N9a: an `opaque` body, the axiom `implOk` over it, `ImplOk.lean`) of `klog.Errorf` (see its spec).
+Proof of `Spec/k8s_io/klog/v2/Errorf.lean`, over the translated body (2026-12-28).
 -/
 module
 
 public import Spec.k8s_io.klog.v2.Errorf
-public import Proof.k8s_io.klog.v2.ImplOkWitness
+public import Spec.k8s_io.klog.v2.loggingT__printf
 
 @[expose] public section
+
+set_option linter.unusedSectionVars false
+set_option linter.iris.style.nameCheck false
 
 noncomputable section
 
 namespace Perennial
 namespace EtcdGrove
 
-open Iris Iris.BI Iris.ProofMode
+open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp]
@@ -22,12 +25,19 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : k8s_io.klog.v2.Assumptions]
 
-/-- `klog.Errorf.spec` from its trust-boundary axiom `klog.Errorf.implOk` (`ImplOk.lean`) on the body the
-`Assumptions` pin the entry to (etcd-grove#94 N9a, 2026-12-15; until then this was the axiom). -/
-theorem klog.Errorf.wp_proof : klog.Errorf.spec (GF := GF) (hG := hG) := by
-  unfold klog.Errorf.spec
-  simp only [func_unfold]
-  exact klog.Errorf.implOk
+theorem klog.Errorf.wp_proof (wp_printf : klog.loggingT.printf.spec (GF := GF) (hG := hG)) :
+    klog.Errorf.spec (GF := GF) (hG := hG) := by
+  intro f args xs dq
+  wp_start as ⟨Hargs, Hok⟩
+  ihave #Hk : (k8s_io.apiserver.pkg.storage.etcd3.klogInit : IProp GF) $$ []
+  · iapply isPkgInit_access $$ Hpkg
+  iunfold k8s_io.apiserver.pkg.storage.etcd3.klogInit at Hk
+  icases Hk with ⟨-, -, #Hlogger, -, #Hfilter, #Hskip, #Hadd, #Hstd, #Hleg, #Htl, #Hnow, -⟩
+  try wp_auto
+  wp_apply wp_printf (W32 2) f args xs dq (Or.inr rfl) $$ [$Hargs $Hok] as Hpost
+  try wp_auto
+  iapply HΦ
+  iexact Hpost
 
 end proof
 

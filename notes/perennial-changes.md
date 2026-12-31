@@ -490,6 +490,10 @@ Perennial translates `strings.ContainsRune` and has no spec of it. semver's `con
   reader meets it: `readerOkOut_of_readerOk`, `readerOkOut_mono`, `keepOut_scratchOut`); or add it beside
   the current spec and derive the latter.
 ### `reflect` cannot allocate or assign: `New`, `Zero`, `Value.Set`, slice growth (2026-12-04, #50, B3/T2)
+
+- **Done for the k8s list path (pin `8054856292e`, 2026-12-28, perennial#792).** `New`, `Zero`, `Value.Set`, `MakeSlice`, `Append` and
+  `Copy` have specs over their translated bodies, stated with `Value.holds`; this repository's six axioms are proved from them. Still
+  missing: `Value.Set` at an interface type.
 ### reflect: `Value.Set` of an unnamed slice type; a model of `Value.Addr` (2026-12-04, json-model-lean, json-routes)
 ### A thread token without its top level, and a shared-adder leveled join (2026-12-04, grpc F4, helper f4i)
 
@@ -6516,3 +6520,11 @@ is `["a" "b"]`). Retired by proof in Perennial (`Fields`, `FieldsFunc`, `unicode
   library: they belong there. A caller that names the result of `String` and drops the postcondition (`as %s -`) has to be adapted. Nothing trusted.
 - **Retired (2026-12-27).** Landed as mit-pdos/perennial#778, in the pin since `3fb1bba0f`: our copies are deleted, and `time.Duration.String.argOk`
   (`Spec/time/Duration__String.lean`) is stated over Perennial's spec.
+
+## `time.Time.Date` and `Clock` are not translated (2026-12-28, klog's `Errorf`)
+
+- **Where.** klog's `(*buffer.Buffer).FormatHeader` (`internal/buffer/buffer.go:140-177`, v2.140.0) prints the month, day and time of a log line with `now.Date()` and
+  `now.Clock()`. Perennial's `time` has neither body, nor a spec for either.
+- **Here.** The trust-boundary axiom `klog.Buffer.FormatHeader.implOk` (`Proof/k8s_io/klog/v2/ImplOk.lean`): the buffer grows by a header, not empty.
+- **Proposed change.** Translate `Date` and `Clock` (with `abs`/`absSec` and the location lookup they call), with specs saying at least that they return, a month between 1 and 12 and
+  every other field within its range. `FormatHeader` could then be proved, since the rest of it is digit arithmetic on the buffer's array and three `bytes.Buffer` writes; the axiom goes.

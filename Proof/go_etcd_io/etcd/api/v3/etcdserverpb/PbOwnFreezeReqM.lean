@@ -197,6 +197,37 @@ theorem authDisableReqOwnC_freeze (l : Loc) (c : AuthDisableReqC) (E : CoPset) :
   ipureintro; exact hu0
 
 open Iris.ProofMode in
+/-- **An owned `DowngradeRequest` freezes.** -/
+theorem downgradeReqOwnC_freeze (l : Loc) (c : DowngradeReqC) (E : CoPset) :
+    downgradeReqOwnC (GF := GF) l c ⊢ |={E}=> downgradeReqRoC l c := by
+  unfold downgradeReqOwnC downgradeReqOwnAt downgradeReqOwnV downgradeReqRoC downgradeReqCells downgradeReqFields
+  iintro ⟨%sc, %v, Hl, ⟨⟨%du, HUs⟩, %Hv⟩, -⟩
+  icases typedPointsto_not_null_dup _ _ _ $$ Hl with ⟨Hl, %Hl0⟩
+  rcases v with ⟨st, x0, x1, us, sc'⟩
+  simp only at Hv
+  obtain ⟨h0, h1, hu0⟩ := Hv
+  subst h0 h1
+  iStructNamed Hl
+  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ Action with #F0
+  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ Version with #F1
+  imod pbMsg_alloc_frac etcdserverpb.DowngradeRequest l st _ us c.uf du E
+    (by have hs : pbSchemaOf etcdserverpb.DowngradeRequest.ty = [] := by
+          unfold pbSchemaOf etcdserverpb.DowngradeRequest.ty
+            go_etcd_io.raft.v3.raftpb.Entry.ty go_etcd_io.raft.v3.raftpb.Message.ty go_etcd_io.raft.v3.raftpb.Snapshot.ty go_etcd_io.raft.v3.raftpb.SnapshotMetadata.ty go_etcd_io.raft.v3.raftpb.ConfState.ty go_etcd_io.raft.v3.raftpb.HardState.ty go_etcd_io.raft.v3.raftpb.ConfChange.ty go_etcd_io.raft.v3.raftpb.ConfChangeSingle.ty go_etcd_io.raft.v3.raftpb.ConfChangeV2.ty go_etcd_io.etcd.server.v3.storage.wal.walpb.Record.ty go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.ty
+          simp
+        show ufWire (pbSchemaOf etcdserverpb.DowngradeRequest.ty) c.uf
+        rw [hs]; exact ufWire_toNil hu0)
+    $$ [state sizeCache unknownFields HUs] with #Hpb
+  · iframe
+  imodintro
+  isplitr
+  · ipureintro; exact Hl0
+  isplitr
+  · iframe F0 F1
+  iframe Hpb
+  ipureintro; exact hu0
+
+open Iris.ProofMode in
 /-- **An owned `AuthUserDeleteRequest` freezes.** -/
 theorem authUserDeleteReqOwnC_freeze (l : Loc) (c : AuthUserDeleteReqC) (E : CoPset) :
     authUserDeleteReqOwnC (GF := GF) l c ⊢ |={E}=> authUserDeleteReqRoC l c := by

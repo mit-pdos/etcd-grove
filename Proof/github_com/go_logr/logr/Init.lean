@@ -2,8 +2,8 @@
 Package initialization of `github_com.go_logr.logr`
 (item 8, 2026-10-17): its `wp_initialize'`.
 
-Its fact is `True`. Its initializer initializes its imports (it has no initialized
-variable).
+Its fact (`logrInit`, `storage/etcd3/Base.lean`): `runtimeInfo` is `RuntimeInfo{CallDepth: 1}`, read-only
+for good. Its initializer allocates it and runs its translated initializer, a literal.
 -/
 module
 
@@ -47,8 +47,21 @@ theorem wp_initialize'_lb (get_is_pkg_init : GoString → IProp GF)
   iframe Hown
   iintro Hown
   wp_auto
+  iapply wp_fupd
+  wp_apply wp_GlobalAlloc (V := github_com.go_logr.logr.RuntimeInfo) runtimeInfo _ as HruntimeInfo
+  -- translated initializer of runtimeInfo))
+  ipersist HruntimeInfo
   iframe Hown
+  imodintro
+  isplitr
+  · ipureintro
+    exact isPanic_intoVal _
   is_pkg_init_finish
+  isplitl []
+  · imodintro; itrivial
+  imodintro
+  unfold k8s_io.apiserver.pkg.storage.etcd3.logrInit
+  iexact HruntimeInfo
 
 /-- Perennial's form, from `wp_initialize'_lb`. -/
 theorem wp_initialize' (get_is_pkg_init : GoString → IProp GF)

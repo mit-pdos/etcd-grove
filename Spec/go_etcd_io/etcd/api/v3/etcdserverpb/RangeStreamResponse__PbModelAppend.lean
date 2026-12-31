@@ -41,6 +41,24 @@ abbrev RangeStreamResponse.PbModelAppend.spec : Prop :=
       l.[etcdserverpb.RangeStreamResponse, go!"unknownFields"] ↦{dq} us ∗ us ↦*{du} c.uf ∗
       b' ↦* (bs ++ rangeStreamRespEnc c) ∗ ownSliceCap w8 b' (DFrac.own 1) ∗ sliceKeep w8 b b' }}
 
+/-- **What `PbModelAppend` writes when it succeeds, at every size** (`PbExactSeqOk`'s append clause; the sub-messages'
+witnesses, guarded by their sizes, as the size calls inside need them). -/
+abbrev RangeStreamResponse.PbModelAppend.specExact : Prop :=
+  ∀ (l : Loc) (dq du : DFrac) (pr : Loc) (us : GoSlice) (c : RangeStreamRespC) (b : GoSlice) (bs : List w8)
+    (cached : Bool),
+  l ≠ null →
+  {{ isPkgInit (PROP := IProp GF) pkg_id.sync.atomic ∗
+      l.[etcdserverpb.RangeStreamResponse, go!"RangeResponse"] ↦{dq} pr ∗
+      optRangeResp pr c.resp ∗ (if cached then rangeStreamRespSubFresh pr c else True) ∗
+      l.[etcdserverpb.RangeStreamResponse, go!"unknownFields"] ↦{dq} us ∗ us ↦*{du} c.uf ∗
+      b ↦* bs ∗ ownSliceCap w8 b (DFrac.own 1) }}
+    (App (App (Val (l @!! go.GoType.PointerType etcdserverpb.RangeStreamResponse.ty @!! go!"PbModelAppend"))
+      (Val #b)) (Val #cached))
+  {{ (b' : GoSlice) (err : GoInterface), RET (PairV #b' #err);
+      l.[etcdserverpb.RangeStreamResponse, go!"RangeResponse"] ↦{dq} pr ∗
+      l.[etcdserverpb.RangeStreamResponse, go!"unknownFields"] ↦{dq} us ∗ us ↦*{du} c.uf ∗
+      (⌜err = GoInterface.nil⌝ -∗ b' ↦* (bs ++ rangeStreamRespEnc c) ∗ ownSliceCap w8 b' (DFrac.own 1)) }}
+
 end spec
 
 end EtcdGrove

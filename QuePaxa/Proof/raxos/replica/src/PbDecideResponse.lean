@@ -18,6 +18,7 @@ module
 
 public import QuePaxa.Proof.raxos.replica.src.PbDecideResponseWire
 public import QuePaxa.Proof.raxos.replica.src.PbDecideResponse_ClientBatch
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbSizeGuard
 
 @[expose] public section
 
@@ -282,7 +283,7 @@ instance qpDecRespRoC_persistent (l : Loc) (c : QpDecRespC) :
 
 /-- The elements' size caches fresh, for good. -/
 def qpDecRespSubFresh (ps : List Loc) (c : QpDecRespC) : IProp GF :=
-  iprop([∗list] p;k ∈ ps;c.batches, qpDrBatchFresh p k)
+  iprop([∗list] p;k ∈ ps;c.batches, guardF (qpDrBatchSize k) (qpDrBatchFresh p k))
 
 instance qpDecRespSubFresh_persistent (ps : List Loc) (c : QpDecRespC) :
     Persistent (qpDecRespSubFresh (GF := GF) ps c) := by
@@ -291,7 +292,7 @@ instance qpDecRespSubFresh_persistent (ps : List Loc) (c : QpDecRespC) :
 /-- **The size caches of the frozen message and its elements fresh, for good** (`pbQpDecRespC`'s `PbCodecOk`
 witness). -/
 def qpDecRespFresh (l : Loc) (c : QpDecRespC) : IProp GF :=
-  iprop(pbFresh raxos.replica.src.DecideResponse l c.uf (qpDecRespSize c) ∗
+  iprop(guardF (qpDecRespSize c) (pbFresh raxos.replica.src.DecideResponse l c.uf (qpDecRespSize c)) ∗
     ∃ (ss : GoSlice) (ps : List Loc), l.[raxos.replica.src.DecideResponse, go!"ClientBatches"] ↦□ ss ∗
       ss ↦*□ ps ∗ qpDecRespSubFresh ps c)
 

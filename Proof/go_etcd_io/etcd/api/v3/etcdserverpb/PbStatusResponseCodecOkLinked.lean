@@ -83,11 +83,28 @@ theorem pbStatusRespC_ownedOk_linked : PbOwnedOk (pbStatusRespC (GF := GF)) pbSt
     StatusResponse.PbModelIsInit.wp_proof StatusResponse.PbModelIsNil.wp_proof StatusResponse.wp_PbModelUnmarshal
     StatusResponse.PbModelReset.wp_proof
 
+open models_lab.pbcodec in
+theorem DowngradeInfo.wp_PbModelAppendExact : DowngradeInfo.PbModelAppend.specExact (GF := GF) (hG := hG) :=
+  DowngradeInfo.PbModelAppend.wp_proofExact AppendTag.wp AppendVarint.wp EncodeBool.wp AppendString.wp ValidString.wp
+
+open models_lab.pbcodec in
+theorem StatusResponse.wp_PbModelAppendExact : StatusResponse.PbModelAppend.specExact (GF := GF) (hG := hG) :=
+  StatusResponse.PbModelAppend.wp_proofExact AppendTag.wp AppendVarint.wp AppendString.wp ValidString.wp EncodeBool.wp
+    ResponseHeader.wp_PbModelSize ResponseHeader.wp_PbModelAppend DowngradeInfo.wp_PbModelSize
+    DowngradeInfo.wp_PbModelAppendExact
+
+/-- **`etcdserverpb.StatusResponse`'s generated marshal writes the content's encoding at every size** (`PbExactOk`), over the
+linked proofs. -/
+theorem pbStatusRespC_exactOk_linked : PbExactOk (pbStatusRespC (GF := GF)) pbStatusRespO
+    (fun c => (pbStatusRespC (GF := GF)).data.marshals ((pbStatusRespC (GF := GF)).data.modelOf c)) :=
+  pbStatusRespC_exactOk StatusResponse.wp_PbModelSize StatusResponse.wp_PbModelSizeOwned StatusResponse.wp_PbModelAppendExact
+
 end linked
 
 -- the axioms of the checks: Lean's only
 #print axioms pbStatusRespC_codecOk_linked
 #print axioms pbStatusRespC_ownedOk_linked
+#print axioms pbStatusRespC_exactOk_linked
 
 end EtcdGrove
 end Perennial

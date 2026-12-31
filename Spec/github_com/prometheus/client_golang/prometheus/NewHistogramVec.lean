@@ -46,7 +46,7 @@ abbrev prometheus.NewHistogramVec.spec : Prop :=
   go!"le" ∉ ls →
   {{ (s ↦*{dq} ls : IProp GF) ∗ bk ↦*{dq'} bs }}
     (App (App (Val (@! github_com.prometheus.client_golang.prometheus.NewHistogramVec)) (Val #o)) (Val #s))
-  {{ (v : Loc), RET #v; ⌜prometheus.vecLabels v ls⌝ ∗
+  {{ (v : Loc), RET #v; ⌜prometheus.vecLabels .histogram v ls⌝ ∗
       prometheus.collectorName
         (interface.mk (go.GoType.PointerType github_com.prometheus.client_golang.prometheus.HistogramVec.ty) #v)
         (prometheus.fqName ns sub name) }}

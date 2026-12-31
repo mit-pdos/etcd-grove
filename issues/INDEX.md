@@ -4,7 +4,7 @@
 
 The bugs with a valid failing Go test (format: [README.md](README.md)); the findings without one are in [../nonissues/](../nonissues/INDEX.md).
 
-## Not reported (136)
+## Not reported (138)
 
 | Issue | Blocks proof | Upstream links |
 |---|---|---|
@@ -86,6 +86,7 @@ The bugs with a valid failing Go test (format: [README.md](README.md)); the find
 | [server: the alarms gauge counts an alarm activated twice twice, and stays at 1 after it is disarmed](etcd-apply-alarm-gauge-reactivate.md) | no |  |
 | [clientv3: `Maintenance.Status` panics after `SetEndpoints()` with no endpoint, and races `SetEndpoints`](etcd-client-dial-empty-endpoints.md) | no |  |
 | [clientv3: `SetEndpoints` races the client's first RPC (resolver `Build` vs `SetEndpoints`)](etcd-client-resolver-build-race.md) | no | etcd-io/etcd#22710 issue open; etcd-io/etcd#13201 issue closed |
+| [etcdserver: `downgrade cancel` reports success when the downgrade was not cancelled](etcd-downgrade-cancel-reports-success.md) | no | etcd-io/etcd#22574 issue open; etcd-io/etcd#19244 pr closed |
 | [embed: StartEtcd can crash the process with "send on closed channel" when a metrics URL cannot be listened on](etcd-embed-metrics-listen-send-on-closed.md) | no | etcd-io/etcd#19139 pr merged; etcd-io/etcd#19221 pr merged |
 | [embed: StartEtcd leaves peer listeners open when a later peer URL cannot be listened on](etcd-embed-peer-listener-leak.md) | no | etcd-io/etcd#22389 issue open |
 | [The gRPC proxy can serve a partial transaction as a serializable range](etcd-grpcproxy-txn-intermediate-range.md) | no | etcd-io/etcd#22397 issue open; etcd-io/etcd#21870 pr closed |
@@ -133,6 +134,7 @@ The bugs with a valid failing Go test (format: [README.md](README.md)); the find
 | [apiserver etcd3: a list at a resource version of 2^63 or more returns the current objects instead of a "too large resource version" error](k8s-etcd3-list-exact-rv-above-int64.md) | no |  |
 | [apiserver: the etcd feature check's per-endpoint goroutines race on one shared backoff](k8s-featurechecker-shared-backoff-race.md) | no |  |
 | [client-go: the exponential failure rate limiter returns a negative delay when the backoff reaches exactly 2^63 ns](k8s-workqueue-exponential-backoff-2to63.md) | no |  |
+| [klog: `klog.Errorf("")` panics when the program has set a logger](klog-printf-empty-message-panic.md) | no | kubernetes/klog#283 pr merged |
 | [klog: Infof, Warningf and Errorf panic on an empty message when a logger is set](klog-printf-empty-with-logger.md) | no | kubernetes/klog#272 pr merged |
 | [clientv3/leasing: a `WithFromKey` delete does not make other leasing clients drop the keys they cache](leasing-delete-fromkey-skips-revoke.md) | no | etcd-io/etcd#22083 issue open; etcd-io/etcd#22118 pr open; etcd-io/etcd#20704 issue closed |
 | [quepaxa: with one or two replicas in leader mode 2, a replica panics executing its epoch summary as a key-value command](quepaxa-epoch-summary-few-replicas-panic.md) | no |  |

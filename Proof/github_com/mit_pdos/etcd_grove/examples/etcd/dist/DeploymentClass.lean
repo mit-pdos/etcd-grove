@@ -5,11 +5,11 @@
 The full start (`dist/Start.lean`) allocates a deployment's cluster and its workloads' shares by the deployment's
 **class** (§27.1, decision D1): with auth off, a well-formed deployment's workloads are
 - E: none;
-- Ls: one or more of `leaseRead` 7, `leaseCatchup` 8, `leaseExpiry` 9, `maint` 11, `moveLeader` 14 and `health` 17.
-- S: one sole writer `s` (`kv` 0, `watch` 1, `cache` 2) optionally joined by `leaseRead`, `maint`, `moveLeader` and `health`.
-- P: `compact` 3, `putget` 4, `durable` 10, `mirror` 16, `naming` 15, `stm` 20, `kube` 22 (at least one) optionally joined by `leaseRead`, `maint`, `moveLeader` and `health`.
-- Locks: one of `locks` 13, `recipes` 19 and `leasing` 21, optionally joined by `leaseRead`, `maint`, `moveLeader` and `health`.
-- Quota: `quota` 23, optionally joined by `leaseRead`, `maint`, `moveLeader` and `health`.
+- Ls: one or more of `leaseRead` 7, `leaseCatchup` 8, `leaseExpiry` 9, `maint` 11, `moveLeader` 14, `health` 17 and `downgrade` 18.
+- S: one sole writer `s` (`kv` 0, `watch` 1, `cache` 2) optionally joined by `leaseRead`, `maint`, `moveLeader`, `health` and `downgrade`.
+- P: `compact` 3, `putget` 4, `durable` 10, `mirror` 16, `naming` 15, `stm` 20, `kube` 22 (at least one) optionally joined by `leaseRead`, `maint`, `moveLeader`, `health` and `downgrade`.
+- Locks: one of `locks` 13, `recipes` 19 and `leasing` 21, optionally joined by `leaseRead`, `maint`, `moveLeader`, `health` and `downgrade`.
+- Quota: `quota` 23, optionally joined by `leaseRead`, `maint`, `moveLeader`, `health` and `downgrade`.
 and with auth on they are `[auth]` (5), `[authLease]` (6) or `[authAdmin]` (12) (`auth_class`; decisions Q1/Q2 of §27.7, which
 `Compatible`/`WellFormed` carry). Here, over Go's deployment value:
 - `lmOf d` chooses revocable leases for all six workloads that grant leases.
@@ -125,18 +125,18 @@ theorem Workload.Encodes.kind {tw : Workload} {w : etcd_dist.Workload} (h : tw.E
 theorem class_typed {t : Deployment} (hw : t.WellFormed) (ha : t.cfg.auth = false) :
     t.workloads = [] ∨
     (t.workloads ≠ [] ∧ ∀ w ∈ t.workloads, w = .leaseRead ∨ w = .leaseCatchup ∨
-      w = .leaseExpiry ∨ (∃ c o, w = .maint c o) ∨ (∃ c o, w = .moveLeader c o) ∨ ∃ c o, w = .health c o) ∨
+      w = .leaseExpiry ∨ (∃ c o, w = .maint c o) ∨ (∃ c o, w = .moveLeader c o) ∨ (∃ c o, w = .health c o) ∨ ∃ o, w = .downgrade o) ∨
     (∃ (j : Nat) (s : Workload), t.workloads[j]? = some s ∧
       ((∃ c o, s = .kv c o) ∨ (∃ n o, s = .watch n o) ∨ (∃ n o, s = .cache n o)) ∧
       ∀ (j' : Nat) (w' : Workload), t.workloads[j']? = some w' → j' ≠ j →
-        w' = .leaseRead ∨ (∃ c o, w' = .maint c o) ∨ (∃ c o, w' = .moveLeader c o) ∨ ∃ c o, w' = .health c o) ∨
+        w' = .leaseRead ∨ (∃ c o, w' = .maint c o) ∨ (∃ c o, w' = .moveLeader c o) ∨ (∃ c o, w' = .health c o) ∨ ∃ o, w' = .downgrade o) ∨
     ((∃ w ∈ t.workloads, w = .compact ∨ w = .putget ∨ (∃ n, w = .durable n) ∨ w = .mirror ∨ w = .naming ∨ (∃ c o, w = .stm c o) ∨ w = .kube) ∧
       ∀ w ∈ t.workloads, w = .compact ∨ w = .putget ∨ w = .leaseRead ∨ w = .mirror ∨ w = .naming ∨ w = .kube ∨
-        (∃ n, w = .durable n) ∨ (∃ c o, w = .maint c o) ∨ (∃ c o, w = .moveLeader c o) ∨ (∃ c o, w = .health c o) ∨ ∃ c o, w = .stm c o) ∨
+        (∃ n, w = .durable n) ∨ (∃ c o, w = .maint c o) ∨ (∃ c o, w = .moveLeader c o) ∨ (∃ c o, w = .health c o) ∨ (∃ c o, w = .stm c o) ∨ ∃ o, w = .downgrade o) ∨
     (∃ k ∈ t.workloads, (k = .locks ∨ k = .recipes ∨ ∃ c o, k = .leasing c o) ∧ ∀ w ∈ t.workloads, w = k ∨ w = .leaseRead ∨
-      (∃ c o, w = .maint c o) ∨ (∃ c o, w = .moveLeader c o) ∨ ∃ c o, w = .health c o) ∨
+      (∃ c o, w = .maint c o) ∨ (∃ c o, w = .moveLeader c o) ∨ (∃ c o, w = .health c o) ∨ ∃ o, w = .downgrade o) ∨
     (.quota ∈ t.workloads ∧ ∀ w ∈ t.workloads, w = .quota ∨ w = .leaseRead ∨
-      (∃ c o, w = .maint c o) ∨ (∃ c o, w = .moveLeader c o) ∨ ∃ c o, w = .health c o) := by
+      (∃ c o, w = .maint c o) ∨ (∃ c o, w = .moveLeader c o) ∨ (∃ c o, w = .health c o) ∨ ∃ o, w = .downgrade o) := by
   -- `WellFormed`'s conjuncts by their statements, not their positions
   have hcomp : Compatible t.workloads := by grind [Deployment.WellFormed]
   have hauth : ∀ w ∈ t.workloads, w.needsAuth = true → t.cfg.auth = true := by
@@ -729,31 +729,31 @@ def SoleBounds (s : Workload) (ns : List GoString) : Prop :=
 /-- **The classes of a well-formed deployment with auth off** (§27.1, D1; §27.2's `classOf_spec`), with the
 pure facts the start needs:
 - E: no workload, no client machine;
-- Ls: one or more lease, Maintenance, leader-transfer or health workloads (kinds 7–9, 11, 14 and 17), no client machine.
+- Ls: one or more lease, Maintenance, leader-transfer, health or downgrade workloads (kinds 7–9, 11, 14, 17 and 18), no client machine.
 - S: the sole writer `s` at index `j` (kind 0-2) with its client machines `ns` (`SoleBounds`), every other
-  workload a `leaseRead`, `maint`, `moveLeader` or `health` (kind 7, 11, 14 or 17) with no client machine, the lease mode `none`.
+  workload a `leaseRead`, `maint`, `moveLeader`, `health` or `downgrade` (kind 7, 11, 14, 17 or 18) with no client machine, the lease mode `none`.
 - P: at least one of `compact`/`putget`/`durable`/`mirror`/`naming` (kinds 3, 4, 10, 16, 15) `stm` (20) or `kube` (22), the others of these, `leaseRead`,
-  `maint`, `moveLeader` or `health`,
+  `maint`, `moveLeader`, `health` or `downgrade`,
   no client machine, the lease mode `none`.
-- Locks: `locks` (kind 13), `recipes` (kind 19) or `leasing` (kind 21), the others `leaseRead`, `maint`, `moveLeader` or `health`, no client machine, the lease mode `revocable`.
-- Quota: `quota` (kind 23), the others `leaseRead`, `maint`, `moveLeader` or `health`, no client machine, the lease mode `none`. -/
+- Locks: `locks` (kind 13), `recipes` (kind 19) or `leasing` (kind 21), the others `leaseRead`, `maint`, `moveLeader`, `health` or `downgrade`, no client machine, the lease mode `revocable`.
+- Quota: `quota` (kind 23), the others `leaseRead`, `maint`, `moveLeader`, `health` or `downgrade`, no client machine, the lease mode `none`. -/
 theorem class_authOff {d : Deployment} (Hd : d.WellFormed) (ha : d.cfg.auth = false) :
     (d.workloads = [] ∧ d.nodes = []) ∨
-    (d.workloads ≠ [] ∧ (∀ w ∈ d.workloads, w.kind = W64 7 ∨ w.kind = W64 8 ∨ w.kind = W64 9 ∨ w.kind = W64 11 ∨ w.kind = W64 14 ∨ w.kind = W64 17) ∧
+    (d.workloads ≠ [] ∧ (∀ w ∈ d.workloads, w.kind = W64 7 ∨ w.kind = W64 8 ∨ w.kind = W64 9 ∨ w.kind = W64 11 ∨ w.kind = W64 14 ∨ w.kind = W64 17 ∨ w.kind = W64 18) ∧
       ∀ ns ∈ d.nodes, ns = []) ∨
     (∃ (j : Nat) (s : Workload) (ns : List GoString), d.workloads[j]? = some s ∧ d.nodes[j]? = some ns ∧
       (s.kind = W64 0 ∨ s.kind = W64 1 ∨ s.kind = W64 2) ∧
-      (∀ (j' : Nat) (w' : Workload), d.workloads[j']? = some w' → j' ≠ j → w'.kind = W64 7 ∨ w'.kind = W64 11 ∨ w'.kind = W64 14 ∨ w'.kind = W64 17) ∧
+      (∀ (j' : Nat) (w' : Workload), d.workloads[j']? = some w' → j' ≠ j → w'.kind = W64 7 ∨ w'.kind = W64 11 ∨ w'.kind = W64 14 ∨ w'.kind = W64 17 ∨ w'.kind = W64 18) ∧
       (∀ (j' : Nat) (ns' : List GoString), d.nodes[j']? = some ns' → j' ≠ j → ns' = []) ∧
       SoleBounds s ns ∧ lmOf d = .none) ∨
     ((∃ w ∈ d.workloads, w.kind = W64 3 ∨ w.kind = W64 4 ∨ w.kind = W64 10 ∨ w.kind = W64 16 ∨ w.kind = W64 15 ∨ w.kind = W64 20 ∨ w.kind = W64 22) ∧
-      (∀ w ∈ d.workloads, w.kind = W64 3 ∨ w.kind = W64 4 ∨ w.kind = W64 7 ∨ w.kind = W64 16 ∨ w.kind = W64 15 ∨ w.kind = W64 22 ∨ w.kind = W64 10 ∨ w.kind = W64 11 ∨ w.kind = W64 14 ∨ w.kind = W64 17 ∨ w.kind = W64 20) ∧
+      (∀ w ∈ d.workloads, w.kind = W64 3 ∨ w.kind = W64 4 ∨ w.kind = W64 7 ∨ w.kind = W64 16 ∨ w.kind = W64 15 ∨ w.kind = W64 22 ∨ w.kind = W64 10 ∨ w.kind = W64 11 ∨ w.kind = W64 14 ∨ w.kind = W64 17 ∨ w.kind = W64 20 ∨ w.kind = W64 18) ∧
       (∀ ns ∈ d.nodes, ns = []) ∧ lmOf d = .none) ∨
     (∃ k : w64, (k = W64 13 ∨ k = W64 19 ∨ k = W64 21) ∧ (∃ w ∈ d.workloads, w.kind = k) ∧
-      (∀ w ∈ d.workloads, w.kind = k ∨ w.kind = W64 7 ∨ w.kind = W64 11 ∨ w.kind = W64 14 ∨ w.kind = W64 17) ∧
+      (∀ w ∈ d.workloads, w.kind = k ∨ w.kind = W64 7 ∨ w.kind = W64 11 ∨ w.kind = W64 14 ∨ w.kind = W64 17 ∨ w.kind = W64 18) ∧
       (∀ ns ∈ d.nodes, ns = []) ∧ lmOf d = .revocable) ∨
     ((∃ w ∈ d.workloads, w.kind = W64 23) ∧
-      (∀ w ∈ d.workloads, w.kind = W64 23 ∨ w.kind = W64 7 ∨ w.kind = W64 11 ∨ w.kind = W64 14 ∨ w.kind = W64 17) ∧
+      (∀ w ∈ d.workloads, w.kind = W64 23 ∨ w.kind = W64 7 ∨ w.kind = W64 11 ∨ w.kind = W64 14 ∨ w.kind = W64 17 ∨ w.kind = W64 18) ∧
       (∀ ns ∈ d.nodes, ns = []) ∧ lmOf d = .none) := by
   have Hd' := Hd
   obtain ⟨t, he, hw⟩ := Hd'
@@ -790,12 +790,12 @@ theorem class_authOff {d : Deployment} (Hd : d.WellFormed) (ha : d.cfg.auth = fa
       exact List.eq_nil_of_length_eq_zero hl
     · obtain ⟨tw, htw, e⟩ := hkind hwm
       rw [e]
-      rcases hls tw htw with rfl | rfl | rfl | ⟨c, o, rfl⟩ | ⟨c, o, rfl⟩ | ⟨c, o, rfl⟩ <;>
+      rcases hls tw htw with rfl | rfl | rfl | ⟨c, o, rfl⟩ | ⟨c, o, rfl⟩ | ⟨c, o, rfl⟩ | ⟨o, rfl⟩ <;>
         simp only [typed.Workload.kindW, typed.Workload.kind] <;> decide
     · obtain ⟨j, hj⟩ := List.getElem?_of_mem hns
       obtain ⟨tw, w, htw, -, -, hl⟩ := hnode hj
       have : tw.nodeCount = 0 := by
-        rcases hls tw (List.mem_of_getElem? htw) with rfl | rfl | rfl | ⟨c, o, rfl⟩ | ⟨c, o, rfl⟩ | ⟨c, o, rfl⟩ <;> rfl
+        rcases hls tw (List.mem_of_getElem? htw) with rfl | rfl | rfl | ⟨c, o, rfl⟩ | ⟨c, o, rfl⟩ | ⟨c, o, rfl⟩ | ⟨o, rfl⟩ <;> rfl
       exact List.eq_nil_of_length_eq_zero (by rw [hl, this])
   · -- S
     obtain ⟨gs, hgs, hen⟩ := cls_forall₂_get_left hws hj
@@ -809,15 +809,16 @@ theorem class_authOff {d : Deployment} (Hd : d.WellFormed) (ha : d.cfg.auth = fa
     cases htw'
     have hb := hbnd s (List.mem_of_getElem? hj)
     -- the other workloads do not write keys or grant leases
-    have hoth' : ∀ (j' : Nat) (w' : Workload), d.workloads[j']? = some w' → j' ≠ j → w'.kind = W64 7 ∨ w'.kind = W64 11 ∨ w'.kind = W64 14 ∨ w'.kind = W64 17 := by
+    have hoth' : ∀ (j' : Nat) (w' : Workload), d.workloads[j']? = some w' → j' ≠ j → w'.kind = W64 7 ∨ w'.kind = W64 11 ∨ w'.kind = W64 14 ∨ w'.kind = W64 17 ∨ w'.kind = W64 18 := by
       intro j' w' hj' hne
       obtain ⟨tw, htw, hen'⟩ := cls_forall₂_get hws hj'
       rw [hen'.kind]
-      rcases hoth j' tw htw hne with rfl | ⟨c, o, rfl⟩ | ⟨c, o, rfl⟩ | ⟨c, o, rfl⟩
+      rcases hoth j' tw htw hne with rfl | ⟨c, o, rfl⟩ | ⟨c, o, rfl⟩ | ⟨c, o, rfl⟩ | ⟨o, rfl⟩
       · exact Or.inl rfl
       · exact Or.inr (Or.inl rfl)
       · exact Or.inr (Or.inr (Or.inl rfl))
-      · exact Or.inr (Or.inr (Or.inr rfl))
+      · exact Or.inr (Or.inr (Or.inr (Or.inl rfl)))
+      · exact Or.inr (Or.inr (Or.inr (Or.inr rfl)))
     refine Or.inr (Or.inr (Or.inl ⟨j, gs, ns, hgs, hns, ?_, hoth', ?_, ?_, ?_⟩))
     · rw [hen.kind]
       rcases hsk with ⟨c, o, rfl⟩ | ⟨c, o, rfl⟩ | ⟨c, o, rfl⟩
@@ -826,7 +827,7 @@ theorem class_authOff {d : Deployment} (Hd : d.WellFormed) (ha : d.cfg.auth = fa
       · exact Or.inr (Or.inr rfl)
     · intro j' ns' hn' hne
       obtain ⟨tw, w, htw, -, -, hl'⟩ := hnode hn'
-      rcases hoth j' tw htw hne with rfl | ⟨c, o, rfl⟩ | ⟨c, o, rfl⟩ | ⟨c, o, rfl⟩ <;> exact List.eq_nil_of_length_eq_zero hl'
+      rcases hoth j' tw htw hne with rfl | ⟨c, o, rfl⟩ | ⟨c, o, rfl⟩ | ⟨c, o, rfl⟩ | ⟨o, rfl⟩ <;> exact List.eq_nil_of_length_eq_zero hl'
     · rcases hsk with ⟨c, o, rfl⟩ | ⟨c, o, rfl⟩ | ⟨c, o, rfl⟩ <;>
         obtain ⟨hk, hc, ho⟩ := hen <;>
         simp only [typed.Workload.BoundsOk] at hb <;>
@@ -860,13 +861,13 @@ theorem class_authOff {d : Deployment} (Hd : d.WellFormed) (ha : d.cfg.auth = fa
         rw [hen.kind]
         rcases hsk with ⟨c, o, rfl⟩ | ⟨c, o, rfl⟩ | ⟨c, o, rfl⟩ <;>
           simp only [typed.Workload.kindW, typed.Workload.kind] <;> decide
-      · rcases hoth' j' w hj' hjj with h | h | h | h <;> rw [h] <;> decide
+      · rcases hoth' j' w hj' hjj with h | h | h | h | h <;> rw [h] <;> decide
   · -- P
-    have hpk' : ∀ w ∈ d.workloads, w.kind = W64 3 ∨ w.kind = W64 4 ∨ w.kind = W64 7 ∨ w.kind = W64 16 ∨ w.kind = W64 15 ∨ w.kind = W64 22 ∨ w.kind = W64 10 ∨ w.kind = W64 11 ∨ w.kind = W64 14 ∨ w.kind = W64 17 ∨ w.kind = W64 20 := by
+    have hpk' : ∀ w ∈ d.workloads, w.kind = W64 3 ∨ w.kind = W64 4 ∨ w.kind = W64 7 ∨ w.kind = W64 16 ∨ w.kind = W64 15 ∨ w.kind = W64 22 ∨ w.kind = W64 10 ∨ w.kind = W64 11 ∨ w.kind = W64 14 ∨ w.kind = W64 17 ∨ w.kind = W64 20 ∨ w.kind = W64 18 := by
       intro w hwm
       obtain ⟨tw, htw, e⟩ := hkind hwm
       rw [e]
-      rcases hpk tw htw with rfl | rfl | rfl | rfl | rfl | rfl | ⟨n, rfl⟩ | ⟨c, o, rfl⟩ | ⟨c, o, rfl⟩ | ⟨c, o, rfl⟩ | ⟨c, o, rfl⟩ <;>
+      rcases hpk tw htw with rfl | rfl | rfl | rfl | rfl | rfl | ⟨n, rfl⟩ | ⟨c, o, rfl⟩ | ⟨c, o, rfl⟩ | ⟨c, o, rfl⟩ | ⟨c, o, rfl⟩ | ⟨o, rfl⟩ <;>
         simp only [typed.Workload.kindW, typed.Workload.kind] <;> decide
     refine Or.inr (Or.inr (Or.inr (Or.inl ⟨?_, hpk', fun ns hns => ?_, ?_⟩)))
     · obtain ⟨i, hi⟩ := List.getElem?_of_mem hw0
@@ -884,11 +885,11 @@ theorem class_authOff {d : Deployment} (Hd : d.WellFormed) (ha : d.cfg.auth = fa
     · obtain ⟨j, hj⟩ := List.getElem?_of_mem hns
       obtain ⟨tw, w, htw, -, -, hl⟩ := hnode hj
       have : tw.nodeCount = 0 := by
-        rcases hpk tw (List.mem_of_getElem? htw) with rfl | rfl | rfl | rfl | rfl | rfl | ⟨n, rfl⟩ | ⟨c, o, rfl⟩ | ⟨c, o, rfl⟩ | ⟨c, o, rfl⟩ | ⟨c, o, rfl⟩ <;> rfl
+        rcases hpk tw (List.mem_of_getElem? htw) with rfl | rfl | rfl | rfl | rfl | rfl | ⟨n, rfl⟩ | ⟨c, o, rfl⟩ | ⟨c, o, rfl⟩ | ⟨c, o, rfl⟩ | ⟨c, o, rfl⟩ | ⟨o, rfl⟩ <;> rfl
       exact List.eq_nil_of_length_eq_zero (by rw [hl, this])
     · apply lmOf_none
       intro w hwm
-      rcases hpk' w hwm with e | e | e | e | e | e | e | e | e | e | e <;> rw [e] <;> exact ⟨by decide, by decide, by decide⟩
+      rcases hpk' w hwm with e | e | e | e | e | e | e | e | e | e | e | e <;> rw [e] <;> exact ⟨by decide, by decide, by decide⟩
   · -- Locks, Recipes or Leasing. The same writer kind applies throughout the deployment.
     obtain ⟨j, hj⟩ := List.getElem?_of_mem hlk
     obtain ⟨w, hwj, hen⟩ := cls_forall₂_get_left hws hj
@@ -905,13 +906,13 @@ theorem class_authOff {d : Deployment} (Hd : d.WellFormed) (ha : d.cfg.auth = fa
       rcases hothers tw htw with heq | hrest
       · exact Or.inl (congrArg typed.Workload.kindW heq)
       right
-      rcases hrest with rfl | ⟨c, o, rfl⟩ | ⟨c, o, rfl⟩ | ⟨c, o, rfl⟩ <;>
+      rcases hrest with rfl | ⟨c, o, rfl⟩ | ⟨c, o, rfl⟩ | ⟨c, o, rfl⟩ | ⟨o, rfl⟩ <;>
         simp only [typed.Workload.kindW, typed.Workload.kind] <;> decide
     · intro ns hns
       obtain ⟨i, hi⟩ := List.getElem?_of_mem hns
       obtain ⟨tw, _, htw, -, -, hl⟩ := hnode hi
       have hzero : tw.nodeCount = 0 := by
-        rcases hothers tw (List.mem_of_getElem? htw) with heq | rfl | ⟨c, o, rfl⟩ | ⟨c, o, rfl⟩ | ⟨c, o, rfl⟩
+        rcases hothers tw (List.mem_of_getElem? htw) with heq | rfl | ⟨c, o, rfl⟩ | ⟨c, o, rfl⟩ | ⟨c, o, rfl⟩ | ⟨o, rfl⟩
         · rw [heq]; rcases haKind with rfl | rfl | ⟨c, o, rfl⟩ <;> rfl
         all_goals rfl
       exact List.eq_nil_of_length_eq_zero (hl.trans hzero)
@@ -923,11 +924,11 @@ theorem class_authOff {d : Deployment} (Hd : d.WellFormed) (ha : d.cfg.auth = fa
     obtain ⟨j, hj⟩ := List.getElem?_of_mem hqm
     obtain ⟨w, hwj, hen⟩ := cls_forall₂_get_left hws hj
     have hoth' : ∀ w ∈ d.workloads,
-        w.kind = W64 23 ∨ w.kind = W64 7 ∨ w.kind = W64 11 ∨ w.kind = W64 14 ∨ w.kind = W64 17 := by
+        w.kind = W64 23 ∨ w.kind = W64 7 ∨ w.kind = W64 11 ∨ w.kind = W64 14 ∨ w.kind = W64 17 ∨ w.kind = W64 18 := by
       intro w' hwm
       obtain ⟨tw, htw, e⟩ := hkind hwm
       rw [e]
-      rcases hothers tw htw with rfl | rfl | ⟨c, o, rfl⟩ | ⟨c, o, rfl⟩ | ⟨c, o, rfl⟩ <;>
+      rcases hothers tw htw with rfl | rfl | ⟨c, o, rfl⟩ | ⟨c, o, rfl⟩ | ⟨c, o, rfl⟩ | ⟨o, rfl⟩ <;>
         simp only [typed.Workload.kindW, typed.Workload.kind] <;> decide
     refine Or.inr (Or.inr (Or.inr (Or.inr (Or.inr
       ⟨⟨w, List.mem_of_getElem? hwj, hen.kind⟩, hoth', ?_, ?_⟩))))
@@ -935,15 +936,15 @@ theorem class_authOff {d : Deployment} (Hd : d.WellFormed) (ha : d.cfg.auth = fa
       obtain ⟨i, hi⟩ := List.getElem?_of_mem hns
       obtain ⟨tw, _, htw, -, -, hl⟩ := hnode hi
       have hzero : tw.nodeCount = 0 := by
-        rcases hothers tw (List.mem_of_getElem? htw) with rfl | rfl | ⟨c, o, rfl⟩ | ⟨c, o, rfl⟩ | ⟨c, o, rfl⟩ <;> rfl
+        rcases hothers tw (List.mem_of_getElem? htw) with rfl | rfl | ⟨c, o, rfl⟩ | ⟨c, o, rfl⟩ | ⟨c, o, rfl⟩ | ⟨o, rfl⟩ <;> rfl
       exact List.eq_nil_of_length_eq_zero (hl.trans hzero)
     · apply lmOf_none
       intro w' hwm
-      rcases hoth' w' hwm with h | h | h | h | h <;> rw [h] <;> decide
+      rcases hoth' w' hwm with h | h | h | h | h | h <;> rw [h] <;> decide
 
 /-- All three auth workloads run alone. Any list with more than one workload
-has at most eighteen kinds because `locks`, `recipes` and `leasing` also exclude one another. -/
-theorem workloads_length_le {d : Deployment} (Hd : d.WellFormed) : d.workloads.length ≤ 18 := by
+has at most nineteen kinds because `locks`, `recipes` and `leasing` also exclude one another. -/
+theorem workloads_length_le {d : Deployment} (Hd : d.WellFormed) : d.workloads.length ≤ 19 := by
   obtain ⟨t, he, hw⟩ := Hd
   have hcomp : typed.Compatible t.workloads := by grind [typed.Deployment.WellFormed]
   rw [← he.2.2.2.1.length_eq]
@@ -966,7 +967,7 @@ theorem workloads_length_le {d : Deployment} (Hd : d.WellFormed) : d.workloads.l
       · exact Bool.noConfusion (hk'.symm.trans (hcomp.2.2.2 w hw hg w' hw' e))
     · exact ⟨0, fun w hw hg hk => absurd ⟨w, hw, hg, hk⟩ h⟩
   obtain ⟨k, hone⟩ := hone
-  have hsub : t.workloads.map typed.Workload.kind ⊆ [0, 1, 2, 3, 4, 7, 8, 9, 10, 11, k, 14, 15, 16, 17, 20, 22, 23] := by
+  have hsub : t.workloads.map typed.Workload.kind ⊆ [0, 1, 2, 3, 4, 7, 8, 9, 10, 11, k, 14, 15, 16, 17, 18, 20, 22, 23] := by
     intro i hi
     obtain ⟨w, hw, rfl⟩ := List.mem_map.1 hi
     cases w <;> first | exact absurd hw ha | exact absurd hw hal | exact absurd hw haa |

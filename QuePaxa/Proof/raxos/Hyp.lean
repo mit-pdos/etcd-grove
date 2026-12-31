@@ -33,6 +33,7 @@ module
 
 public import QuePaxa.Proof.raxos.Msg
 public import QuePaxa.Proof.raxos.proto.client.PbClientBatch
+public import QuePaxa.Proof.raxos.replica.src.PerTypeConsensus
 public import Proof.google_golang_org.grpc.Init
 public import Net.Proof.models_lab.pbcodec.Codec
 public import GooseLang.Ext.Net.Proto
@@ -231,7 +232,8 @@ class MapSpecs [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
 /-- **The gRPC specs** (the main tree's, over its model `models/grpc`: `Spec/google_golang_org/grpc/`;
 quepaxa-plain plan §8 step 5): not a premise, built in the top-level proof from their linked proofs
 and trust-boundary axioms (`ClientConn.Invoke`, `Server.Serve`, `NewClient`'s and `exitIdleMode`'s
-under `Dial`). -/
+under `Dial`), and that grpc may use the six message models of the `Consensus` service (`Codecs`, proved:
+`replica/src/ConsensusCodecOkLinked.lean`). -/
 class GrpcSpecs [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext] [HasExt netExt]
     (GF : BundledGFunctors) [hG : HeapGS HasLC.hasLC GF] [go.Semantics] [Net.NetProtoGS]
     [google_golang_org.grpc.peer.Assumptions] : Prop where
@@ -241,5 +243,6 @@ class GrpcSpecs [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext] [Ha
   NewServer : EtcdGrove.grpc.NewServer.spec (GF := GF) (hG := hG)
   RegisterService : EtcdGrove.grpc.Server.RegisterService.spec (GF := GF) (hG := hG)
   Serve : EtcdGrove.grpc.Server.Serve.spec (GF := GF) (hG := hG)
+  Codecs : Perennial.raxos.msg.ConsensusCodecs GF
 
 end Perennial.raxos.hyp

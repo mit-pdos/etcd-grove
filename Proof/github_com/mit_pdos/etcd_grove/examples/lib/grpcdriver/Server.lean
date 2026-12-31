@@ -52,7 +52,8 @@ theorem Server.wp_proof
     (wp_HM : svc._Driver_Meta_Handler.spec (GF := GF) (hG := hG))
     (wp_HSS : svc._Driver_ServerStream_Handler.spec (GF := GF) (hG := hG))
     (wp_HCS : svc._Driver_ClientStream_Handler.spec (GF := GF) (hG := hG))
-    (wp_HBi : svc._Driver_Bidi_Handler.spec (GF := GF) (hG := hG)) :
+    (wp_HBi : svc._Driver_Bidi_Handler.spec (GF := GF) (hG := hG))
+    (hsvu : pbStringValueUnaryOk (GF := GF)) (hsvs : pbStringValueStreamOk (GF := GF)) :
     Server.spec (GF := GF) (hG := hG) := by
   intro hTB hX π σ γid
   wp_start as ⟨#Hinv, #Haddr⟩
@@ -147,7 +148,7 @@ theorem Server.wp_proof
       · iexists hX, π, σ
         iexact Haddr
       simp only [List.nil_append]
-      iapply (drv_serves wp_Echo wp_Fail wp_Meta wp_SS wp_CS wp_Bi wp_HE wp_HF wp_HM wp_HSS wp_HCS
+      iapply (drv_serves hsvu hsvs wp_Echo wp_Fail wp_Meta wp_SS wp_CS wp_Bi wp_HE wp_HF wp_HM wp_HSS wp_HCS
         wp_HBi γid sptr hm hs)
       iframe #
     try wp_auto

@@ -39,18 +39,18 @@ abbrev QpxProposerMessage.PbModelSize.spec : Prop :=
     (App (Val (l @!! go.GoType.PointerType raxos.replica.src.ProposerMessage.ty @!! go!"PbModelSize"))
       (Val #cached))
   {{ (n : w64), RET #n; ⌜qpPmSize c < 2 ^ 63 → sint.Z n = qpPmSize c⌝ ∗
-      (⌜cached = false ∧ qpPmSize c < 2 ^ 63⌝ -∗ qpPmFresh l c) }}
+      (⌜cached = false⌝ -∗ qpPmFresh l c) }}
 
 /-- See the file header. -/
 abbrev QpxProposerMessage.PbModelSize.specOwned : Prop :=
   ∀ (l : Loc) (c : QpPmC) (sc : w32) (pk : Loc) (ss : GoSlice) (ps : List Loc) (cached : Bool),
   {{ isPkgInit (PROP := IProp GF) pkg_id.sync.atomic ∗ qpPmOwnP (GF := GF) l c sc pk ss ps ∗
-      (if cached then ⌜sc = cacheStore (qpPmSize c)⌝ ∗ qpPmSubFresh pk ps c else True) }}
+      (if cached then ⌜qpPmSize c < 2 ^ 63 → sc = cacheStore (qpPmSize c)⌝ ∗ qpPmSubFresh pk ps c else True) }}
     (App (Val (l @!! go.GoType.PointerType raxos.replica.src.ProposerMessage.ty @!! go!"PbModelSize"))
       (Val #cached))
   {{ (n : w64), RET #n; ∃ sc' : w32, qpPmOwnP l c sc' pk ss ps ∗
       ⌜qpPmSize c < 2 ^ 63 → sint.Z n = qpPmSize c ∧ sc' = cacheStore (qpPmSize c)⌝ ∗
-      (⌜qpPmSize c < 2 ^ 63⌝ -∗ qpPmSubFresh pk ps c) }}
+      qpPmSubFresh pk ps c }}
 
 end spec
 

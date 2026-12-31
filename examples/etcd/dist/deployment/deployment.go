@@ -37,7 +37,8 @@ const (
 	Naming       Kind = 15   // service endpoints registered, removed and resolved with client/v3/naming, checked against its writes (#102 item 7)
 	Mirror       Kind = 16   // client/v3/mirror's copy of a prefix, compared with Gets at its revisions (#102 item 8; 15 is naming's, item 7)
 	Health       Kind = 17   // the members' health endpoints: a healthy quorum check means a caught-up member, the local checks never fail (#102 item 9; 15 is naming's, item 7, and 16 mirror's, item 8)
-	Recipes      Kind = 19   // queue, barrier and reader/writer handoffs (18 reserved for downgrade)
+	Downgrade    Kind = 18   // the downgrade API: only one minor version down is accepted, none is ever enabled (#102 item 10)
+	Recipes      Kind = 19   // queue, barrier and reader/writer handoffs (18 is downgrade's, item 10)
 	STM          Kind = 20   // transfers between accounts by client/v3/concurrency's STM: the total never changes (#102 item 13; 18, 19 and 22 are other proposals')
 	Leasing      Kind = 21   // client/v3/leasing: a client's cached Gets of the keys it holds, compared with the store (#102 item 14; 18, 19 and 22 are reserved, 20 is STM's, item 13)
 	Kube         Kind = 22   // client/v3/kubernetes: concurrent optimistic puts and deletes, lists, pages and counts (#102 item 15)
@@ -48,7 +49,8 @@ const (
 // package has no state to initialize).
 func kindNames() []string {
 	return []string{"kv", "watch", "cache", "compact", "putget", "auth", "authLease",
-		"leaseRead", "leaseCatchup", "leaseExpiry", "durable", "maint", "authAdmin", Locks: "locks", MoveLeader: "moveLeader", Naming: "naming", Mirror: "mirror", Health: "health", Recipes: "recipes", STM: "stm", Leasing: "leasing", Kube: "kube", Quota: "quota"}
+		"leaseRead", "leaseCatchup", "leaseExpiry", "durable", "maint", "authAdmin", Locks: "locks", MoveLeader: "moveLeader", Naming: "naming", Mirror: "mirror", Health: "health",
+		Downgrade: "downgrade", Recipes: "recipes", STM: "stm", Leasing: "leasing", Kube: "kube", Quota: "quota"}
 }
 
 // String is the kind's name (the Lean constructor's).
@@ -64,7 +66,7 @@ func (k Kind) String() string {
 type Workload struct {
 	Kind    Kind
 	Clients int // KV: concurrent clients; Watch, Cache: writers; Durable: Puts (at most MaxDurable); Maint, MoveLeader, Health, STM, Leasing: concurrent loops
-	Ops     int // KV: operations per client; Watch, Cache: Puts per writer; Maint, MoveLeader, Health, STM, Leasing: rounds per loop
+	Ops     int // KV: operations per client; Watch, Cache: Puts per writer; Maint, MoveLeader, Health, STM, Leasing: rounds per loop; Downgrade: rounds
 }
 
 // MaxQuota is the largest quota etcd suggests (storage.MaxQuotaBytes).
@@ -223,7 +225,8 @@ func (d Deployment) Node(n int) (j int, c int, ok bool) {
 // The workload predicates (Lean: Workload.writesKeys, needsSoleWriter, alone, needsAuth,
 // grantsLeases).
 func writesKeys(k Kind) bool {
-	return k != LeaseRead && k != LeaseCatchup && k != LeaseExpiry && k != Maint && k != MoveLeader && k != Health
+	return k != LeaseRead && k != LeaseCatchup && k != LeaseExpiry && k != Maint && k != MoveLeader && k != Health &&
+		k != Downgrade
 }
 func needsSoleWriter(k Kind) bool {
 	return k == KV || k == Watch || k == Cache || k == Auth || k == AuthLease || k == Quota
@@ -278,6 +281,8 @@ func boundsOk(w Workload) bool {
 		return 0 <= c && c <= MaxDurable
 	case Maint, MoveLeader, Health, STM, Leasing:
 		return 0 <= c && c < 1<<31 && 0 <= o
+	case Downgrade:
+		return 0 <= o
 	}
 	return true
 }

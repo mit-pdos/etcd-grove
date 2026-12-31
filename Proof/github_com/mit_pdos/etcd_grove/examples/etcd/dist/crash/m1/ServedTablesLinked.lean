@@ -58,7 +58,7 @@ def Serve_dist.readyRow (au : Bool) (g : Option GName) (c : ClusterNames) (mid :
     (bif au then iprop(srvAuthStoreOn s E.authMode E.RD ∗ server.memberRegistry E ρ.rd.raft) else iprop(True)) ∗
     kvWlIsM au (c.view au).kv none ∗ srvServeFacts s E cfg ∗ etcdstart.memberReadSlots s ρ.rd ∗ etcdstart.srvPeerCtl γn s mid ∗
     server.memberLeaseReady s E ρ.rd (c.view au).kv.lm ∗ srvCfgFieldAddr s go!"ClientCertAuthEnabled" ↦□ false ∗
-    Serve_dist.dfRow df s E)
+    Serve_dist.dfRow df s E ∗ etcdhttp.verSrvOk s)
 
 /-- **The server that `v3rpc.Server` returned over a ready member serves the table `Svc`**; the thread's tokens (`srvGoRes`) come back. -/
 abbrev Serve_dist.servesTable.law (au wr : Bool) (g : Option GName) (c : ClusterNames) (mid : w64) (γn : NetNames GF)
@@ -150,7 +150,7 @@ private theorem servesMaint [ThreadBoundLe GF (2 ^ 28)] [ReceiptBoundLe GF (2 ^ 
   iintro ⟨#Pv3, #Psrv, Hrow, Hup⟩
   iunfold Serve_dist.readyRow at Hrow
   iunfold Serve_dist.dfRow at Hrow
-  icases Hrow with ⟨#Hpool, #Hv, #Hrev, #HreqM, #HrdM, #Hlb, Hlink, -, #Hpin, #Hsf, Hrr, Hpc, #Hlr, #Hcca, HD⟩
+  icases Hrow with ⟨#Hpool, #Hv, #Hrev, #HreqM, #HrdM, #Hlb, Hlink, -, #Hpin, #Hsf, Hrr, Hpc, #Hlr, #Hcca, HD, #Hver⟩
   simp only [serveLink, Bool.cond_false]
   icases Hlink with ⟨-, #Hlease, #Hkvl⟩
   ihave #Hfl := rangeFloorOk_of_live g (c.view false) E $$ Hkvl
@@ -199,7 +199,7 @@ theorem Serve_dist.servedAs_snapshot [ThreadBoundLe GF (2 ^ 28)] [ReceiptBoundLe
   iintro ⟨#Pv3, #Psrv, Hrow, Hup⟩
   iunfold Serve_dist.readyRow at Hrow
   iunfold Serve_dist.dfRow at Hrow
-  icases Hrow with ⟨#Hpool, #Hv, #Hrev, #HreqM, #HrdM, #Hlb, Hlink, Hst, #Hpin, #Hsf, Hrr, Hpc, #Hlr, #Hcca, ⟨#Hlive, #Hready⟩⟩
+  icases Hrow with ⟨#Hpool, #Hv, #Hrev, #HreqM, #HrdM, #Hlb, Hlink, Hst, #Hpin, #Hsf, Hrr, Hpc, #Hlr, #Hcca, ⟨#Hlive, #Hready⟩, #Hver⟩
   imod servesMaint wr g c mid γn (fun s E => iprop(server.srvLiveDf s E ∗ snapshotReady c.γ E)) hlp HL Hms hch
       (fun s E => (sep_mono .rfl sep_elim_left).trans (hdef s E)) s ρ E cfg γa gs LP cid mid' R hcg hau hM
     $$ [Hlink Hst Hrr Hpc Hup] with ⟨%cs, %svcs, Hnew, Hs, Hgo, #Hreg, #Hsv⟩

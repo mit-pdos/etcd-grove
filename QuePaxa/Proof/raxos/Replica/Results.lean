@@ -14,6 +14,7 @@ module
 public import QuePaxa.Proof.raxos.Replica.Server
 public import QuePaxa.Proof.raxos.Proxy.Results
 public import QuePaxa.Proof.raxos.AtoiProof
+public import QuePaxa.Proof.raxos.replica.src.ConsensusCodecOkLinked
 public import Proof.google_golang_org.grpc.ClientConn__Invoke
 public import Proof.google_golang_org.grpc.Dial
 public import Proof.google_golang_org.grpc.DialContext
@@ -86,7 +87,7 @@ theorem Server.Run.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockEx
 /-- **The gRPC specs the replica's proofs take** (`hyp.GrpcSpecs`), from the main tree's linked proofs and
 trust-boundary axioms (quepaxa-plain plan §8 step 5): `Dial` over `DialContext`, `WithInsecure`,
 `NewServer`, `RegisterService`, `exitIdleMode` (proved, `ExitIdleModeLinked`), `NewClient` (proved, `NewClientLinked`, since
-2026-12-03), and the axioms `ClientConn.Invoke`, `Server.Serve`. -/
+2026-12-03), the axioms `ClientConn.Invoke`, `Server.Serve`, and the six messages' codecs (proved, `consensusCodecs_linked`). -/
 theorem grpcSpecs_linked [HasExt reflectExt] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : hyp.GrpcSpecs GF :=
     ⟨EtcdGrove.grpc.ClientConn.Invoke.wp_proof,
       EtcdGrove.grpc.Dial.wp_proof context.wp_Background
@@ -103,7 +104,8 @@ theorem grpcSpecs_linked [HasExt reflectExt] [ExtSemantics clockExt] [ClockSemOk
       EtcdGrove.grpc.Server.RegisterService.wp_proof
         (EtcdGrove.grpc.Server.register.wp_proof EtcdGrove.grpc.Server.printf.wp_proof
           EtcdGrove.grpc.Server.wrapUnaryHandler.wp_proof),
-      EtcdGrove.grpc.Server.Serve.wp_proofSpec⟩
+      EtcdGrove.grpc.Server.Serve.wp_proofSpec,
+      consensusCodecs_linked⟩
 
 end results
 

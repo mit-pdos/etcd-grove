@@ -105,7 +105,7 @@ theorem snapshot_served_at (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames)
     iframe #
     ipureintro; exact haa
   iunfold v3rpc.maintFields at Hfields
-  icases Hfields with ⟨%lg, #Hlg, #Hok, -, -, -, -, -, #Hsem⟩
+  icases Hfields with ⟨%lg, #Hlg, #Hok, -, -, -, -, -, -, #Hsem⟩
   iunfold v3rpc.maintStatusFields at Hstatus
   icases Hstatus with ⟨-, #Hbg, -⟩
   imod (authPubLbM_zero (GF := GF) C.E.authMode) with #Hlb

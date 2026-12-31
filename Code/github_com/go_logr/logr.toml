@@ -1,7 +1,9 @@
 # Types and names only (project k8s-apiserver; notes/k8s-clientgo-goose.md): `logr.Logger`, the
 # target of klog's alias `klog.Logger`, which client-go's workqueue stores and passes (an
 # axiomatized alias is declared under another name than its uses refer to, gap C3).
-translate = ["!*"]
+# (2026-12-28) `New` with its body (klog's `klogLogger` is initialized by it), and what it runs:
+# `Logger.setSink` and the variable `runtimeInfo`.
+translate = ["!*", "New", "Logger.setSink", "runtimeInfo"]
 imports = ["!*"]
 
 # translate the definitions of all type declarations goose supports
@@ -12,14 +14,6 @@ translate_types = true
 # their initializers were untranslated, `opaqueInitsOk`). goose refuses a reference to one from
 # translated code, so no verified code reads them; each reason says why not running the
 # initializer is unobservable.
-[[skip]]
-names = ["runtimeInfo"]
-reason = """
-Literals: composite literals, conversions and allocations (`make`, `new`, `&T{}`) of constants,
-function values (built, not called) and other package variables' values or addresses, with no call.
-Each terminates, cannot panic (its sizes, indices and keys are constants the compiler checks) and
-has no effect beyond its variable."""
-
 [[skip]]
 names = ["_@sloghandler.go:44"]
 reason = """

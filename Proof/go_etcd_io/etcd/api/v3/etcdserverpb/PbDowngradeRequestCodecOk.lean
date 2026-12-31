@@ -10,6 +10,7 @@ no registry since #37 S5), so the type adds no trust.
 -/
 module
 
+public import Proof.google_golang_org.protobuf.proto.PbExactOk
 public import Proof.google_golang_org.protobuf.proto.PbCodecOk
 public import Proof.google_golang_org.protobuf.proto.PbOwned
 public import Spec.go_etcd_io.etcd.api.v3.etcdserverpb.DowngradeRequest__PbModelSize
@@ -340,6 +341,105 @@ theorem pbDowngradeReqC_ownedOk
     wp_apply (wp_Reset l) $$ [$Hany]
     iapply HΦ
     try iframe
+
+set_option synthInstance.maxSize 512 in
+set_option synthInstance.maxHeartbeats 200000 in
+set_option maxHeartbeats 2000000 in
+/-- **`etcdserverpb.DowngradeRequest`'s generated marshal writes the content's encoding at every size** (`PbExactOk`);
+a nil error only for a content that marshals. -/
+theorem pbDowngradeReqC_exactOk
+    (wp_Size : DowngradeRequest.PbModelSize.spec (GF := GF) (hG := hG))
+    (wp_SizeOwned : DowngradeRequest.PbModelSize.specOwned (GF := GF) (hG := hG))
+    (wp_Append : DowngradeRequest.PbModelAppend.specExact (GF := GF) (hG := hG)) :
+    PbExactOk (pbDowngradeReqC (GF := GF)) pbDowngradeReqO
+      (fun c => (pbDowngradeReqC (GF := GF)).data.marshals ((pbDowngradeReqC (GF := GF)).data.modelOf c)) := by
+  refine pbExactOk_intro ?_ ?_ ?_ ?_ <;>
+    simp only [pbDowngradeReqC_ty, pbDowngradeReqC_roC, pbDowngradeReqO_ownC]
+  -- PbModelSize(false), frozen
+  · intro l (c : DowngradeReqC)
+    wp_start_folded as #Hro
+    ihave #Hat : isPkgInit (PROP := IProp GF) pkg_id.sync.atomic $$ []
+    · iPkgInit
+    wp_apply (wp_Size l c false false) $$ [$Hat $Hro] as %n -
+    · simp only [Bool.false_eq_true, ↓reduceIte]
+      itrivial
+    iapply HΦ
+    itrivial
+  -- PbModelSize(false), owned
+  · intro l (c : DowngradeReqC)
+    wp_start_folded as Hown
+    ihave #Hat : isPkgInit (PROP := IProp GF) pkg_id.sync.atomic $$ []
+    · iPkgInit
+    iunfold downgradeReqOwnC at Hown
+    icases Hown with ⟨%sc, Hown⟩
+    wp_apply (wp_SizeOwned l c sc false (fun h => by cases h)) $$ [$Hat $Hown] as %n ⟨%sc', Hown, -⟩
+    iapply HΦ
+    unfold downgradeReqOwnC
+    iexists sc'
+    iexact Hown
+  -- PbModelAppend(b, true), frozen
+  · intro l (c : DowngradeReqC) b bs
+    wp_start_folded as ⟨#Hro, Hb, Hcap⟩
+    iunfold downgradeReqRoC at Hro
+    icases Hro with ⟨%Hl, #Hc, #Hpb, -⟩
+    iunfold downgradeReqCells at Hc
+    icases Hc with #Hf
+    iunfold pbMsg at Hpb
+    icases Hpb with ⟨-, ⟨%us, #HU, #HUs⟩, -⟩
+    wp_apply (wp_Append l DFrac.discard DFrac.discard us c b bs true Hl)
+      $$ [$Hf $HU $HUs $Hb $Hcap] as %b' %err ⟨-, -, -, Hr⟩
+    iapply HΦ
+    iintro %He
+    ihave ⟨Hb', Hcap', %hq⟩ := Hr $$ %He
+    rw [pbEncC_pbDowngradeReqC]
+    isplitl [Hb']
+    · iexact Hb'
+    isplitl [Hcap']
+    · iexact Hcap'
+    ipureintro; exact (pbDowngradeReqC_marshals c).2 hq
+  -- PbModelAppend(b, true), owned: its struct split into its fields
+  · intro l (c : DowngradeReqC) b bs
+    wp_start_folded as ⟨Hown, Hb, Hcap⟩
+    iunfold downgradeReqOwnC at Hown
+    icases Hown with ⟨%sc, Hown⟩
+    iunfold downgradeReqOwnAt at Hown
+    icases Hown with ⟨%sv, Hl, Hv, %Hsc⟩
+    iunfold downgradeReqOwnV at Hv
+    icases Hv with ⟨⟨%du, HUs⟩, %Hvals⟩
+    icases typedPointsto_not_null_dup _ _ _ $$ Hl with ⟨Hl, %Hl0⟩
+    obtain ⟨hX1, hX2, Huf⟩ := Hvals
+    rcases sv with ⟨st, X1, X2, us, S⟩
+    simp only at hX1 hX2 Hsc
+    subst hX1 hX2 Hsc
+    iStructNamed Hl
+    ihave Hf : downgradeReqFields (GF := GF) l (DFrac.own 1) c $$ [Action Version]
+    · unfold downgradeReqFields; iframe
+    wp_apply (wp_Append l (DFrac.own 1) du us c b bs true Hl0)
+      $$ [$Hf $unknownFields $HUs $Hb $Hcap] as %b' %err ⟨Hf, HU, HUs, Hr⟩
+    iapply HΦ
+    isplitr [Hr]
+    · iunfold downgradeReqFields at Hf
+      icases Hf with ⟨Action, Version⟩
+      unfold downgradeReqOwnC downgradeReqOwnAt downgradeReqOwnV
+      iexists _
+      iexists (etcdserverpb.DowngradeRequest.mk st c.action c.version us _)
+      isplitl [state Action Version HU sizeCache]
+      · iapply typedPointsto_combine _ _ _ Hl0
+        simp only [TypedPointsto.typedPointstoDef]
+        iframe
+      isplitl
+      · isplitl [HUs]
+        · iexists du; iexact HUs
+        ipureintro; exact ⟨rfl, rfl, Huf⟩
+      ipureintro; rfl
+    iintro %He
+    ihave ⟨Hb', Hcap', %hq⟩ := Hr $$ %He
+    rw [pbEncC_pbDowngradeReqC]
+    isplitl [Hb']
+    · iexact Hb'
+    isplitl [Hcap']
+    · iexact Hcap'
+    ipureintro; exact (pbDowngradeReqC_marshals c).2 hq
 
 end proof
 

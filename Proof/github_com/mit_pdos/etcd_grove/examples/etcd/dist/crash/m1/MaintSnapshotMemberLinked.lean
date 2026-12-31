@@ -57,12 +57,18 @@ theorem Serve_dist.specAtMember_snapshot_restart [ExtSemantics netExt] [_root_.P
   have hchain : ρ.rd.kv.ch0 = apply.alarmChain true false false := hk.2.2.1.trans hch
   have hc : apply.chainCompacts ρ.rd.kv.ch0 = true := by rw [hchain]; rfl
   iunfold server.memberUpAt at Hm
-  icases Hm with ⟨%E, %cfg, %γw, %Hpm, #Hpools, #Hrev, -, #HreqM, #HrdM, Hauth, Hgo, Hlg,
+  icases Hm with ⟨%E, %cfg, %γw, %Hpm, #Hpools, #Hrev, #Hcv, #HreqM, #HrdM, Hauth, Hgo, Hlg,
     Hrr, Hwb, #Hsf, Hbemu, Hpc, #Hlr, -, ⟨#Hlive, #Hsnap⟩, #Hcca⟩
   ihave ⟨#Hpool, #Hv⟩ := (srvReqPools_never s E ρ.rd).1 $$ []
   · iExactEq Hpools; rfl
   obtain ⟨-, Hau, ⟨γa, HEa⟩, Hlg', Htos, Hwpi, -, Hmto⟩ := Hpm
   have Hany : E.authMode ≠ .any := by rw [HEa]; intro h; cases h
+  -- (#102 item 10) the cluster's `Version()`, which Downgrade reads
+  ihave #Hver : etcdhttp.verSrvOk s $$ []
+  · iunfold clusterVersionOk at Hcv
+    icases Hcv with ⟨%clv, #Hclv, #Hcvm, -⟩
+    iunfold etcdhttp.verSrvOk
+    iexists clv; iframe #
   ihave #Hpin : kvWlIs ρ.rd.kv none $$ []
   · rw [kvWlIs_congr hk.wlg, ← kvWlIsM_false]; iExactEq HpinΓ; rfl
   ihave ⟨#Hlb, #Hlink, #Hkvl⟩ : iprop(srvAuthLb s E ∗ serveLeaseLink c.view mid E ∗ serveKvLink (kf mid) c.view E) $$ [Hauth]

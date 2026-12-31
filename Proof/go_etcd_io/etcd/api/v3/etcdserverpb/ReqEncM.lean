@@ -1,6 +1,6 @@
 /-
-**The encodings of sixteen requests whose model is the wire content** (K-a2, 2026-12-28; heap-free): Maintenance's
-(Defragment, HashKV, Alarm, MoveLeader, Status) and Auth's admin and query requests. A model's `enc` and its wire part name
+**The encodings of seventeen requests whose model is the wire content** (K-a2, 2026-12-28; heap-free): Maintenance's
+(Defragment, HashKV, Alarm, MoveLeader, Status, Downgrade) and Auth's admin and query requests. A model's `enc` and its wire part name
 them: a content that marshals, with no unknown fields, below grpc's message limit, encoded as Go's generated marshal
 encodes it (`Pb…Request.lean`).
 -/
@@ -12,6 +12,7 @@ public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbHashKVRequest
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbAlarmRequest
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbMoveLeaderRequest
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbStatusRequest
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbDowngradeRequest
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbAuthDisableRequest
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbAuthUserDeleteRequest
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbAuthUserChangePasswordRequest
@@ -70,6 +71,12 @@ def authDisableReqEncM : AuthDisableReqC → List w8 → Prop :=
   wireEncRel (fun c => c)
     (fun c => ufWire authDisableReqSchema c.uf ∧ c.uf = [] ∧ authDisableReqSize c < grpcMsgMax)
     authDisableReqEnc
+
+/-- **The encodings of a `DowngradeRequest`.** -/
+def downgradeReqEncM : DowngradeReqC → List w8 → Prop :=
+  wireEncRel (fun c => c)
+    (fun c => downgradeReqStrOk c ∧ ufWire downgradeReqSchema c.uf ∧ c.uf = [] ∧ downgradeReqSize c < grpcMsgMax)
+    downgradeReqEnc
 
 /-- **The encodings of a `AuthUserDeleteRequest`.** -/
 def authUserDeleteReqEncM : AuthUserDeleteReqC → List w8 → Prop :=

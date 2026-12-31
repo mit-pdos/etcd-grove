@@ -1,16 +1,15 @@
 /-
-`klog.Warningf(format, args...)` (names-only; k8s 7f-5a, T5-f: the etcd3 watcher's
+`klog.Warningf(format, args...)` (k8s 7f-5a, T5-f: the etcd3 watcher's
 `logWatchChannelErr`, compaction branch, `watcher.go:428-437`): logging, a no-op for the program's
 results, in the restricted form of `klog.Errorf.spec` (`notes/klog-args-fix.md`; the same
 `printfDepth` path; Go refuted "any arguments"): the arguments' slice, at any fraction, and
 `klog.argsOk f xs`, both given back. The watcher's call (`"watch chan error: %v"`, one error whose
 `Error()` returns) discharges it with `klog_args_intro`, `klog.argOkAt_of_argOk` from `fmt.argOk err`.
-The trust boundary: an axiom, `Proof/k8s_io/klog/v2/Warningf.lean`. Lean-first.
+Proved over its translated body (`Proof/k8s_io/klog/v2/Warningf.lean`) since 2026-12-28, over the trust boundary of
+`klog.Errorf.spec`. Lean-first.
 
-Assumed configuration: klog's default flags (`-logtostderr`, output to stderr), no
-`klog.SetLogger`/`SetOutput`. Otherwise klog can end the process (an unwritable
-`-log_file`/`-log_dir`, a full disk: `os.Exit(2)`; a broken stderr pipe: `SIGPIPE`) or run the
-installed logger's code; an exit does not break a safety result, a foreign logger would.
+Its settings are klog's defaults, which `klogInit` (`storage/etcd3/Base.lean`) states and names the writers of. With others
+klog can end the process (an unwritable `-log_file`: `os.Exit(2)`) or run an installed logger's code.
 -/
 module
 

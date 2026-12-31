@@ -9,8 +9,8 @@ unless the map has as many entries as there are labels, one for each label name,
 UTF-8 (`validateValuesInLabels`, `hashLabels`). (No vector here is curried or has label
 constraints: `curry` is empty, `constrain` the identity.)
 
-`vecLabels v ls` (opaque, pure, so persistent): `v` is a `*CounterVec`/`*GaugeVec`/`*HistogramVec`
-built by `prometheus.New<Kind>Vec(opts, ls)`, uncurried, with unconstrained, pairwise distinct
+`vecLabels k v ls` (opaque, pure, so persistent): `v` is a vector of kind `k` (`VecKind`), a `*CounterVec`,
+`*GaugeVec` or `*HistogramVec` built by `prometheus.New<Kind>Vec(opts, ls)`, uncurried, with unconstrained, pairwise distinct
 valid variable labels `ls` and a valid name (`labelNamesOk`, `nameOk`); a `*HistogramVec` also
 with buckets `NewHistogram` accepts and no label `le` (what its lazily built histograms check:
 `newHistogram`). Only the constructors' trust-boundary specs state it (`NewCounterVec`,
@@ -20,6 +20,11 @@ specs' axioms read it by its shared interpretation `vecLabels.interp` (`ImplOkWi
 label names valid and distinct; #94 rule G-6). The packages' facts do not state it (#94 interp9, 2026-12-18):
 they state the vectors' method facts `counterVecOk`/`gaugeVecOk`/`histVecOk` (`VecOk.lean`), which their
 initializers derive from it, so that no axiom reaches it through `isPkgInit`.
+
+The kind is part of it because the pointer's Go type does not fix it (2026-12-28): the three vector types are each
+`struct { *MetricVec }`, so Go converts between their pointers (`(*CounterVec)(hv)`), and the converted vector still makes
+the metrics of its constructor. `(*CounterVec)(hv).WithLabelValues(..)` panics on `hv`'s `*histogram`
+(`examples/axiomcx/promveckind`, `notes/axiom-review/prom-vec-kind.md`).
 -/
 module
 
@@ -34,9 +39,14 @@ namespace Perennial
 namespace EtcdGrove
 namespace prometheus
 
-/-- The metric vector `v` has the variable labels `ls` (pairwise distinct; uncurried,
-unconstrained). Opaque: only the vectors' constructors' trust-boundary specs state it. -/
-opaque vecLabels (v : Loc) (ls : List GoString) : Prop
+/-- Which constructor built a metric vector, so which metrics it makes: `NewCounterVec` (`*counter`), `NewGaugeVec`
+(`*gauge`) or `NewHistogramVec` (`*histogram`). -/
+inductive VecKind where
+  | counter | gauge | histogram
+
+/-- The metric vector `v`, built by the constructor of kind `k`, has the variable labels `ls` (pairwise distinct;
+uncurried, unconstrained). Opaque: only the vectors' constructors' trust-boundary specs state it. -/
+opaque vecLabels (k : VecKind) (v : Loc) (ls : List GoString) : Prop
 
 /-- A label name `NewDesc` accepts (`checkLabelName`: `model.UTF8Validation.IsValidLabelName`,
 non-empty valid UTF-8, and no reserved prefix `__`), stated for ASCII names (valid UTF-8).

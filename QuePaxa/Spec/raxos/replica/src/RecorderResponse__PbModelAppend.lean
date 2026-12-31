@@ -72,6 +72,29 @@ abbrev QpxRecorderResponse.PbModelAppend.specFail : Prop :=
       (∃ (bs' : List w8), b' ↦* bs' ∗ ownSliceCap w8 b' (DFrac.own 1)) ∗ sliceKeep w8 b b' ∗
       ⌜err = GoInterface.nil → qpRrMarshals c⌝ }}
 
+/-- `specExact`: at every size and content, with no freshness: if the method returns `nil`, `b'` is `b` with exactly
+`qpRrEnc c` appended (its size check compares what a sub-message appended with the size it wrote) and `c` marshals. -/
+abbrev QpxRecorderResponse.PbModelAppend.specExact : Prop :=
+  ∀ (l : Loc) (dq du : DFrac) (pk pp : Loc) (us : GoSlice) (c : QpRrC) (b : GoSlice) (bs : List w8)
+    (cached : Bool),
+  l ≠ null →
+  {{ isPkgInit (PROP := IProp GF) pkg_id.sync.atomic ∗
+      l.[raxos.replica.src.RecorderResponse, go!"S"] ↦{dq} c.s ∗
+      l.[raxos.replica.src.RecorderResponse, go!"F"] ↦{dq} pk ∗ l.[raxos.replica.src.RecorderResponse, go!"M"] ↦{dq} pp ∗
+      l.[raxos.replica.src.RecorderResponse, go!"ClientBatchesNotFound"] ↦{dq} c.nf ∗
+      optQpRrProp pk c.f ∗ optQpRrProp pp c.m ∗
+      l.[raxos.replica.src.RecorderResponse, go!"unknownFields"] ↦{dq} us ∗ us ↦*{du} c.uf ∗
+      b ↦* bs ∗ ownSliceCap w8 b (DFrac.own 1) }}
+    (App (App (Val (l @!! go.GoType.PointerType raxos.replica.src.RecorderResponse.ty @!! go!"PbModelAppend"))
+      (Val #b)) (Val #cached))
+  {{ (b' : GoSlice) (err : GoInterface), RET (PairV #b' #err);
+      l.[raxos.replica.src.RecorderResponse, go!"S"] ↦{dq} c.s ∗
+      l.[raxos.replica.src.RecorderResponse, go!"F"] ↦{dq} pk ∗ l.[raxos.replica.src.RecorderResponse, go!"M"] ↦{dq} pp ∗
+      l.[raxos.replica.src.RecorderResponse, go!"ClientBatchesNotFound"] ↦{dq} c.nf ∗
+      l.[raxos.replica.src.RecorderResponse, go!"unknownFields"] ↦{dq} us ∗ us ↦*{du} c.uf ∗
+      (⌜err = GoInterface.nil⌝ -∗
+        b' ↦* (bs ++ qpRrEnc c) ∗ ownSliceCap w8 b' (DFrac.own 1) ∗ ⌜qpRrMarshals c⌝) }}
+
 end spec
 
 end EtcdGrove

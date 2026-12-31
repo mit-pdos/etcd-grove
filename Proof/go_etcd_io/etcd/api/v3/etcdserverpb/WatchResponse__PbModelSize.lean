@@ -13,6 +13,7 @@ module
 public import Spec.go_etcd_io.etcd.api.v3.etcdserverpb.WatchResponse__PbModelSize
 public import Spec.go_etcd_io.etcd.api.v3.etcdserverpb.ResponseHeader__PbModelSize
 public import Spec.go_etcd_io.etcd.api.v3.mvccpb.Event__PbModelSize
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbTxnRequestFresh
 public import Net.Spec.models_lab.pbcodec.SizeVarint
 public import Net.Spec.models_lab.pbcodec.EncodeBool
 public import Net.Proof.models_lab.pbcodec.WireDefs
@@ -61,7 +62,7 @@ theorem watchRespFresh_split (l : Loc) (c : WatchRespC) (ph : Loc) (ss : GoSlice
     (l.[etcdserverpb.WatchResponse, go!"Header"] ↦□ ph : IProp GF) -∗
       l.[etcdserverpb.WatchResponse, go!"Events"] ↦□ ss -∗ ss ↦*□ ps -∗
       (if fr then watchRespFresh l c else True) -∗
-      (if fr then pbFresh etcdserverpb.WatchResponse l c.uf (watchRespSize c) else True) ∗
+      (if fr then guardF (watchRespSize c) (pbFresh etcdserverpb.WatchResponse l c.uf (watchRespSize c)) else True) ∗
       (if fr then watchRespSubFresh ph ps c else True) := by
   cases fr
   · simp only [Bool.false_eq_true, ↓reduceIte]
@@ -80,27 +81,28 @@ theorem watchRespFresh_split (l : Loc) (c : WatchRespC) (ph : Loc) (ss : GoSlice
 theorem watchRespSubFresh_hdr (ph : Loc) (ps : List Loc) (h : HdrC) (x : w64) (cr ca : Bool) (y : w64)
     (s : List w8) (f : Bool) (es : List EventC) (u : List w8) (fr : Bool) :
     (if fr then watchRespSubFresh (GF := GF) ph ps ⟨some h, x, cr, ca, y, s, f, es, u⟩ else True) ⊢
-      (if fr then hdrFresh ph h else True) := by
+      (if fr then guardF (hdrSize h) (hdrFresh ph h) else True) := by
   cases fr
   · simp only [Bool.false_eq_true, ↓reduceIte]; iintro -; itrivial
   · simp only [↓reduceIte]; unfold watchRespSubFresh; iintro ⟨H, -⟩; iexact H
 
 theorem watchRespSubFresh_ev (ph : Loc) (ps : List Loc) (c : WatchRespC) (j : Nat) (p : Loc) (e : EventC)
     (hp : ps[j]? = some p) (he : c.events[j]? = some e) (fr : Bool) :
-    (if fr then watchRespSubFresh (GF := GF) ph ps c else True) ⊢ (if fr then eventFresh p e else True) := by
+    (if fr then watchRespSubFresh (GF := GF) ph ps c else True) ⊢
+      (if fr then guardF (eventSize e) (eventFresh p e) else True) := by
   cases fr
   · simp only [Bool.false_eq_true, ↓reduceIte]; iintro -; itrivial
   · simp only [↓reduceIte]; unfold watchRespSubFresh
     iintro ⟨-, #H⟩
-    iapply (BigSepL2.bigSepL2_lookup (Φ := fun _ a b => eventFresh (GF := GF) a b) hp he)
+    iapply (BigSepL2.bigSepL2_lookup (Φ := fun _ a b => guardF (eventSize b) (eventFresh (GF := GF) a b)) hp he)
     iexact H
 
 /-- The collected witnesses, one element more. -/
 theorem watchResp_eventFresh_acc_step (ps : List Loc) (es : List EventC) (j : Nat) (p : Loc) (e : EventC) (P : Prop)
-    (hp : ps[j]? = some p) (he : es[j]? = some e) (hP : P → eventSize e < 2 ^ 63) :
-    (⌜P⌝ -∗ [∗list] q;x ∈ ps.take j;es.take j, eventFresh (GF := GF) q x) -∗
-      (⌜P⌝ -∗ eventFresh p e) -∗
-      (⌜P⌝ -∗ [∗list] q;x ∈ ps.take (j + 1);es.take (j + 1), eventFresh q x) := by
+    (hp : ps[j]? = some p) (he : es[j]? = some e) :
+    (⌜P⌝ -∗ [∗list] q;x ∈ ps.take j;es.take j, guardF (eventSize x) (eventFresh (GF := GF) q x)) -∗
+      (⌜P⌝ -∗ guardF (eventSize e) (eventFresh p e)) -∗
+      (⌜P⌝ -∗ [∗list] q;x ∈ ps.take (j + 1);es.take (j + 1), guardF (eventSize x) (eventFresh q x)) := by
   iintro Hacc Hel %h
   ihave A := Hacc $$ %h
   ihave B := Hel $$ %h
@@ -325,7 +327,9 @@ theorem WatchResponse.PbModelSize.wp_proof
   iunfold watchRespSubs at Hsubs
   icases Hsubs with ⟨%ph, %ss, %ps, #HH, #HW, #HCr, #HCa, #HR, #HN, #HF, #HP, #HS, #Hh, #Hks⟩
   ihave ⟨Hpf, #Hsf⟩ := watchRespFresh_split l c ph ss ps fr $$ HH HP HS Hfr
-  ihave ⟨%γ, #Hinv, Hset⟩ := pbFresh_opt etcdserverpb.WatchResponse l c.uf (watchRespSize c) fr $$ Hpb Hpf
+  ihave Hpf := guardF_ite fr (watchRespSize c) (pbFresh etcdserverpb.WatchResponse l c.uf (watchRespSize c)) $$ Hpf
+  ihave ⟨%γ, #Hinv, Hset⟩ := pbFresh_opt etcdserverpb.WatchResponse l c.uf (watchRespSize c)
+    (fr && decide (watchRespSize c < 2 ^ 63)) $$ Hpb Hpf
   iunfold pbMsg at Hpb
   icases Hpb with ⟨-, ⟨%us, #HU, #HUs⟩, -⟩
   iunfold pbCacheInv at Hinv
@@ -339,7 +343,8 @@ theorem WatchResponse.PbModelSize.wp_proof
   wp_apply (wp_LoadInt32 _ (DFrac.own 1))
   iinv Hinv with >Hi Hclose
   icases Hi with ⟨%st, %sc, %o, Hst, Hsc, Ho⟩
-  ihave ⟨Ho, %Hfsc⟩ := pbCacheSt_opt etcdserverpb.WatchResponse l c.uf γ sc o (watchRespSize c) fr $$ Ho Hset
+  ihave ⟨Ho, %Hfsc⟩ := pbCacheSt_opt etcdserverpb.WatchResponse l c.uf γ sc o (watchRespSize c)
+    (fr && decide (watchRespSize c < 2 ^ 63)) $$ Ho Hset
   iapply fupd_mask_intro (show (∅ : CoPset) ⊆ ⊤ \ ↑pbN from Std.LawfulSet.empty_subset)
   iintro Hclose2
   inext
@@ -356,7 +361,7 @@ theorem WatchResponse.PbModelSize.wp_proof
     isplitr
     · ipureintro
       intro hsz
-      obtain ⟨hsc, -⟩ := Hfsc (hcf rfl)
+      obtain ⟨hsc, -⟩ := Hfsc (guardFr (hcf rfl) hsz)
       subst hsc
       unfold cacheStore at Hif ⊢
       split
@@ -366,7 +371,7 @@ theorem WatchResponse.PbModelSize.wp_proof
       · rename_i hle
         simp only [hle, ↓reduceIte] at Hif
         word
-    · iintro %h; cases h.1
+    · iintro %h; cases h
   -- the size: `Header`'s, the scalars', each element's, then the unknown fields'
   all_goals obtain ⟨rc, hrc⟩ : ∃ rc, rc = c := ⟨c, rfl⟩
   all_goals rcases c with ⟨_ | h, x, cr, ca, y, s, fr2, ks, u⟩
@@ -378,11 +383,12 @@ theorem WatchResponse.PbModelSize.wp_proof
        try wp_auto)
     | (ihave %Hphn : ⌜ph ≠ null⌝ $$ [Hh]
        · iunfold hdrRoC at Hh; icases Hh with ⟨%H, -⟩; ipureintro; exact H
-       ihave Hhf := watchRespSubFresh_hdr ph ps _ _ _ _ _ _ _ _ _ fr $$ Hsf
+       ihave #Hhg := watchRespSubFresh_hdr ph ps h x cr ca y s fr2 ks u fr $$ Hsf
+       ihave #Hhf := guardF_ite fr (hdrSize h) (hdrFresh ph h) $$ Hhg
        try wp_auto
        try simp only [decide_eq_false Hphn, Bool.not_false]
        try wp_auto
-       wp_apply (wp_HdrSize ph _ _ fr) $$ [$Hpkg $Hh $Hhf] as %k1 ⟨%Hk1, Hhfr⟩
+       wp_apply (wp_HdrSize ph h _ (fr && decide (hdrSize h < 2 ^ 63))) $$ [$Hpkg $Hh $Hhf] as %k1 ⟨%Hk1, Hhfr⟩
        wp_apply wp_SizeVarint
        try wp_auto)
   -- the size so far: `Header`'s part
@@ -396,7 +402,7 @@ theorem WatchResponse.PbModelSize.wp_proof
       first
         | exact watchResp_pre0 rc (by subst hrc; rfl)
         | exact watchResp_preH rc h (by subst hrc; rfl) k1
-            (Hk1 (by first | exact Or.inl rfl | exact Or.inr (hcf rfl) | exact Or.inr rfl)
+            (Hk1 (by first | exact Or.inl rfl | exact Or.inr (guardFr (hcf rfl) (watchResp_hdrBound rc h (by subst hrc; rfl) hb)))
               (watchResp_hdrBound rc h (by subst hrc; rfl) hb)) hb
     icases HN with ⟨%nv0, n, %Hn0⟩
   -- `WatchId`
@@ -660,8 +666,8 @@ theorem WatchResponse.PbModelSize.wp_proof
   all_goals
     ihave HI : (∃ (j : Nat) (nv : w64) (ev : Loc), "i" ∷ i_ptr ↦ W64 j ∗ "n" ∷ n_ptr ↦ nv ∗
         "e" ∷ e_ptr ↦ ev ∗
-        "Hacc" ∷ (⌜rc.events = ks ∧ watchRespSize rc < 2 ^ 63⌝ -∗
-          [∗list] q;e ∈ ps.take j;ks.take j, eventFresh q e) ∗
+        "Hacc" ∷ (⌜rc.events = ks⌝ -∗
+          [∗list] q;e ∈ ps.take j;ks.take j, guardF (eventSize e) (eventFresh q e)) ∗
         "%Hj" ∷ ⌜j ≤ ks.length⌝ ∗
         "%Hn" ∷ ⌜watchRespSize rc < 2 ^ 63 →
           sint.Z nv = (watchRespS6 rc + eventRepSize (rc.events.take j) : Nat)⌝ : IProp GF) $$ [i n e]
@@ -683,13 +689,14 @@ theorem WatchResponse.PbModelSize.wp_proof
       obtain ⟨p, hp⟩ : ∃ p, ps[j]? = some p := ⟨_, List.getElem?_eq_getElem (by omega)⟩
       obtain ⟨en, hen⟩ : ∃ en, ks[j]? = some en := ⟨_, List.getElem?_eq_getElem hj⟩
       ihave #Hx := BigSepL2.bigSepL2_lookup (Φ := fun _ a b => eventRoC (GF := GF) a b) hp hen $$ Hks
-      ihave #Hxf := watchRespSubFresh_ev _ ps _ j p en hp hen fr $$ Hsf
+      ihave #Hxg := watchRespSubFresh_ev _ ps _ j p en hp hen fr $$ Hsf
+      ihave #Hxf := guardF_ite fr (eventSize en) (eventFresh p en) $$ Hxg
       wp_apply (wp_load_slice_index (V := Loc) ss (sint.Z (W64 (j : Int))) ps DFrac.discard p h0) as Hs
       · isplitr
         · iexact HS
         ipureintro; rw [hsj]; exact hp
       try wp_auto
-      wp_apply (wp_EventSize p en _ fr hcf) $$ [$Hpkg $Hx $Hxf] as %kw ⟨%Hkw, Hkwf⟩
+      wp_apply (wp_EventSize p en _ (fr && decide (eventSize en < 2 ^ 63)) (fun h h' => guardFr (hcf h) h')) $$ [$Hpkg $Hx $Hxf] as %kw ⟨%Hkw, Hkwf⟩
       try wp_auto
       wp_apply wp_SizeVarint
       try wp_auto
@@ -705,15 +712,15 @@ theorem WatchResponse.PbModelSize.wp_proof
         rw [watchRespSize_eq] at hb
         unfold eventRecSize at this; omega
       isplitl [Hacc Hkwf]
-      · iapply (watchResp_eventFresh_acc_step ps ks j p en _ hp hen (fun h => hkb h.2)) $$ Hacc
+      · iapply (watchResp_eventFresh_acc_step ps ks j p en _ hp hen) $$ Hacc
         iintro %h
         first
-          | (iapply Hkwf; ipureintro; first | exact ⟨rfl, hkb h.2⟩ | exact ⟨trivial, hkb h.2⟩ | exact hkb h.2)
-          | (have hfr := hcf rfl; subst hfr; simp only [↓reduceIte]; iexact Hxf)
+          | (have hfr := hcf rfl; subst hfr; simp only [↓reduceIte]; iexact Hxg)
+          | (iapply guardF_intro; iintro %h1; iapply Hkwf; ipureintro; first | exact h1 | exact ⟨rfl, h1⟩)
       ipureintro
       refine ⟨hj, ?_⟩
       exact watchResp_loopStep rc j en hen' nv kw Hn
-        (fun hb => by first | exact Hkw hb | exact Hkw (Or.inl rfl) hb | exact Hkw (Or.inr (hcf rfl)) hb)
+        (fun hb => by first | exact Hkw hb | exact Hkw (Or.inl rfl) hb | exact Hkw (Or.inr (guardFr (hcf rfl) hb)) hb)
     · have hc := rangeIdx_end j ss.len Hsl.2 (by omega) (by omega)
       simp only [decide_eq_false hc, Bool.false_eq_true, ↓reduceIte]
       have hft : (#false : val) ≠ #true := fun h => absurd (GoGlobalContext.intoVal_inj_bool h) (by decide)
@@ -769,35 +776,30 @@ theorem WatchResponse.PbModelSize.wp_proof
             | (exfalso; revert Hc; simp; done)
             | (unfold watchRespFresh
                isplitl [Hrf]
-               · unfold pbFresh pbCacheInv
+               · iapply guardF_intro
+                 iintro %h1
+                 unfold pbFresh pbCacheInv
                  iexists γ
                  iframe Hinv
                  iapply Hrf
-                 ipureintro; exact Hc.2
+                 ipureintro; exact h1
                iexists _, _, _
                iframe HH HP HS
                unfold watchRespSubFresh
                simp only
                first
                  | (isplitl [Hhfr]
-                    · iapply Hhfr
-                      ipureintro
-                      have := Hc.2
-                      rw [watchRespSize_eq] at this
-                      simp only [watchRespS0, watchRespS1, watchRespS2, watchRespS3, watchRespS4, watchRespS5, watchRespS6, EtcdPb.optLenSize, Option.map] at this
-                      first | exact ⟨rfl, by omega⟩ | exact ⟨trivial, by omega⟩ | omega
-                    · iapply Hacc
-                      ipureintro; first | exact ⟨rfl, Hc.2⟩ | exact ⟨trivial, Hc.2⟩ | exact Hc.2)
+                    · iapply guardF_intro; iintro %h1; iapply Hhfr; ipureintro; first | exact h1 | exact ⟨rfl, h1⟩
+                    · iapply Hacc; ipureintro; first | rfl | trivial)
                  | (isplitr
                     · itrivial
-                    · iapply Hacc
-                      ipureintro; first | exact ⟨rfl, Hc.2⟩ | exact ⟨trivial, Hc.2⟩ | exact Hc.2))
+                    · iapply Hacc; ipureintro; first | rfl | trivial))
 
 /-- The owned call's freshness premise split: the cache's value and the sub-messages' witnesses. -/
 theorem watchRespOwnPre_split (sc : w32) (ph : Loc) (ps : List Loc) (c : WatchRespC) (cached : Bool) :
-    (if cached then ⌜sc = cacheStore (watchRespSize c)⌝ ∗ watchRespSubFresh (GF := GF) ph ps c
+    (if cached then ⌜watchRespSize c < 2 ^ 63 → sc = cacheStore (watchRespSize c)⌝ ∗ watchRespSubFresh (GF := GF) ph ps c
       else True) ⊢
-      ⌜cached = true → sc = cacheStore (watchRespSize c)⌝ ∗
+      ⌜cached = true → watchRespSize c < 2 ^ 63 → sc = cacheStore (watchRespSize c)⌝ ∗
         (if cached then watchRespSubFresh ph ps c else True) := by
   cases cached
   · simp only [Bool.false_eq_true, ↓reduceIte]
@@ -865,6 +867,7 @@ theorem WatchResponse.PbModelSize.wp_proofOwnedV
     isplitr
     · ipureintro
       intro hsz
+      have hsc := hsc hsz
       refine ⟨?_, hsc⟩
       subst hsc
       unfold cacheStore at Hif ⊢
@@ -875,7 +878,7 @@ theorem WatchResponse.PbModelSize.wp_proofOwnedV
       · rename_i hle
         simp only [hle, ↓reduceIte] at Hif
         word
-    · iintro %_; iexact Hsf
+    · iexact Hsf
   -- the size: `Header`'s, the scalars', each element's, then the unknown fields'
   all_goals obtain ⟨rc, hrc⟩ : ∃ rc, rc = c := ⟨c, rfl⟩
   all_goals rcases c with ⟨_ | h, x, cr, ca, y, s, fr2, ks, u⟩
@@ -891,11 +894,13 @@ theorem WatchResponse.PbModelSize.wp_proofOwnedV
        try simp only [decide_eq_false Hphn, Bool.not_false]
        try wp_auto
        first
-         | ihave #Hhf := watchRespSubFresh_hdr ph ps _ _ _ _ _ _ _ _ _ _ $$ Hsf
+         | (ihave #Hhg := watchRespSubFresh_hdr ph ps _ _ _ _ _ _ _ _ _ _ $$ Hsf
+            ihave #Hhf := guardF_ite _ (hdrSize h) (hdrFresh ph h) $$ Hhg)
          | (ihave #Hsf0 := Hsf
             iunfold watchRespSubFresh at Hsf0
             icases Hsf0 with ⟨#H, -⟩
-            ihave #Hhf := watchResp_iteT _ $$ H)
+            ihave #Hhg := watchResp_iteT _ $$ H
+            ihave #Hhf := guardF_ite true (hdrSize h) (hdrFresh ph h) $$ Hhg)
          | ihave #Hhf := watchResp_iteF (hdrFresh (GF := GF) ph h)
        wp_apply (wp_HdrSize ph h _ _) $$ [$Hpkg $Hh $Hhf] as %k1 ⟨%Hk1, Hhfr⟩
        wp_apply wp_SizeVarint
@@ -911,7 +916,7 @@ theorem WatchResponse.PbModelSize.wp_proofOwnedV
       first
         | exact watchResp_pre0 rc (by subst hrc; rfl)
         | exact watchResp_preH rc h (by subst hrc; rfl) k1
-            (Hk1 (by first | exact Or.inl rfl | exact Or.inr rfl)
+            (Hk1 (by first | exact Or.inl rfl | exact Or.inr (guardFr rfl (watchResp_hdrBound rc h (by subst hrc; rfl) hb)))
               (watchResp_hdrBound rc h (by subst hrc; rfl) hb)) hb
     icases HN with ⟨%nv0, n, %Hn0⟩
   -- `WatchId`
@@ -1181,8 +1186,8 @@ theorem WatchResponse.PbModelSize.wp_proofOwnedV
   all_goals
     ihave HI : (∃ (j : Nat) (nv : w64) (ev : Loc), "i" ∷ i_ptr ↦ W64 j ∗ "n" ∷ n_ptr ↦ nv ∗
         "e" ∷ e_ptr ↦ ev ∗ "HS" ∷ ss ↦*{ds} ps ∗
-        "Hacc" ∷ (⌜rc.events = ks ∧ watchRespSize rc < 2 ^ 63⌝ -∗
-          [∗list] q;e ∈ ps.take j;ks.take j, eventFresh q e) ∗
+        "Hacc" ∷ (⌜rc.events = ks⌝ -∗
+          [∗list] q;e ∈ ps.take j;ks.take j, guardF (eventSize e) (eventFresh q e)) ∗
         "%Hj" ∷ ⌜j ≤ ks.length⌝ ∗
         "%Hn" ∷ ⌜watchRespSize rc < 2 ^ 63 →
           sint.Z nv = (watchRespS6 rc + eventRepSize (rc.events.take j) : Nat)⌝ : IProp GF) $$ [i n e HS]
@@ -1208,14 +1213,16 @@ theorem WatchResponse.PbModelSize.wp_proofOwnedV
       · iframe; ipureintro; rw [hsj]; exact hp
       try wp_auto
       first
-        | ihave #Hxf := watchRespSubFresh_ev _ ps _ j p en hp hen _ $$ Hsf
+        | (ihave #Hxg := watchRespSubFresh_ev _ ps _ j p en hp hen _ $$ Hsf
+           ihave #Hxf := guardF_ite _ (eventSize en) (eventFresh p en) $$ Hxg)
         | (ihave #Hsf' := Hsf
            iunfold watchRespSubFresh at Hsf'
            icases Hsf' with ⟨-, #H⟩
-           ihave #H' := (BigSepL2.bigSepL2_lookup (Φ := fun _ a b => eventFresh (GF := GF) a b) hp hen) $$ H
-           ihave #Hxf := watchResp_iteT _ $$ H')
+           ihave #Hxg := (BigSepL2.bigSepL2_lookup (Φ := fun _ a b => guardF (eventSize b) (eventFresh (GF := GF) a b)) hp hen) $$ H
+           ihave #Hxt := watchResp_iteT _ $$ Hxg
+           ihave #Hxf := guardF_ite true (eventSize en) (eventFresh p en) $$ Hxt)
         | ihave #Hxf := watchResp_iteF (eventFresh (GF := GF) p en)
-      wp_apply (wp_EventSize p en _ _ (fun h => h)) $$ [$Hpkg $Hx $Hxf] as %kw ⟨%Hkw, Hkwf⟩
+      wp_apply (wp_EventSize p en _ _ (fun h h' => by first | exact guardFr h h' | cases h)) $$ [$Hpkg $Hx $Hxf] as %kw ⟨%Hkw, Hkwf⟩
       try wp_auto
       wp_apply wp_SizeVarint
       try wp_auto
@@ -1231,15 +1238,15 @@ theorem WatchResponse.PbModelSize.wp_proofOwnedV
         rw [watchRespSize_eq] at hb
         unfold eventRecSize at this; omega
       isplitl [Hacc Hkwf]
-      · iapply (watchResp_eventFresh_acc_step ps ks j p en _ hp hen (fun h => hkb h.2)) $$ Hacc
+      · iapply (watchResp_eventFresh_acc_step ps ks j p en _ hp hen) $$ Hacc
         iintro %h
         first
-          | (iapply Hkwf; ipureintro; first | exact ⟨rfl, hkb h.2⟩ | exact ⟨trivial, hkb h.2⟩ | exact hkb h.2)
-          | (simp only [↓reduceIte]; iexact Hxf)
+          | (iapply guardF_intro; iintro %h1; iapply Hkwf; ipureintro; first | exact h1 | exact ⟨rfl, h1⟩)
+          | iexact Hxg
       ipureintro
       refine ⟨hj, ?_⟩
       exact watchResp_loopStep rc j en hen' nv kw Hn
-        (fun hb => by first | exact Hkw hb | exact Hkw (Or.inl rfl) hb | exact Hkw (Or.inr rfl) hb)
+        (fun hb => by first | exact Hkw hb | exact Hkw (Or.inl rfl) hb | exact Hkw (Or.inr (guardFr rfl hb)) hb)
     · have hc := rangeIdx_end j ss.len Hsl.2 (by omega) (by omega)
       simp only [decide_eq_false hc, Bool.false_eq_true, ↓reduceIte]
       have hft : (#false : val) ≠ #true := fun h => absurd (GoGlobalContext.intoVal_inj_bool h) (by decide)
@@ -1299,25 +1306,17 @@ theorem WatchResponse.PbModelSize.wp_proofOwnedV
           intro hsz
           exact ⟨key hsz, cacheStore_of_sum M _ _
             (by first | exact Or.inl ⟨rfl, Hif⟩ | exact Or.inr ⟨rfl, Hif⟩) (key hsz)⟩
-        · iintro %Hc
-          first
+        · first
             | iexact Hsf
             | (unfold watchRespSubFresh
                simp only
                first
                  | (isplitl [Hhfr]
-                    · iapply Hhfr
-                      ipureintro
-                      have := Hc
-                      rw [watchRespSize_eq] at this
-                      simp only [watchRespS0, watchRespS1, watchRespS2, watchRespS3, watchRespS4, watchRespS5, watchRespS6, EtcdPb.optLenSize, Option.map] at this
-                      first | exact ⟨rfl, by omega⟩ | omega
-                    · iapply Hacc
-                      ipureintro; first | exact ⟨rfl, Hc⟩ | exact ⟨trivial, Hc⟩ | exact Hc)
+                    · iapply guardF_intro; iintro %h1; iapply Hhfr; ipureintro; first | exact h1 | exact ⟨rfl, h1⟩
+                    · iapply Hacc; ipureintro; first | rfl | trivial)
                  | (isplitr
                     · itrivial
-                    · iapply Hacc
-                      ipureintro; first | exact ⟨rfl, Hc⟩ | exact ⟨trivial, Hc⟩ | exact Hc))
+                    · iapply Hacc; ipureintro; first | rfl | trivial))
 
 /-- **`specOwned` from `specOwnedV`** (the struct value hidden again). -/
 theorem WatchResponse.PbModelSize.specOwned_of_V

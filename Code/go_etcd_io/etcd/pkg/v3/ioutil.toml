@@ -2,12 +2,14 @@
 # with the body of the pipeline handler's reader, `NewLimitedBufferReader` (a per-read cap);
 # (2026-10-24, stage 7c) the snapshot sender's body, `ReaderAndCloser`'s promoted `Read` and `Close`;
 # (the WAL over fsExt, until 2026-11-15 in the part `LinuxFs/`) the WAL's page writer, with its body
-# (pagewriter.go). The rest (the exact reader, `WriteAndSyncFile`) names only.
+# (pagewriter.go). The rest (`WriteAndSyncFile`) names only.
 translate = ["!*", "NewLimitedBufferReader", "limitedBufferReader.Read", "ReaderAndCloser.Read",
   "ReaderAndCloser.Close", "defaultBufferBytes", "PageWriter", "NewPageWriter", "PageWriter.*",
   # (prove-errinits, 2026-11-19) the `fmt.Errorf` errors translated
-  "ErrShortRead", "ErrExpectEOF"]
-imports = ["!*", "fmt", "io", "net/http", "go.etcd.io/etcd/client/pkg/v3/verify"]
+  "ErrShortRead", "ErrExpectEOF",
+  # (2026-12-28) the snapshot message's exact-size reader, with its bodies
+  "exactReadCloser", "NewExactReadCloser", "exactReadCloser.Read", "exactReadCloser.Close"]
+imports = ["!*", "fmt", "io", "net/http", "sync/atomic", "go.etcd.io/etcd/client/pkg/v3/verify"]
 
 # translate the definitions of all type declarations goose supports
 translate_types = true

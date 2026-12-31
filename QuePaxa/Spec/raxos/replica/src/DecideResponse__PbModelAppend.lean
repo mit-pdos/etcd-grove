@@ -70,6 +70,29 @@ abbrev QpxDecideResponse.PbModelAppend.specFail : Prop :=
       ⌜err = GoInterface.nil → (∀ k ∈ c.batches, models_lab.pbcodec.utf8Valid k.id = true ∧
         ∀ s ∈ k.msgs, models_lab.pbcodec.utf8Valid s.name = true)⌝ }}
 
+/-- `specExact`: at every size and content: if the method returns `nil`, `b'` is `b` with exactly `qpDecRespEnc c` appended (its
+size check compares what a sub-message appended with the size it wrote) and `c` marshals. The sub-messages' witnesses,
+each guarded by its own size, are asked only so that a cached size call of one stores no stale size. -/
+abbrev QpxDecideResponse.PbModelAppend.specExact : Prop :=
+  ∀ (l : Loc) (dq ds du : DFrac) (ss : GoSlice) (ps : List Loc) (us : GoSlice) (c : QpDecRespC)
+    (b : GoSlice) (bs : List w8) (cached : Bool),
+  l ≠ null →
+  {{ isPkgInit (PROP := IProp GF) pkg_id.sync.atomic ∗
+      l.[raxos.replica.src.DecideResponse, go!"ClientBatches"] ↦{dq} ss ∗ ss ↦*{ds} ps ∗
+      ([∗list] p;k ∈ ps;c.batches, qpDrBatchRoC p k) ∗
+      (if cached then qpDecRespSubFresh ps c else True) ∗
+      l.[raxos.replica.src.DecideResponse, go!"unknownFields"] ↦{dq} us ∗ us ↦*{du} c.uf ∗
+      b ↦* bs ∗ ownSliceCap w8 b (DFrac.own 1) }}
+    (App (App (Val (l @!! go.GoType.PointerType raxos.replica.src.DecideResponse.ty @!! go!"PbModelAppend"))
+      (Val #b)) (Val #cached))
+  {{ (b' : GoSlice) (err : GoInterface), RET (PairV #b' #err);
+      l.[raxos.replica.src.DecideResponse, go!"ClientBatches"] ↦{dq} ss ∗ ss ↦*{ds} ps ∗
+      l.[raxos.replica.src.DecideResponse, go!"unknownFields"] ↦{dq} us ∗ us ↦*{du} c.uf ∗
+      (⌜err = GoInterface.nil⌝ -∗
+        b' ↦* (bs ++ qpDecRespEnc c) ∗ ownSliceCap w8 b' (DFrac.own 1) ∗
+        ⌜(∀ k ∈ c.batches, models_lab.pbcodec.utf8Valid k.id = true ∧
+        ∀ s ∈ k.msgs, models_lab.pbcodec.utf8Valid s.name = true)⌝) }}
+
 end spec
 
 end EtcdGrove

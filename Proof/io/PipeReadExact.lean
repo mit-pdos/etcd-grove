@@ -3,6 +3,7 @@ module
 
 public import Proof.io.PipeChannels
 public import Proof.io.ReaderStream
+public import Proof.io.ExactReader
 
 @[expose] public section
 
@@ -34,7 +35,8 @@ theorem pipe.read.wp_proofExact (p : Loc) (γ : Names) (T : IProp GF) (size : Na
     {{ channels p γ T size image D ∗ readError p D E ∗ reader γ T size image bs ∗ b ↦* xs }}
       (App (Val (p @!! go.GoType.PointerType _root_.Perennial.io.pipe.ty @!! go!"read")) (Val #b))
     {{ (n : w64) (err : GoInterface), RET (PairV #n #err);
-      ∃ ys : List w8, ⌜sint.Z n = ys.length ∧ ys.length ≤ xs.length⌝ ∗
+      ∃ ys : List w8, ⌜sint.Z n = ys.length ∧ ys.length ≤ xs.length ∧
+          (err ≠ GoInterface.nil → ys = [])⌝ ∗
         io.errAt (fun _ => E) (bs ++ ys) err ∗
         b ↦* (ys ++ xs.drop ys.length) ∗ reader γ T size image (bs ++ ys) }} := by
   wp_start as ⟨#Hch, #Herr, Hr, Hb⟩
@@ -63,7 +65,7 @@ theorem pipe.read.wp_proofExact (p : Loc) (γ : Names) (T : IProp GF) (size : Na
       simp only [List.append_nil, List.length_nil, List.drop_zero, List.nil_append]
       unfold io.errAt
       iframe Hb Hr He
-      ipureintro; exact ⟨rfl, Nat.zero_le _⟩
+      ipureintro; exact ⟨rfl, Nat.zero_le _, fun _ => trivial⟩
     iapply BigAndL.bigAndL_nil.2
     itrivial
   wp_auto
@@ -89,7 +91,7 @@ theorem pipe.read.wp_proofExact (p : Loc) (γ : Names) (T : IProp GF) (size : Na
     iexists ys
     iframe Hb Hr
     isplitr
-    · ipureintro; exact ⟨hy.1, hy.2.1⟩
+    · ipureintro; exact ⟨hy.1, hy.2.1, fun h => absurd rfl h⟩
     iapply io.errAt_nil
   iapply BigAndL.bigAndL_cons.2
   isplit
@@ -109,7 +111,7 @@ theorem pipe.read.wp_proofExact (p : Loc) (γ : Names) (T : IProp GF) (size : Na
     simp only [List.append_nil, List.length_nil, List.drop_zero, List.nil_append]
     unfold io.errAt
     iframe Hb Hr He
-    ipureintro; exact ⟨rfl, Nat.zero_le _⟩
+    ipureintro; exact ⟨rfl, Nat.zero_le _, fun _ => trivial⟩
   iapply BigAndL.bigAndL_nil.2
   itrivial
 
@@ -119,13 +121,13 @@ theorem PipeReader.Read.wp_proofExact (pr : Loc) (γ : Names) (T : IProp GF) (si
     (image : List w8 → Prop) (D : IProp GF) (E : GoInterface → IProp GF) :
     channels (structFieldRef _root_.Perennial.io.PipeReader go!"pipe" pr) γ T size image D ∗
       readError (structFieldRef _root_.Perennial.io.PipeReader go!"pipe" pr) D E ⊢
-    io.readerStream ⟨go.GoType.PointerType _root_.Perennial.io.PipeReader.ty, #pr⟩
-      (reader γ T size image) (fun _ => E) := by
+    io.exactStream ⟨go.GoType.PointerType _root_.Perennial.io.PipeReader.ty, #pr⟩
+      (reader γ T size image) E := by
   iintro ⟨#Hch, #Herr⟩
-  iunfold io.readerStream
+  iunfold io.exactStream
   iintro !> %bs %b %xs
   dsimp only
-  wp_start as ⟨-, Hr, Hb⟩
+  wp_start as ⟨Hr, Hb⟩
   wp_auto
   wp_apply pipe.read.wp_proofExact _ γ T size image D E bs b xs $$ [$Hch $Herr $Hr $Hb] as %n %err H
   iapply HΦ

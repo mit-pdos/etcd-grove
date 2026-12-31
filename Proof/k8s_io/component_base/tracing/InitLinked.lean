@@ -8,7 +8,7 @@ module
 
 public import Proof.k8s_io.component_base.tracing.Init
 public import Proof.go_opentelemetry_io.otel.trace.InitLinked
-public import Proof.k8s_io.utils.trace.Init
+public import Proof.k8s_io.utils.trace.InitLinked
 public import Proof.runtime.PkgInitExt
 
 @[expose] public section

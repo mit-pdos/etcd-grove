@@ -78,14 +78,14 @@ theorem etcd_dist.Serve_dist.wp_Serve_snapshot_restart
       srvCfgFieldAddr s go!"ClientCertAuthEnabled" ↦□ false ∗
       etcdstart.memberReadSlots s ρ.rd ∗ etcdstart.srvPeerCtl γn s mid ∗
       srvWatchBuilt s E ∗ srvLgReader s ∗ srvBemuReader s ∗ srvGoRes s ∗
-      srvVerPool s E ∗ client.rangeFloorOk E fl }}
+      srvVerPool s E ∗ client.rangeFloorOk E fl ∗ etcdhttp.verSrvOk s }}
     (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Serve))
       (Val #s)) (Val #a))
   {{ (err : GoInterface), RET #err; True }} := by
   simp only [snapshotReady, h, ↓reduceIte]
   iintro %Φ ⟨#Hpkg, Hz, Hcfg, Ha, #Hlive, ⟨%d, %γslot, %q, #Hro, #Hreg, #Hslots⟩,
     #Hpin, #Hreq, #Hread, #Hlb, #Hpool, #Hrev, #Hsf, #Hlr, #Hcca,
-    Hrr, Hpc, Hwb, Hlg, Hbemu, Hgo, #Hv, #Hfl⟩ HΦ
+    Hrr, Hpc, Hwb, Hlg, Hbemu, Hgo, #Hv, #Hfl, #Hver⟩ HΦ
   ihave #Psrv : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver $$ []
   · iPkgInit
   ihave #Hdef := maintDefrag_callee EtcdServer.wp_Defragment s E $$ [$Psrv $Hlive]
@@ -96,7 +96,7 @@ theorem etcd_dist.Serve_dist.wp_Serve_snapshot_restart
     γp (epochShare q) restore.bootImage digest hashState hNew hdigest γslot fl
     $$ [Hz Hcfg Ha Hrr Hpc Hwb Hlg Hbemu Hgo] HΦ
   iframe Hpkg Hz Hcfg Ha Hro Hwt Hreg Hslots Hpin Hreq Hread Hlb Hpool Hrev Hsf Hlr Hcca
-    Hrr Hpc Hwb Hlg Hbemu Hgo Hv Hdef Hfl
+    Hrr Hpc Hwb Hlg Hbemu Hgo Hv Hdef Hfl Hver
 
 end Perennial.EtcdGrove
 end

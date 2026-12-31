@@ -2,7 +2,7 @@
 Package `proposer`: the recorders' gRPC client stubs over the main tree's gRPC (`consensus_grpc.pb.go`'s
 `consensusClient.ESP`, `.FetchBatches`, `.InformDecision`), each one `cc.Invoke` on a connection to
 recorder `r` (`recConn`, `Proto.lean`) with no interceptor, over the main tree's `ClientConn.Invoke`
-(`hyp.GrpcSpecs`) and the registered message models (`replica/src/PerTypeConsensus.lean`): one attempt
+(`hyp.GrpcSpecs`) and the message models (`replica/src/PerTypeConsensus.lean`): one attempt
 under `grpcInvokerOk` (quepaxa-plain plan §8 step 5, "client stubs").
 
 The request is the caller's shared message (`*Send`: the proposer builds it as a literal and never
@@ -216,7 +216,7 @@ theorem consensusClient.ESP.wp_proof (γ : QNames) (r : Nat) (l cc : Loc) (ctx :
   ihave Hown : (pbRecorderResponseT (GF := GF)).own «$r0_ptr» $$ [«$r0»]
   · simp only [pbRecorderResponseT]; iexists _; iexact «$r0»
   wp_apply qp_Invoke cc [recAddr r] espName pbProposerMessageT pbRecorderResponseT
-    pbProposerMessageT_reqOk pbRecorderResponseT_repOk (espSpecH γ r) m
+    gsp.Codecs.ProposerMessage gsp.Codecs.RecorderResponse (espSpecH γ r) m
     (fun rr => espPost γ r m rr) (fun _ => iprop(True)) ctx cd none ml «$r0_ptr» slice.nil []
     ProposerMessage.ty RecorderResponse.ty rfl rfl $$ [Hspec Hown Hsend] as %err ⟨-, Hres⟩
   · iframe; iframe #
@@ -282,7 +282,7 @@ theorem consensusClient.FetchBatches.wp_proof (γ : QNames) (r : Nat) (l cc : Lo
   ihave Hown : (pbDecideResponseT (GF := GF)).own «$r0_ptr» $$ [«$r0»]
   · simp only [pbDecideResponseT]; iexists _; iexact «$r0»
   wp_apply qp_Invoke cc [recAddr r] fetchName pbDecideRequestT pbDecideResponseT
-    pbDecideRequestT_reqOk pbDecideResponseT_repOk (fetchSpecH γ) ids
+    gsp.Codecs.DecideRequest gsp.Codecs.DecideResponse (fetchSpecH γ) ids
     (fun (bs : List Batch) => iprop(⌜∀ b ∈ bs, batchFit b⌝ ∗ [∗list] b ∈ bs, batchReg γ b.id b))
     (fun _ => iprop(True)) ctx cd none ml «$r0_ptr» slice.nil []
     DecideRequest.ty DecideResponse.ty rfl rfl $$ [Hspec Hown Hsend] as %err ⟨-, Hres⟩
@@ -343,7 +343,7 @@ theorem consensusClient.InformDecision.wp_proof (γ : QNames) (r : Nat) (l cc : 
   ihave Hown : (pbEmptyT (GF := GF)).own «$r0_ptr» $$ [«$r0»]
   · simp only [pbEmptyT]; iexists _; iexact «$r0»
   wp_apply qp_Invoke cc [recAddr r] informName pbDecisionsT pbEmptyT
-    pbDecisionsT_reqOk pbEmptyT_repOk (informSpecH γ) ds
+    gsp.Codecs.Decisions gsp.Codecs.Empty (informSpecH γ) ds
     (fun _ => iprop(True)) (fun _ => iprop(True)) ctx cd none ml «$r0_ptr» slice.nil []
     Decisions.ty raxos.replica.src.Empty.ty rfl rfl $$ [Hspec Hown Hsend] as %err ⟨-, Hres⟩
   · iframe; iframe #

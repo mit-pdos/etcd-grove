@@ -1,12 +1,12 @@
 /-
-**Witnesses of klog's `implOk` axioms** (etcd-grove#94 N9a, 2026-12-15): `X.implSpec` of a concrete model body,
-proved in every semantics instance with Lean's three axioms only, so that reading the opaque `X.impl` as the model
-turns the axiom into a theorem (coordinator-E 7742304004, 7742502006). The loggers' models return (giving back the
-arguments' slice and `argsOk`); `Background`'s returns the zero `Logger`.
+**Witnesses of klog's `implOk` axioms** (etcd-grove#94 N9a): `X.implSpec` of a concrete model body, proved in every
+semantics instance, so that reading the opaque `X.impl` as the model turns the axiom into a theorem (coordinator-E
+7742304004, 7742502006). `output`'s model returns; `FormatHeader`'s appends one byte.
 -/
 module
 
 public import Proof.k8s_io.klog.v2.ImplOk
+public import Perennial.Proof.bytes.Link
 
 @[expose] public section
 
@@ -24,47 +24,34 @@ variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
-variable [package_sem : k8s_io.klog.v2.Assumptions]
 
-/-- `Background`'s model: the zero `Logger`. -/
-theorem klog.Background.implOk_witness :
-    klog.Background.implSpec (GF := GF) (hG := hG)
-      (λ: <>, #(zero_val github_com.go_logr.logr.Logger) : val) := by
-  wp_start
+/-- `output`'s model: it returns. -/
+theorem klog.loggingT.output.implOk_witness :
+    klog.loggingT.output.implSpec (GF := GF) (hG := hG)
+      (λ: "l", λ: "s", λ: "logger", λ: "buf", λ: "depth", λ: "file", λ: "line", λ: "also", #() : val) := by
+  intro s b bs depth file line hs
+  wp_start as -
   iapply HΦ
   itrivial
 
-/-- `Errorf`'s model: it returns. -/
-theorem klog.Errorf.implOk_witness :
-    klog.Errorf.implSpec (GF := GF) (hG := hG) (λ: "f", λ: "args", #() : val) := by
-  intro f args xs dq
-  wp_start as Hpre
+/-- `FormatHeader`'s model: it appends one byte. -/
+theorem klog.Buffer.FormatHeader.implOk_witness [k8s_io.klog.v2.internal.buffer.Assumptions] :
+    klog.Buffer.FormatHeader.implSpec (GF := GF) (hG := hG)
+      (λ: "buf", λ: "s", λ: "file", λ: "line", λ: "now",
+        (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType bytes.Buffer.ty) go!"WriteByte")))
+          (App (Val (GoInstruction (StructFieldRef k8s_io.klog.v2.internal.buffer.Buffer.ty go!"Buffer"))) (Var "buf"))) #(W8 73);; #() : val) := by
+  intro b bs s file line now loc hs hloc
+  wp_start as ⟨-, Hb⟩
+  iunfold k8s_io.apiserver.pkg.storage.etcd3.klogBufferOwn at Hb
+  icases Hb with ⟨Hb, Ht⟩
+  try wp_auto
+  wp_apply bytes.Buffer.wp_WriteByte $$ [$Hb] as Hb
+  try wp_auto
   iapply HΦ
-  iexact Hpre
-
-/-- `Warningf`'s model: it returns. -/
-theorem klog.Warningf.implOk_witness :
-    klog.Warningf.implSpec (GF := GF) (hG := hG) (λ: "f", λ: "args", #() : val) := by
-  intro f args xs dq
-  wp_start as Hpre
-  iapply HΦ
-  iexact Hpre
-
-/-- `Verbose.InfoS`'s model: it returns. -/
-theorem klog.Verbose.InfoS.implOk_witness :
-    klog.Verbose.InfoS.implSpec (GF := GF) (hG := hG) (λ: "v", λ: "msg", λ: "args", #() : val) := by
-  intro v msg args xs dq _
-  wp_start as Hpre
-  iapply HΦ
-  iexact Hpre
-
-/-- `Verbose.Infof`'s model: it returns. -/
-theorem klog.Verbose.Infof.implOk_witness :
-    klog.Verbose.Infof.implSpec (GF := GF) (hG := hG) (λ: "v", λ: "f", λ: "args", #() : val) := by
-  intro v f args xs dq
-  wp_start as Hpre
-  iapply HΦ
-  iexact Hpre
+  unfold k8s_io.apiserver.pkg.storage.etcd3.klogBufferOwn
+  iframe Hb Ht
+  ipureintro
+  simp
 
 end witnesses
 
