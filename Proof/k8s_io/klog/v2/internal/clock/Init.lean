@@ -2,8 +2,9 @@
 Package initialization of `k8s_io.klog.v2.internal.clock`
 (item 8, 2026-10-17): its `wp_initialize'`.
 
-Its fact is `True`. Its initializer initializes its imports (it has no initialized
-variable).
+Its fact is `True`. Its initializer initializes its imports, allocates its variables and runs
+their translated initializers: its `var _` conversions (prove-smallinits, 2026-11-20; until then the trust-boundary
+axiom `opaqueInitsOk`).
 -/
 module
 
@@ -50,6 +51,8 @@ theorem wp_initialize'_lb [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
   wp_auto
   wp_apply (EtcdGrove.initLb_of_spec pkg_id.time _root_.Perennial.time.initialize'
       EtcdGrove.ExternalInit.time _root_.Perennial.time.wp_initialize' _ Hinit.2.1) _ $$ Hown as ⟨Hown, #Hd1⟩
+  try wp_auto
+  repeat (wp_alloc_anon; try wp_auto)
   iframe Hown
   is_pkg_init_finish
 

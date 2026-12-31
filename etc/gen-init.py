@@ -6349,10 +6349,13 @@ read-only, and the fresh lock (`capInit_alloc`).''',
 # (prove-smallinits, 2026-11-20) k8s's single-item lists: a func literal, an `errors.New` call, empty
 # struct literals, an integer constant and `var _ I = &T{}` checks, translated (until then each
 # package's `opaqueInitsOk`); their facts are `True`.
-_K8S_ALLOCS = {'k8s_io.utils.clock', 'k8s_io.apimachinery.pkg.util.validation.field'}
+_K8S_ALLOCS = {'k8s_io.utils.clock', 'k8s_io.apimachinery.pkg.util.validation.field',
+               'k8s_io.klog.v2.internal.clock'}
 for _p, _what in [('k8s_io.apimachinery.pkg.conversion', '`DefaultNameFunc`, a func literal'),
                   ('k8s_io.apimachinery.pkg.runtime.schema', '`EmptyObjectKind`, an empty struct literal'),
-                  ('k8s_io.utils.clock', 'its `var _` conversions')]:
+                  ('k8s_io.utils.clock', 'its `var _` conversions'),
+                  # (2026-12-28) klog's clock: its two `var _` conversions, translated
+                  ('k8s_io.klog.v2.internal.clock', 'its `var _` conversions')]:
     # (merge, 2026-11-20) `util/validation/field` is k8s-authz's SPECIAL entry above (its fact
     # `fieldInit`), which allocates the `var _ error = &Error{}` check as these do
     assert _p not in SPECIAL, _p
