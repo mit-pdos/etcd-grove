@@ -45,7 +45,7 @@ theorem klog.buffer_writeSpec (b : Loc) (bs : List w8) :
   iframe Hb Ht
 
 /-- `Bytes()` with the buffer's cell kept: `buf.Bytes()[buf.Len()-1]` reads the buffer while it holds the slice. -/
-theorem klog.wp_Bytes_raw (l : Loc) (b : bytes.Buffer) (all : List w8)
+theorem bytes.Buffer.Bytes.wp_proofRaw (l : Loc) (b : bytes.Buffer) (all : List w8)
     (hoff : 0 ≤ sint.Z b.off' ∧ sint.nat b.off' ≤ all.length) :
     {{ (l ↦ b : IProp GF) ∗ b.buf' ↦* all }}
       (App (Val (l @!! go.GoType.PointerType bytes.Buffer.ty @!! go!"Bytes")) (Val #()))
@@ -102,7 +102,7 @@ theorem klog.loggingT.printfDepth.wp_proof [HasExt reflectExt]
   icases Hb with ⟨⟨%bb, %all, Hl, Hbuf, Hcap, %hoff⟩, Ht⟩
   ihave %hlen := ownSlice_len $$ Hbuf
   try wp_auto
-  wp_apply klog.wp_Bytes_raw _ bb all ⟨hoff.1, hoff.2.1⟩ $$ [$Hl $Hbuf] as %sl ⟨%hsl, Hl, Hsl, Hbuf⟩
+  wp_apply bytes.Buffer.Bytes.wp_proofRaw _ bb all ⟨hoff.1, hoff.2.1⟩ $$ [$Hl $Hbuf] as %sl ⟨%hsl, Hl, Hsl, Hbuf⟩
   try wp_auto
   wp_apply bytes.Buffer.wp_Len _ bb (DFrac.own 1) $$ [$Hl] as Hl
   try wp_auto
